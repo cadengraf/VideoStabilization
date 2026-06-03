@@ -76,3 +76,14 @@ def clamp_bbox(bbox, frame_shape):
     x2 = max(x1 + 1, min(int(round(x2)), width))
     y2 = max(y1 + 1, min(int(round(y2)), height))
     return [x1, y1, x2, y2]
+
+
+def expand_bbox(bbox, frame_shape, margin_ratio):
+    """Expand a box by a ratio and clamp it back to the frame bounds."""
+    x1, y1, x2, y2 = bbox
+    width = x2 - x1
+    height = y2 - y1
+    margin_x = max(4, int(round(width * margin_ratio)))
+    margin_y = max(4, int(round(height * margin_ratio)))
+    expanded = [x1 - margin_x, y1 - margin_y, x2 + margin_x, y2 + margin_y]
+    return clamp_bbox(expanded, frame_shape)
