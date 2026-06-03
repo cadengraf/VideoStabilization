@@ -1,0 +1,28 @@
+# Appearance score shaping and reference-update rules.
+scoring:
+  candidate:
+    # Bonus for candidates whose live and anchor similarities are both strong.
+    identity_floor_bonus: 0.10
+    # Penalty when live and anchor identity disagree.
+    identity_gap_penalty: 0.05
+    # If secondary appearance components fall below this, apply the penalty below.
+    local_component_floor_low: 0.10
+    local_component_penalty_low: 0.08
+    # If the weaker of live/anchor identity falls below this, apply the penalty below.
+    local_identity_floor_low: 0.42
+    local_identity_floor_penalty_low: 0.08
+    # If live-vs-anchor identity disagreement exceeds this, apply the penalty below.
+    local_identity_gap_high: 0.24
+    local_identity_gap_penalty_high: 0.06
+
+  reference_update:
+    # Maximum live-reference update rate. Lower values reduce identity drift.
+    max_rate: 0.18
+    # Maximum anchor-reference update rate. Usually keep this lower than max_rate.
+    max_anchor_rate: 0.07
+    # Only store memories above this score for later recovery.
+    memory_score_min: 0.68
+    # Only store memories whose weaker identity channel is above this floor.
+    memory_identity_floor_min: 0.56
+    # Reject memories whose live-vs-anchor disagreement is above this cap.
+    memory_identity_gap_max: 0.18
