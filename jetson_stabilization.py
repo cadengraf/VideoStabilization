@@ -1,9 +1,11 @@
 import argparse
+import os
 import time
 from collections import deque
+from pathlib import Path
 
-import cv2
 import numpy as np
+import cv2
 
 
 DEFAULT_SOURCE = "/dev/video0"
@@ -13,18 +15,19 @@ DEFAULT_HEIGHT = 720
 DEFAULT_FPS = 30
 DEFAULT_FOURCC = "MJPG"
 
-DEFAULT_ESTIMATE_WIDTH = 640
-DEFAULT_ESTIMATE_HEIGHT = 480
+DEFAULT_ESTIMATE_WIDTH = 320
+DEFAULT_ESTIMATE_HEIGHT = 180
 DEFAULT_ZOOM = 1.04
 DEFAULT_SMOOTHING_SECONDS = 0.6
+DEFAULT_PREVIEW_SCALE = 0.5
 
-MIN_FEATURES = 90
-MAX_CORNERS = 350
+MIN_FEATURES = 60
+MAX_CORNERS = 220
 QUALITY_LEVEL = 0.01
 MIN_DISTANCE = 16
 LK_WIN_SIZE = (21, 21)
-LK_MAX_LEVEL = 3
-MIN_TRACKS = 18
+LK_MAX_LEVEL = 2
+MIN_TRACKS = 12
 
 MOTION_DEADBAND_SHIFT = 0.25
 MOTION_DEADBAND_ANGLE = 0.001
@@ -50,6 +53,8 @@ def parse_args():
     parser.add_argument("--write-output", action="store_true")
     parser.add_argument("--no-preview", action="store_true")
     parser.add_argument("--three-panel", action="store_true")
+    parser.add_argument("--fps-report", action="store_true")
+    parser.add_argument("--preview-scale", type=float, default=DEFAULT_PREVIEW_SCALE)
     return parser.parse_args()
 
 
@@ -259,7 +264,10 @@ def main():
     )
     print(f"Estimating motion at up to {args.estimate_width}x{args.estimate_height}")
     print(f"Smoothing window: {smoothing_window} frames, sigma {smoothing_sigma:.1f}")
-    print(f"Crop zoom: {args.zoom:.3f}, preview {show_preview}, three-panel {args.three_panel}")
+    print(
+        f"Crop zoom: {args.zoom:.3f}, preview {show_preview}, "
+        f"preview scale {args.preview_scale:.2f}, three-panel {args.three_panel}"
+    )
     print("Press q or Esc to quit.")
 
     prev_gray, prev_scale = estimate_gray(prev, args.estimate_width, args.estimate_height)
@@ -267,12 +275,21 @@ def main():
     trajectory = np.zeros(3, dtype=np.float32)
     display_fps = None
     last_time = time.perf_counter()
+    report_time = last_time
+    report_frames = 0
+    report_read_time = 0.0
+    report_motion_time = 0.0
+    report_warp_time = 0.0
+    report_preview_time = 0.0
 
     while True:
+        read_start = time.perf_counter()
         ok, frame = cap.read()
+        read_elapsed = time.perf_counter() - read_start
         if not ok or frame is None:
             break
 
+        motion_start = time.perf_counter()
         curr_gray, curr_scale = estimate_gray(frame, args.estimate_width, args.estimate_height)
         motion, prev_pts = estimate_motion(prev_gray, curr_gray, prev_pts, min(prev_scale, curr_scale))
 
@@ -280,7 +297,9 @@ def main():
         trajectory_history.append(trajectory.copy())
         correction = smooth_trajectory(trajectory_history, smoothing_sigma) - trajectory
         correction = clamp_correction(correction)
+        motion_elapsed = time.perf_counter() - motion_start
 
+        warp_start = time.perf_counter()
         output_frame = cv2.warpAffine(
             frame,
             warp_matrix(correction, width, height, args.zoom),
@@ -288,6 +307,7 @@ def main():
             flags=cv2.INTER_LINEAR,
             borderMode=cv2.BORDER_REPLICATE,
         )
+        warp_elapsed = time.perf_counter() - warp_start
 
         if writer is not None:
             writer.write(output_frame)
@@ -297,6 +317,7 @@ def main():
         display_fps = instant_fps if display_fps is None else (0.85 * display_fps) + (0.15 * instant_fps)
         last_time = now
 
+        preview_start = time.perf_counter()
         if show_preview:
             if args.three_panel:
                 border_check = cv2.warpAffine(
@@ -318,9 +339,40 @@ def main():
                     preview = cv2.resize(preview, (preview.shape[1] // 2, preview.shape[0] // 2))
             else:
                 preview = add_label(output_frame, "stabilized", display_fps)
+            if args.preview_scale != 1.0:
+                scaled_size = (
+                    max(1, round(preview.shape[1] * args.preview_scale)),
+                    max(1, round(preview.shape[0] * args.preview_scale)),
+                )
+                preview = cv2.resize(preview, scaled_size, interpolation=cv2.INTER_AREA)
             cv2.imshow("jetson stabilization", preview)
             if cv2.waitKey(1) & 0xFF in (27, ord("q")):
                 break
+        preview_elapsed = time.perf_counter() - preview_start
+
+        if args.fps_report:
+            report_frames += 1
+            report_read_time += read_elapsed
+            report_motion_time += motion_elapsed
+            report_warp_time += warp_elapsed
+            report_preview_time += preview_elapsed
+            report_now = time.perf_counter()
+            if report_now - report_time >= 1.0:
+                actual_fps = report_frames / max(report_now - report_time, 1e-6)
+                read_ms = 1000.0 * report_read_time / max(report_frames, 1)
+                motion_ms = 1000.0 * report_motion_time / max(report_frames, 1)
+                warp_ms = 1000.0 * report_warp_time / max(report_frames, 1)
+                preview_ms = 1000.0 * report_preview_time / max(report_frames, 1)
+                print(
+                    f"actual FPS {actual_fps:.1f} | read {read_ms:.1f} ms | "
+                    f"motion {motion_ms:.1f} ms | warp {warp_ms:.1f} ms | preview {preview_ms:.1f} ms"
+                )
+                report_time = report_now
+                report_frames = 0
+                report_read_time = 0.0
+                report_motion_time = 0.0
+                report_warp_time = 0.0
+                report_preview_time = 0.0
 
         prev_gray = curr_gray
         prev_scale = curr_scale
