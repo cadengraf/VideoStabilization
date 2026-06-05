@@ -18,6 +18,7 @@ SRC_DIR = SEG_TRACKING_DIR / "src"
 if str(SRC_DIR) not in sys.path:
     sys.path.insert(0, str(SRC_DIR))
 
+from camera_tools import CameraDewarper
 from tracking import VideoMaskTracker
 from ui.prompt_resolution import resolve_prompt
 from ui.render import render_tracking_frame
@@ -407,6 +408,17 @@ def build_tracker(config, effective_fps):
         return VideoMaskTracker.from_config_dict(config, effective_fps=effective_fps)
 
 
+def build_frame_transform(config):
+    camera_name = config.get("camera_name")
+    if camera_name is None:
+        return None
+    camera_name = str(camera_name).strip()
+    if not camera_name:
+        return None
+    dewarper = CameraDewarper(camera_name, calibration_dir=ROOT_DIR / "callibration_matrices")
+    return dewarper.dewarp
+
+
 def main(argv=None):
     config = load_config(sys.argv[1:] if argv is None else argv)
     view_config = config["sam_track_center"]
@@ -416,7 +428,13 @@ def main(argv=None):
     source = config["source"]
     effective_fps = source_effective_fps(source)
     tracker = build_tracker(config, effective_fps)
-    prompt_frame, point, bbox, text_prompt = resolve_prompt(config, source, prewarm=tracker.prepare_first_frame)
+    frame_transform = build_frame_transform(config)
+    prompt_frame, point, bbox, text_prompt = resolve_prompt(
+        config,
+        source,
+        prewarm=tracker.prepare_first_frame,
+        frame_transform=frame_transform,
+    )
     stabilizer = AffineStabilizer(effective_fps, stabilizer_config)
 
     cv2.namedWindow(WINDOW, cv2.WINDOW_NORMAL)
@@ -445,6 +463,7 @@ def main(argv=None):
             text_prompt=text_prompt,
             initial_frame=prompt_frame,
             initial_fps=effective_fps,
+            frame_transform=frame_transform,
         ):
             now = time.perf_counter()
             if last_time is not None:

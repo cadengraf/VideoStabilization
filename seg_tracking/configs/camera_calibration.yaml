@@ -1,0 +1,30 @@
+# Camera calibration settings.
+#
+# Run from the repo root:
+#   python3 calibrate_camera.py
+camera_calibration:
+  camera_name: your_camera_name
+  source: webcam
+  calibration_dir: callibration_matrices
+  window_name: Camera Calibration
+
+  min_samples: 5
+  try_swapped_grid: true
+  preview_detection: true
+
+  # Larger values keep the live feed responsive on slower CPUs.
+  detection_interval_sec: 0.5
+  sample_interval_sec: 0.35
+
+  # The SB detector is robust but can be expensive. Detection runs in the background.
+  use_sb_detector: true
+  sb_exhaustive: false
+
+  # Put the chessboard inside the center box and press "a" to auto-detect
+  # inner corner counts. If a grid is found, current samples are reset.
+  auto_detect:
+    roi_scale: 0.7
+    min_columns: 4
+    max_columns: 16
+    min_rows: 4
+    max_rows: 12

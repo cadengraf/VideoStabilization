@@ -20,6 +20,7 @@ configure_opencv_qt_fonts()
 
 import cv2
 
+from camera_tools import CameraDewarper
 from tracking import VideoMaskTracker
 from ui.prompt_resolution import resolve_prompt
 from ui.render import render_tracking_frame
@@ -33,6 +34,18 @@ from utils.draw_mask import save_mask_outputs
 def build_tracker(config, effective_fps):
     """Construct the tracker from normalized YAML config."""
     return VideoMaskTracker.from_config_dict(config, effective_fps=effective_fps)
+
+
+def build_frame_transform(config):
+    """Construct an optional frame transform applied before prompt, tracking, and ReID."""
+    camera_name = config.get("camera_name")
+    if camera_name is None:
+        return None
+    camera_name = str(camera_name).strip()
+    if not camera_name:
+        return None
+    dewarper = CameraDewarper(camera_name, calibration_dir=ROOT_DIR / "callibration_matrices")
+    return dewarper.dewarp
 
 
 def run_tracking_session(config):
@@ -57,7 +70,13 @@ def run_tracking_session(config):
         fps_capture.release()
     effective_fps = float(source_fps) if source_fps and source_fps > 0 else 30.0
     tracker = build_tracker(config, effective_fps)
-    prompt_frame, point, bbox, text_prompt = resolve_prompt(config, source, prewarm=tracker.prepare_first_frame)
+    frame_transform = build_frame_transform(config)
+    prompt_frame, point, bbox, text_prompt = resolve_prompt(
+        config,
+        source,
+        prewarm=tracker.prepare_first_frame,
+        frame_transform=frame_transform,
+    )
     runtime_console = TrackingRuntimeConsole(
         source=source,
         output_path=output_path if save_output else "-",
@@ -99,6 +118,7 @@ def run_tracking_session(config):
             text_prompt=text_prompt,
             initial_frame=prompt_frame,
             initial_fps=effective_fps,
+            frame_transform=frame_transform,
         ):
             now = time.perf_counter()
             if last_time is not None:

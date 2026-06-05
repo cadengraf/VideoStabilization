@@ -95,7 +95,14 @@ def _finish_prewarm(thread, state):
     return state.get("error")
 
 
-def _read_prompt_frame(source, max_dim):
+def _prepare_prompt_frame(frame, max_dim, frame_transform=None):
+    frame = resize_frame(frame, max_dim=max_dim)
+    if frame_transform is not None:
+        frame = frame_transform(frame)
+    return frame
+
+
+def _read_prompt_frame(source, max_dim, frame_transform=None):
     """Read one prompt frame and return a live frame provider when appropriate."""
     if should_use_latest_frame_reader(source):
         reader = LatestFrameReader(source)
@@ -104,20 +111,27 @@ def _read_prompt_frame(source, max_dim):
             ok, frame = reader.read(timeout=0.03)
             if not ok or frame is None:
                 return None
-            return resize_frame(frame, max_dim=max_dim)
+            return _prepare_prompt_frame(frame, max_dim=max_dim, frame_transform=frame_transform)
 
         first_frame = None
         while first_frame is None:
             first_frame = read_live_frame()
         return first_frame, read_live_frame, reader
-    return read_first_frame(source, max_dim=max_dim), None, None
+    first_frame = read_first_frame(source, max_dim=max_dim)
+    if frame_transform is not None:
+        first_frame = frame_transform(first_frame)
+    return first_frame, None, None
 
 
-def resolve_prompt(config, source, prewarm=None):
+def resolve_prompt(config, source, prewarm=None, frame_transform=None):
     """Resolve exactly one initialization prompt for the tracker."""
     prompt_cfg = config["prompt"]
     speech_cfg = config["speech"]
-    first_frame, frame_provider, reader = _read_prompt_frame(source, config["tracker"]["image_size"])
+    first_frame, frame_provider, reader = _read_prompt_frame(
+        source,
+        config["tracker"]["image_size"],
+        frame_transform=frame_transform,
+    )
     prewarm_thread, prewarm_state = _start_prewarm(prewarm, first_frame)
     try:
         point = list(prompt_cfg["point"]) if prompt_cfg.get("point") is not None else None

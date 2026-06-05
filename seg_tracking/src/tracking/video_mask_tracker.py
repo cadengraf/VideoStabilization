@@ -354,7 +354,13 @@ class VideoMaskTracker:
             "color_present": embedding.get("color") is not None,
         }
 
-    def _read_initial_source_frame(self, video_path):
+    def _prepare_tracking_frame(self, frame, frame_transform=None):
+        frame = resize_frame(frame, max_dim=self.image_size)
+        if frame_transform is not None:
+            frame = frame_transform(frame)
+        return frame
+
+    def _read_initial_source_frame(self, video_path, frame_transform=None):
         """Read the initialization frame using latest-frame semantics for live inputs."""
         resolved_source, _tracker_source = resolve_video_source(video_path)
         if self.live_drop_stale_frames and is_live_video_source(resolved_source):
@@ -367,7 +373,7 @@ class VideoMaskTracker:
                 reader.release()
             if not ok or frame is None:
                 raise RuntimeError(f"Failed to read first frame from '{source}'")
-            return source, resize_frame(frame, max_dim=self.image_size), fps
+            return source, self._prepare_tracking_frame(frame, frame_transform=frame_transform), fps
 
         source, capture = open_video(video_path)
         try:
@@ -377,9 +383,18 @@ class VideoMaskTracker:
             capture.release()
         if not ok or frame is None:
             raise RuntimeError(f"Failed to read first frame from '{source}'")
-        return source, resize_frame(frame, max_dim=self.image_size), fps
+        return source, self._prepare_tracking_frame(frame, frame_transform=frame_transform), fps
 
-    def track(self, video_path, point=None, bbox=None, text_prompt=None, initial_frame=None, initial_fps=None):
+    def track(
+        self,
+        video_path,
+        point=None,
+        bbox=None,
+        text_prompt=None,
+        initial_frame=None,
+        initial_fps=None,
+        frame_transform=None,
+    ):
         """Yield tracking results for each frame from a file, camera, or stream source."""
         prompt_count = sum(prompt is not None for prompt in (point, bbox, text_prompt))
         if prompt_count != 1:
@@ -387,10 +402,10 @@ class VideoMaskTracker:
         prompt_mode = "point" if point is not None else ("bbox" if bbox is not None else "text")
 
         if initial_frame is None:
-            source, first_frame, fps = self._read_initial_source_frame(video_path)
+            source, first_frame, fps = self._read_initial_source_frame(video_path, frame_transform=frame_transform)
         else:
             source, _tracker_source = resolve_video_source(video_path)
-            first_frame = resize_frame(initial_frame, max_dim=self.image_size)
+            first_frame = self._prepare_tracking_frame(initial_frame, frame_transform=None)
             fps = initial_fps
 
         current_mask = self._initialize_mask(first_frame, point=point, bbox=bbox, text_prompt=text_prompt)
@@ -412,6 +427,7 @@ class VideoMaskTracker:
                 current_bbox,
                 prompt_mode,
                 fps,
+                frame_transform=frame_transform,
             )
             return
 
@@ -423,6 +439,7 @@ class VideoMaskTracker:
                 current_mask,
                 current_bbox,
                 fps,
+                frame_transform=frame_transform,
             )
             return
 
@@ -456,13 +473,40 @@ class VideoMaskTracker:
             tracking_point=tracking_point,
             text_prompt=text_prompt,
             fps=fps,
+            frame_transform=frame_transform,
         )
 
-    def _iter_tracking_results(self, video_path):
+    def _iter_tracking_results(self, video_path, frame_transform=None):
         """Yield FastSAM tracking results directly from the source stream."""
         resolved_source, tracker_source = resolve_video_source(video_path)
         if self.live_drop_stale_frames and is_live_video_source(resolved_source):
-            yield from self._iter_live_fastsam_tracking_results(tracker_source)
+            yield from self._iter_live_fastsam_tracking_results(tracker_source, frame_transform=frame_transform)
+            return
+
+        if frame_transform is not None:
+            source, capture = open_video(tracker_source)
+            try:
+                capture.read()
+                while True:
+                    ok, frame = read_capture_frame(
+                        capture,
+                        drop_stale=False,
+                        max_grab_frames=self.live_max_grab_frames,
+                    )
+                    if not ok or frame is None:
+                        break
+                    frame = self._prepare_tracking_frame(frame, frame_transform=frame_transform)
+                    results = self.tracking_segmentor._run_track_model(
+                        frame,
+                        persist=True,
+                        conf=self.local_tracking["track_confidence"],
+                    )
+                    for result in results:
+                        if getattr(result, "orig_img", None) is not None:
+                            result.orig_img = self._prepare_tracking_frame(result.orig_img, frame_transform=None)
+                        yield result
+            finally:
+                capture.release()
             return
 
         stream = self.tracking_segmentor._run_track_source(
@@ -474,14 +518,14 @@ class VideoMaskTracker:
         try:
             for result in stream:
                 if getattr(result, "orig_img", None) is not None:
-                    result.orig_img = resize_frame(result.orig_img, max_dim=self.image_size)
+                    result.orig_img = self._prepare_tracking_frame(result.orig_img, frame_transform=None)
                 yield result
         finally:
             close_stream = getattr(stream, "close", None)
             if callable(close_stream):
                 close_stream()
 
-    def _iter_live_fastsam_tracking_results(self, tracker_source):
+    def _iter_live_fastsam_tracking_results(self, tracker_source, frame_transform=None):
         """Run FastSAM tracking from an OpenCV live source so stale frames can be dropped."""
         reader = LatestFrameReader(tracker_source)
         try:
@@ -489,7 +533,7 @@ class VideoMaskTracker:
                 ok, frame = reader.read()
                 if not ok or frame is None:
                     break
-                frame = resize_frame(frame, max_dim=self.image_size)
+                frame = self._prepare_tracking_frame(frame, frame_transform=frame_transform)
                 results = self.tracking_segmentor._run_track_model(
                     frame,
                     persist=True,
@@ -497,15 +541,15 @@ class VideoMaskTracker:
                 )
                 for result in results:
                     if getattr(result, "orig_img", None) is not None:
-                        result.orig_img = resize_frame(result.orig_img, max_dim=self.image_size)
+                        result.orig_img = self._prepare_tracking_frame(result.orig_img, frame_transform=None)
                     yield result
         finally:
             reader.release()
 
-    def _iter_local_tracking_candidates(self, video_path, initial_frame, initial_mask):
+    def _iter_local_tracking_candidates(self, video_path, initial_frame, initial_mask, frame_transform=None):
         """Yield frame/candidate pairs from the configured local tracking backend."""
         if self.segmentation_backend == "fastsam":
-            for result in self._iter_tracking_results(video_path):
+            for result in self._iter_tracking_results(video_path, frame_transform=frame_transform):
                 yield result.orig_img, self._extract_tracked_mask_candidates(result)
             return
 
@@ -518,7 +562,7 @@ class VideoMaskTracker:
                     ok, frame = reader.read()
                     if not ok or frame is None:
                         break
-                    frame = resize_frame(frame, max_dim=self.image_size)
+                    frame = self._prepare_tracking_frame(frame, frame_transform=frame_transform)
                     yield frame, self.tracking_segmentor.track(frame)
             finally:
                 reader.release()
@@ -535,12 +579,12 @@ class VideoMaskTracker:
                 )
                 if not ok or frame is None:
                     break
-                frame = resize_frame(frame, max_dim=self.image_size)
+                frame = self._prepare_tracking_frame(frame, frame_transform=frame_transform)
                 yield frame, self.tracking_segmentor.track(frame)
         finally:
             capture.release()
 
-    def _iter_raw_frames_after_initial(self, video_path):
+    def _iter_raw_frames_after_initial(self, video_path, frame_transform=None):
         """Yield resized raw frames without running the local segmentation tracker."""
         resolved_source, capture_source = resolve_video_source(video_path)
         if self.live_drop_stale_frames and is_live_video_source(resolved_source):
@@ -550,7 +594,7 @@ class VideoMaskTracker:
                     ok, frame = reader.read()
                     if not ok or frame is None:
                         break
-                    yield resize_frame(frame, max_dim=self.image_size)
+                    yield self._prepare_tracking_frame(frame, frame_transform=frame_transform)
             finally:
                 reader.release()
             return
@@ -566,11 +610,21 @@ class VideoMaskTracker:
                 )
                 if not ok or frame is None:
                     break
-                yield resize_frame(frame, max_dim=self.image_size)
+                yield self._prepare_tracking_frame(frame, frame_transform=frame_transform)
         finally:
             capture.release()
 
-    def _track_optical_flow_only(self, video_path, source, first_frame, initial_mask, initial_bbox, prompt_mode, fps):
+    def _track_optical_flow_only(
+        self,
+        video_path,
+        source,
+        first_frame,
+        initial_mask,
+        initial_bbox,
+        prompt_mode,
+        fps,
+        frame_transform=None,
+    ):
         """Propagate the initialized mask with sparse optical flow only."""
         initialized = self.optical_flow.initialize_tracking(first_frame, initial_mask)
         yield {
@@ -604,7 +658,7 @@ class VideoMaskTracker:
         initial_area_reference = max(1.0, float(bbox_area(initial_bbox)))
         scale_reference_bbox = initial_bbox
 
-        for frame in self._iter_raw_frames_after_initial(video_path):
+        for frame in self._iter_raw_frames_after_initial(video_path, frame_transform=frame_transform):
             frame_index += 1
             result = self.optical_flow.track_mask(frame)
             flow_rejected_reason = None
@@ -1033,7 +1087,16 @@ class VideoMaskTracker:
             return None, None, debug
         return best_mask, best_bbox, debug
 
-    def _track_disable_reid_strict(self, video_path, source, first_frame, initial_mask, initial_bbox, fps):
+    def _track_disable_reid_strict(
+        self,
+        video_path,
+        source,
+        first_frame,
+        initial_mask,
+        initial_bbox,
+        fps,
+        frame_transform=None,
+    ):
         """Run strict Ultralytics FastSAM tracking with no custom recovery logic."""
         yield {
             "frame_index": 1,
@@ -1052,7 +1115,12 @@ class VideoMaskTracker:
         selected_track_id = None
         frame_index = 1
 
-        for frame, candidates in self._iter_local_tracking_candidates(video_path, first_frame, initial_mask):
+        for frame, candidates in self._iter_local_tracking_candidates(
+            video_path,
+            first_frame,
+            initial_mask,
+            frame_transform=frame_transform,
+        ):
             if not candidates:
                 break
 
@@ -1121,6 +1189,7 @@ class VideoMaskTracker:
         tracking_point,
         text_prompt,
         fps,
+        frame_transform=None,
     ):
         """Let FastSAM own local tracking and only use ReID after FastSAM loses the track."""
         init_debug = None
@@ -1319,7 +1388,12 @@ class VideoMaskTracker:
                 plausible,
             )
 
-        for frame, candidates in self._iter_local_tracking_candidates(video_path, first_frame, initial_mask):
+        for frame, candidates in self._iter_local_tracking_candidates(
+            video_path,
+            first_frame,
+            initial_mask,
+            frame_transform=frame_transform,
+        ):
             local_debug = None
             if candidates:
                 candidate_masks = [mask for _track_id, mask in candidates]
