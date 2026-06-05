@@ -1,0 +1,168 @@
+# Session setup: input source, output paths, prompt behavior, and runtime toggles.
+#
+# Main input source.
+# Examples:
+#   webcam
+#   0
+#   /dev/video1
+#   output.mp4
+#   rtsp://0.0.0.0:8554/camera1
+source: webcam
+# source: rtsp://192.168.1.54:8080/h264_opus.sdp
+
+# Base tracker used for local mask tracking.
+#
+# Supported FastSAM options:
+#   FastSAM-s.pt   # smaller / faster
+#   FastSAM-x.pt   # larger / usually stronger masks, but slower
+#
+# Supported DINOv3 options:
+#   vit_small_patch16_dinov3
+#   vit_small_plus_patch16_dinov3
+#   vit_base_patch16_dinov3
+#   vit_large_patch16_dinov3
+#
+# DINOv3 propagates the accepted target mask with patch features, while
+# FastSAM still provides initialization and ReID recovery proposals.
+base_tracker: vit_base_patch16_dinov3
+
+runtime:
+  # Fast preset: clamps several tracker knobs toward a more edge-device-friendly mode.
+  # Useful when FPS matters more than aggressive recovery.
+  fast: false
+
+  # Disable appearance ReID entirely.
+  # When true, tracking falls back to spatial/IoU continuity only.
+  disable_reid: false
+
+  # Disable CLIP/BLIP semantic help for text-prompt initialization and semantic reranking.
+  # This reduces startup/recovery cost but usually makes text prompts weaker.
+  disable_clip: false
+
+  # Save per-frame structured debug records as JSONL.
+  # The log includes local/global candidate tables and tracker decisions.
+  debug_tracking: true
+
+  # Draw segmentation mask overlays onto preview/output frames.
+  # Turn this off to skip mask blending work when you only care about raw tracking speed.
+  draw_masks: true
+
+  # Draw tracked bounding boxes onto preview/output frames.
+  # Turn this off to skip rectangle drawing work when squeezing extra FPS.
+  draw_bboxes: false
+
+  # Debug log folder. Relative paths are resolved under output.dir.
+  debug_log_dir: debug_logs
+
+  # For live sources such as RTSP/webcams, drop buffered stale frames before
+  # processing so tracking stays close to real time instead of lagging behind.
+  live_drop_stale_frames: true
+
+  # Fallback maximum buffered frames to discard when a direct capture read is used.
+  # RTSP/webcam tracking normally uses a background latest-frame reader instead.
+  live_max_grab_frames: 4
+
+# Model loading policy.
+# Each entry chooses whether a component loads at startup or on first use.
+#
+# Allowed values:
+#   startup
+#   lazy
+loading:
+  # Shared FastSAM instance used by prompt selection and most segmentation calls.
+  fastsam_shared: startup
+
+  # Dedicated FastSAM tracking instance used for the stream tracker.
+  fastsam_tracking: lazy
+
+  # DINOv3 mask-propagation tracker used when base_tracker is a DINOv3 model.
+  dinov3_tracking: lazy
+
+  # Appearance backbone for ReID, such as EfficientNet, MobileViT, or Meta DINOv3.
+  reid_appearance: lazy
+
+  # CLIP image/text model used by semantic ranking and optional ReID helpers.
+  clip: lazy
+
+  # BLIP captioning model used for semantic memory and prompt reranking.
+  blip_caption: lazy
+
+  # BLIP image-text matching model used for prompt reranking.
+  blip_itm: lazy
+
+# Output files written by one tracking session.
+output:
+  # When false, skip creating the output video and first-frame artifact files.
+  # This avoids file-writing overhead during tracking.
+  enabled: false
+
+  # Output folder for rendered video, first-frame snapshots, and debug logs.
+  dir: outputs
+
+  # Rendered tracking video filename written under output.dir.
+  name: tracked_mask.mp4
+
+# Initial target selection.
+prompt:
+  # Exactly one of point, bbox, or text_prompt should be set.
+  # Leave all three null to use the interactive UI picker.
+
+  # Point prompt: [x, y]
+  point: null
+
+  # Bounding-box prompt: [x1, y1, x2, y2]
+  bbox: null
+
+  # Text prompt for text-driven initialization.
+  # Examples:
+  #   "person in red jacket"
+  #   "stop sign"
+  #   "black backpack"
+  text_prompt: null
+
+# Speech settings used by the interactive hold-to-talk prompt picker.
+speech:
+  # Hold-to-talk key for the interactive prompt picker.
+  hold_key: l
+
+  # Microphone ambient-noise calibration time in seconds.
+  ambient_duration: 0.2
+
+  # How long to wait for speech after the hold key is pressed.
+  listen_timeout: 5.0
+
+  # Maximum duration of one spoken prompt in seconds.
+  phrase_time_limit: 10.0
+
+# Local display/centering behavior used only by sam_track_center.py.
+sam_track_center:
+  stabilizer:
+    enabled: true
+    estimate_width: 320
+    estimate_height: 180
+    zoom: 1.04
+    smoothing_seconds: 0.6
+    min_features: 60
+    max_corners: 220
+    quality_level: 0.01
+    min_distance: 16
+    lk_win_size: [21, 21]
+    lk_max_level: 2
+    min_tracks: 12
+    motion_deadband_shift: 0.25
+    motion_deadband_angle: 0.001
+    max_shift: 120
+    max_angle: 0.35
+    max_correction_shift: 80
+    max_correction_angle: 0.25
+
+  centering:
+    zoom: 1.08
+    smoothing: 0.72
+    max_step: 36.0
+    crop_scale: 2.4
+    crop_min_side_ratio: 0.36
+
+  display:
+    panel_width: 480
+    panel_height: 360

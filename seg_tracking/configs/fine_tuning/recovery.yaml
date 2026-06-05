@@ -1,0 +1,69 @@
+# Full-frame recovery filters used after local tracking becomes untrustworthy.
+recovery:
+  plausibility:
+    # Reject recovery masks that cover too much of the frame.
+    max_frame_ratio: 0.72
+    max_frame_width_ratio: 0.82
+    max_frame_height_ratio: 0.82
+    # Reject candidates that are much larger than the original or recent target.
+    max_initial_ratio: 1.55
+    initial_overlap_bbox_iou: 0.55
+    initial_overlap_mask_iou: 0.42
+    max_recent_ratio: 1.25
+    recent_overlap_bbox_iou: 0.55
+    recent_overlap_mask_iou: 0.40
+    # Even strong overlap only counts if size and motion still look believable.
+    strong_recent_ratio: 1.25
+    strong_initial_ratio: 1.45
+    strong_motion_ratio: 0.9
+    # Looser continuity path, still guarded by size and motion checks.
+    trusted_recent_ratio: 1.2
+    trusted_initial_ratio: 1.4
+    trusted_motion_ratio: 0.65
+    trusted_bbox_iou: 0.66
+    trusted_mask_iou: 0.52
+    # Weak identity support should reject recovery sooner.
+    clip_similarity_reject_low: 0.16
+    clip_similarity_reject_mid: 0.24
+    semantic_similarity_reject: 0.42
+    anchor_similarity_reject: 0.60
+    identity_floor_reject: 0.58
+    clip_floor_reject: 0.22
+
+  global_acceptance:
+    # Spatial overlap required when appearance evidence is not very strong.
+    spatial_bbox_iou_min: 0.20
+    spatial_mask_iou_min: 0.14
+    # Reject recovered masks that are too large relative to recent history.
+    spatial_area_ratio_max: 1.4
+    # Extra score required when running at low resolution.
+    low_res_threshold_boost: 0.10
+    # Absolute minimum appearance score for any recovery candidate.
+    absolute_min_score: 0.72
+    # Minimum CLIP floor when CLIP is available.
+    clip_floor_min: 0.42
+    # Lower CLIP floor allowed during high motion, when blur can hurt embeddings.
+    high_motion_clip_floor_min: 0.32
+    # Tiny/far recovery candidates need modest appearance leniency because crops are low-detail.
+    small_target_frame_ratio: 0.015
+    small_target_threshold_relief: 0.06
+    small_target_motion_relax: 0.04
+    small_target_support_relief: 0.04
+    small_target_clip_floor_relief: 0.08
+    # Minimum support required from live, memory, or semantic identity channels.
+    support_base: 0.54
+    overlap_relax_bbox_iou: 0.68
+    overlap_relax_mask_iou: 0.56
+
+  pending_confirmation:
+    # Recovered candidates must stay spatially stable across confirmation frames.
+    bbox_match_floor: 0.42
+    mask_match_floor: 0.30
+    # Minimum embedding agreement between consecutive confirmation frames.
+    embedding_match_threshold_floor: 0.84
+    # Strong reacquisitions still need excellent anchor and memory support.
+    strong_reacquire_anchor_floor: 0.96
+    strong_reacquire_memory_floor: 0.94
+    strong_reacquire_identity_gap_max: 0.02
+    # Both the previous pending recovery and current recovery must clear this anchor floor.
+    anchor_match_floor: 0.94

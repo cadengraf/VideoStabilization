@@ -1,0 +1,82 @@
+# Local continuity checks used before the tracker gives up on the current object.
+local_tracking:
+  # FastSAM candidate confidence floor before local tracking even considers a mask.
+  # Higher values reduce noisy candidates but can miss weak/blurred objects.
+  track_confidence: 0.1
+
+  continuity:
+    # Motion level where size and overlap changes start being judged more strictly.
+    high_motion_threshold: 0.55
+    # Maximum size change tolerated during motion before continuity drops.
+    high_motion_area_ratio_max: 1.45
+    # Maximum size change tolerated in calmer frames.
+    area_ratio_max: 1.7
+    # Penalty applied when the tracked anchor point no longer lands inside the mask.
+    point_outside_penalty: 0.20
+
+  simple_local:
+    # Require excellent overlap before a local continuation gets trusted.
+    strong_bbox_iou: 0.92
+    strong_mask_iou: 0.68
+    # Reject a local continuation if it suddenly grows too much, even with good overlap.
+    strong_max_area_ratio: 1.35
+    strong_max_motion_ratio: 0.75
+    # First size-jump rejection threshold for obvious takeovers.
+    area_ratio_reject_1: 1.7
+    # Second, harder rejection threshold for extreme size jumps.
+    area_ratio_reject_2: 2.0
+    # Reject local continuations that move too far without enough overlap support.
+    motion_ratio_reject: 0.9
+    motion_reject_bbox_iou: 0.68
+    motion_reject_mask_iou: 0.50
+
+  force_recovery:
+    # Minimum overlap required to keep trusting the current local track.
+    min_bbox_iou: 0.32
+    min_mask_iou: 0.22
+    # Motion thresholds that force a full recovery search instead of local continuation.
+    motion_threshold_1: 0.38
+    motion_threshold_2: 0.52
+    motion_threshold_3: 0.42
+    # Size jump that is suspicious enough to force recovery.
+    large_area_ratio: 1.55
+    large_area_mask_iou: 0.48
+    # Severe shrinkage is also treated as likely drift.
+    small_area_ratio: 0.55
+    small_area_bbox_iou: 0.56
+    small_area_mask_iou: 0.38
+    motion_threshold_4: 0.72
+    point_outside_bbox_iou: 0.86
+    point_outside_mask_iou: 0.64
+
+  threshold_adjustments:
+    # If identity support falls below this, the local accept threshold is raised.
+    identity_floor_low: 0.76
+    identity_floor_mid: 0.84
+    identity_floor_penalty_low: 0.34
+    # If CLIP support falls below this, local acceptance gets stricter.
+    clip_floor_low: 0.42
+    clip_floor_mid: 0.52
+    clip_floor_penalty_low: 0.32
+    clip_floor_penalty_mid: 0.18
+    # Penalize disagreement between live-vs-anchor identity sooner.
+    identity_gap_high: 0.12
+    identity_gap_penalty_high: 0.14
+    # Weak semantic agreement should make local acceptance stricter.
+    semantic_similarity_low: 0.45
+    semantic_penalty_low: 0.16
+    # Low resolution and high motion both raise the local acceptance bar.
+    low_res_penalty_high: 0.14
+    motion_penalty_high: 0.45
+    low_overlap_penalty_1: 0.20
+    low_overlap_penalty_2: 0.14
+    strong_overlap_reduce: 0.04
+    trusted_continuity_reduce: 0.06
+    # Tiny/far objects often have weak masks and low-res embeddings even when correct.
+    small_target_frame_ratio: 0.015
+    small_target_overlap_bbox: 0.08
+    small_target_overlap_mask: 0.04
+    small_target_motion_ratio: 1.1
+    small_target_threshold_relief: 0.08
+    small_target_threshold_floor: 0.42
+    small_target_low_res_penalty_scale: 0.35

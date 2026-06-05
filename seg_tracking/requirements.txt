@@ -2,6 +2,13 @@
 
 numpy
 opencv-python
+Pillow
+PyYAML
+SpeechRecognition
+timm
 torch==2.5.1+cu121
 torchvision==0.20.1+cu121
 ultralytics
+pynput
+scikit-fuzzy
+transformers==4.46.3
