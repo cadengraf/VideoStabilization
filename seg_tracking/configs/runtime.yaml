@@ -7,7 +7,8 @@
 #   /dev/video1
 #   output.mp4
 #   rtsp://0.0.0.0:8554/camera1
-source: webcam
+# source: webcam
+source: rtsp://10.2.52.101:8554/camera1
 # source: rtsp://192.168.1.54:8080/h264_opus.sdp
 
 # Optional saved camera calibration name from callibration_matrices/<camera_name>.json.
