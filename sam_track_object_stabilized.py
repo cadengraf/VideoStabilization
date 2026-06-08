@@ -194,6 +194,60 @@ def read_prompt_frame(source, max_dim, frame_transform=None):
     return frame
 
 
+def select_live_point(source, max_dim, frame_transform=None):
+    """Select a point directly from the live feed."""
+    _resolved_source, capture_arg = resolve_video_source(source)
+    capture = cv2.VideoCapture(capture_arg)
+    if not capture.isOpened():
+        raise RuntimeError(f"Failed to open prompt source '{source}'")
+
+    window_name = "Live Prompt - Click Target"
+    cv2.namedWindow(window_name, cv2.WINDOW_NORMAL)
+    state = {"frame": None, "selected_frame": None, "point": None}
+
+    def on_mouse(event, x, y, _flags, _param):
+        if event == cv2.EVENT_LBUTTONDOWN and state["frame"] is not None:
+            state["selected_frame"] = state["frame"].copy()
+            state["point"] = [x, y]
+
+    cv2.setMouseCallback(window_name, on_mouse)
+    try:
+        while True:
+            if state["point"] is None:
+                ok, frame = capture.read()
+            else:
+                ok, frame = False, None
+            if ok and frame is not None:
+                display = resize_frame(frame, max_dim=max_dim)
+                if frame_transform is not None:
+                    display = frame_transform(display)
+                state["frame"] = display.copy()
+                preview = display.copy()
+                cv2.putText(
+                    preview,
+                    "Left click target | q/Esc: cancel",
+                    (20, 35),
+                    cv2.FONT_HERSHEY_SIMPLEX,
+                    0.75,
+                    (0, 255, 255),
+                    2,
+                )
+                cv2.imshow(window_name, preview)
+            elif state["selected_frame"] is not None:
+                preview = state["selected_frame"].copy()
+                cv2.circle(preview, tuple(state["point"]), 8, (0, 0, 255), -1)
+                cv2.imshow(window_name, preview)
+
+            key = cv2.waitKey(1) & 0xFF
+            if key in (27, ord("q")):
+                raise RuntimeError("Prompt selection cancelled.")
+            if state["selected_frame"] is not None and state["point"] is not None:
+                return state["selected_frame"].copy(), state["point"], None, None
+    finally:
+        capture.release()
+        cv2.destroyWindow(window_name)
+
+
 def select_static_point(frame):
     """Minimal mouse-only point selector."""
     window_name = "Select Tracking Point"
@@ -240,13 +294,17 @@ def resolve_simple_prompt(config, source, frame_transform=None):
     if prompt_count > 1:
         raise ValueError("Config must set only one of prompt.point, prompt.bbox, or prompt.text_prompt.")
 
+    if prompt_count == 0:
+        return select_live_point(
+            source,
+            max_dim=config["tracker"]["image_size"],
+            frame_transform=frame_transform,
+        )
     prompt_frame = read_prompt_frame(
         source,
         max_dim=config["tracker"]["image_size"],
         frame_transform=frame_transform,
     )
-    if prompt_count == 0:
-        return select_static_point(prompt_frame)
     return prompt_frame, point, bbox, text_prompt
 
 
@@ -269,14 +327,18 @@ class ObjectMaskStabilizedTransform:
         self.base_transform = build_frame_transform(config)
         self.center_config = config["sam_track_center"]["centering"]
         self.offset = np.zeros(2, dtype=np.float32)
+        self.has_mask = False
 
     def __call__(self, frame):
         if self.base_transform is not None:
             frame = self.base_transform(frame)
+        if not self.has_mask:
+            return frame
         return warp_for_tracking(frame, self.offset, self.center_config)
 
     def update_from_mask(self, mask, frame_shape):
         target = mask_center(mask)
+        self.has_mask = target is not None
         self.offset = update_center_offset(self.offset, target, frame_shape, self.center_config)
         return target
 
@@ -304,7 +366,7 @@ def main(argv=None):
     tracker = build_tracker(config, effective_fps)
     object_transform = ObjectMaskStabilizedTransform(config)
 
-    print("Startup: resolving prompt with simple static picker", flush=True)
+    print("Startup: resolving prompt with live point picker", flush=True)
     prompt_frame, point, bbox, text_prompt = resolve_simple_prompt(
         config,
         source,
