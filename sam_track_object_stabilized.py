@@ -41,6 +41,7 @@ from sam_track_center import (
 
 
 WINDOW = "SAM track object-stabilized input"
+JETSON_VIEW_FLAGS = {"--jetson-view", "--jetson"}
 
 
 configure_opencv_qt_fonts()
@@ -57,6 +58,18 @@ def load_config(argv):
         model_path = SEG_TRACKING_DIR / model_path
     config["fastsam_model"] = str(model_path.resolve())
     return config
+
+
+def parse_local_args(argv):
+    """Split local display flags from config-loader arguments."""
+    config_args = []
+    jetson_view = False
+    for arg in argv:
+        if arg in JETSON_VIEW_FLAGS:
+            jetson_view = True
+        else:
+            config_args.append(arg)
+    return config_args, jetson_view
 
 
 def read_prompt_frame(source, max_dim, frame_transform=None):
@@ -207,8 +220,15 @@ def make_grid(stabilized_input, tracked, error, centered, display_config):
     return cv2.vconcat([cv2.hconcat(panels[:2]), cv2.hconcat(panels[2:])])
 
 
+def make_display_frame(stabilized_input, tracked, error, centered, display_config, jetson_view):
+    if jetson_view:
+        return label(fit_panel(tracked, display_config), "tracked mask")
+    return make_grid(stabilized_input, tracked, error, centered, display_config)
+
+
 def main(argv=None):
-    config = load_config(sys.argv[1:] if argv is None else argv)
+    config_args, jetson_view = parse_local_args(sys.argv[1:] if argv is None else argv)
+    config = load_config(config_args)
     view_config = config["sam_track_center"]
     center_config = view_config["centering"]
     display_config = view_config["display"]
@@ -224,6 +244,8 @@ def main(argv=None):
     )
 
     cv2.namedWindow(WINDOW, cv2.WINDOW_NORMAL)
+    if jetson_view:
+        cv2.resizeWindow(WINDOW, int(display_config["panel_width"]), int(display_config["panel_height"]))
     display_offset = np.zeros(2, dtype=np.float32)
     display_fps = None
     last_time = None
@@ -232,6 +254,7 @@ def main(argv=None):
     print("Tracking path: live point select, object-stabilized tracker input")
     print("Object stabilization: last tracked mask centers the next tracker input")
     print(f"Camera calibration: {'on' if object_transform.base_transform else 'off'}")
+    print(f"Jetson view: {'on' if jetson_view else 'off'}")
     print("Press q or Esc to quit.")
 
     try:
@@ -273,7 +296,17 @@ def main(argv=None):
             draw_center_error(error_view, target)
             centered = centered_view(frame, mask, display_offset, center_config)
 
-            cv2.imshow(WINDOW, make_grid(stabilized_input, tracked_view, error_view, centered, display_config))
+            cv2.imshow(
+                WINDOW,
+                make_display_frame(
+                    stabilized_input,
+                    tracked_view,
+                    error_view,
+                    centered,
+                    display_config,
+                    jetson_view,
+                ),
+            )
             key = cv2.waitKey(1) & 0xFF
             if key in (27, ord("q")):
                 break
