@@ -67,9 +67,9 @@ runtime:
   # RTSP/webcam tracking normally uses a background latest-frame reader instead.
   live_max_grab_frames: 4
 
-  # Video capture backend. Use gstreamer for low-latency RTSP on Jetson.
+  # Video capture backend. Use auto locally; set gstreamer on Jetson when OpenCV supports it.
   # Allowed values: opencv, gstreamer, auto
-  video_backend: gstreamer
+  video_backend: auto
 
 # Model loading policy.
 # Each entry chooses whether a component loads at startup or on first use.

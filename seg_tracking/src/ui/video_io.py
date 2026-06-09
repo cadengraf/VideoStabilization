@@ -4,10 +4,8 @@ from pathlib import Path
 import threading
 import time
 import os
-import sys
 
 import cv2
-import numpy as np
 
 
 def _parse_video_device_index(video_path):
@@ -93,13 +91,13 @@ def resolve_video_source(video_path):
 def _gstreamer_rtsp_pipelines(url, appsink="appsink max-buffers=5 drop=true sync=false"):
     return [
         (
-            f"rtspsrc location={url} latency=0 protocols=tcp ! "
+            f"rtspsrc location={url} latency=0 ! "
             "rtph264depay ! h264parse ! avdec_h264 ! "
             "videoscale ! videoconvert ! "
             f"video/x-raw,format=BGR ! {appsink}"
         ),
         (
-            f"rtspsrc location={url} latency=50 drop-on-latency=true protocols=tcp ! "
+            f"rtspsrc location={url} latency=50 drop-on-latency=true ! "
             "rtph264depay ! h264parse ! nvv4l2decoder enable-max-performance=1 ! "
             "nvvidconv ! video/x-raw,format=BGRx ! videoconvert ! "
             f"video/x-raw,format=BGR ! {appsink}"
@@ -112,84 +110,12 @@ def _opencv_has_gstreamer():
     return any("GStreamer:" in line and "YES" in line for line in info.splitlines())
 
 
-class _GstAppSinkCapture:
-    """Small cv2.VideoCapture-like wrapper around a GStreamer appsink."""
-
-    def __init__(self, pipeline):
-        try:
-            import gi
-        except ModuleNotFoundError:
-            system_dist_packages = "/usr/lib/python3/dist-packages"
-            if system_dist_packages not in sys.path and Path(system_dist_packages).exists():
-                sys.path.append(system_dist_packages)
-            import gi
-
-        gi.require_version("Gst", "1.0")
-        gi.require_version("GstApp", "1.0")
-        from gi.repository import Gst
-
-        Gst.init(None)
-        self._gst = Gst
-        self._pipeline = Gst.parse_launch(pipeline)
-        self._sink = self._pipeline.get_by_name("sink")
-        self._opened = self._sink is not None
-        if self._opened:
-            self._pipeline.set_state(Gst.State.PLAYING)
-
-    def isOpened(self):
-        return self._opened
-
-    def read(self):
-        if not self._opened:
-            return False, None
-        sample = self._sink.emit("try-pull-sample", 1_000_000_000)
-        if sample is None:
-            return False, None
-
-        buffer = sample.get_buffer()
-        caps = sample.get_caps()
-        structure = caps.get_structure(0)
-        width = structure.get_value("width")
-        height = structure.get_value("height")
-        ok, info = buffer.map(self._gst.MapFlags.READ)
-        if not ok:
-            return False, None
-        try:
-            frame = np.ndarray((height, width, 3), dtype=np.uint8, buffer=info.data).copy()
-        finally:
-            buffer.unmap(info)
-        return True, frame
-
-    def get(self, _prop_id):
-        return 0.0
-
-    def set(self, _prop_id, _value):
-        return False
-
-    def release(self):
-        if self._opened:
-            self._pipeline.set_state(self._gst.State.NULL)
-            self._opened = False
-
-
-def _open_gst_appsink_video(source, capture_arg):
-    for pipeline in _gstreamer_rtsp_pipelines(
-        capture_arg,
-        appsink="appsink name=sink emit-signals=false max-buffers=5 drop=true sync=false",
-    ):
-        capture = _GstAppSinkCapture(pipeline)
-        if capture.isOpened():
-            return capture
-        capture.release()
-    raise RuntimeError(f"Failed to open RTSP source with GStreamer appsink: '{source}'")
-
-
 def _open_gstreamer_video(source, capture_arg):
     """Open supported live sources through an explicit low-latency GStreamer pipeline."""
     if not isinstance(capture_arg, str) or not capture_arg.lower().startswith("rtsp://"):
         return None
     if not _opencv_has_gstreamer():
-        return _open_gst_appsink_video(source, capture_arg)
+        raise RuntimeError("OpenCV was built without GStreamer support.")
 
     for pipeline in _gstreamer_rtsp_pipelines(capture_arg):
         capture = cv2.VideoCapture(pipeline, cv2.CAP_GSTREAMER)
@@ -352,7 +278,10 @@ class LatestFrameReader:
             with self._capture_lock:
                 if self._closed:
                     return
-                ok, frame = self.capture.read()
+                try:
+                    ok, frame = self.capture.read()
+                except Exception:
+                    ok, frame = False, None
             with self._condition:
                 if self._closed:
                     return

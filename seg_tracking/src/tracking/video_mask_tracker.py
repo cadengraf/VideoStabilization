@@ -167,6 +167,7 @@ class VideoMaskTracker:
         self.loading = {
             "fastsam_shared": "startup",
             "fastsam_tracking": "startup",
+            "dinov3_tracking": "startup",
             "reid_appearance": "startup",
             "clip": "startup",
             "blip_caption": "startup",
@@ -906,7 +907,7 @@ class VideoMaskTracker:
             if initial_embedding is None:
                 return None, initial_embedding
 
-        raw_global_masks = self.everything_segmentor.segment(frame)
+        raw_global_masks = self._segment_everything(frame)
         global_masks = self._build_global_recovery_candidates(raw_global_masks, current_bbox)
         global_mask, global_embedding, global_metrics = self._choose_best_mask(
             frame,
@@ -972,7 +973,7 @@ class VideoMaskTracker:
         prompt_bbox = expand_bbox(trusted_bbox if trusted_bbox is not None else current_bbox, frame.shape, self.bbox_margin)
         candidate_masks = []
         candidate_masks.extend(self._segment_everything_in_bbox(frame, prompt_bbox))
-        bbox_masks = self.bbox_segmentor.segment(frame, prompt_bbox)
+        bbox_masks = [] if self.bbox_segmentor is None else self.bbox_segmentor.segment(frame, prompt_bbox)
         if bbox_masks is not None:
             candidate_masks.extend(bbox_masks)
         if (
@@ -986,7 +987,7 @@ class VideoMaskTracker:
         ):
             proposed_prompt_bbox = expand_bbox(current_bbox, frame.shape, self.bbox_margin)
             candidate_masks.extend(self._segment_everything_in_bbox(frame, proposed_prompt_bbox))
-            proposed_bbox_masks = self.bbox_segmentor.segment(frame, proposed_prompt_bbox)
+            proposed_bbox_masks = [] if self.bbox_segmentor is None else self.bbox_segmentor.segment(frame, proposed_prompt_bbox)
             if proposed_bbox_masks is not None:
                 candidate_masks.extend(proposed_bbox_masks)
         candidate_masks = self._unique_masks_by_bbox(candidate_masks)
@@ -1407,7 +1408,7 @@ class VideoMaskTracker:
                 local_debug = self._last_candidate_debug("local")
 
             if missed_frames > 0:
-                recovery_masks = self.everything_segmentor.segment(frame)
+                recovery_masks = self._segment_everything(frame)
                 recovered = recover_from_masks(frame, recovery_masks, local_debug=local_debug)
                 if recovered:
                     yield recovered
@@ -1421,7 +1422,7 @@ class VideoMaskTracker:
                 continue
 
             if not candidates:
-                recovery_masks = self.everything_segmentor.segment(frame)
+                recovery_masks = self._segment_everything(frame)
                 recovered = recover_from_masks(frame, recovery_masks, local_debug=local_debug)
                 if not recovered:
                     payload = stale_payload(frame)
@@ -1460,7 +1461,7 @@ class VideoMaskTracker:
                         best = (track_id, mask, candidate_bbox)
                         best_score = score
                 if best is None:
-                    recovery_masks = self.everything_segmentor.segment(frame)
+                    recovery_masks = self._segment_everything(frame)
                     recovered = recover_from_masks(frame, recovery_masks, local_debug=local_debug)
                     if not recovered:
                         payload = stale_payload(frame, local_debug=local_debug)
@@ -1482,7 +1483,7 @@ class VideoMaskTracker:
                 matched_bbox = None if matched_track is None else mask_to_bbox(matched_track[1])
 
                 if matched_mask is None or matched_bbox is None:
-                    recovery_masks = self.everything_segmentor.segment(frame)
+                    recovery_masks = self._segment_everything(frame)
                     recovered = recover_from_masks(frame, recovery_masks, local_debug=local_debug)
                     if not recovered:
                         payload = stale_payload(frame, local_debug=local_debug)
@@ -1597,7 +1598,7 @@ class VideoMaskTracker:
                         next_metrics = dict(local_reid_choice["metrics"])
                         recovery_score = next_metrics.get("score", 0.0)
                     else:
-                        recovery_masks = self.everything_segmentor.segment(frame)
+                        recovery_masks = self._segment_everything(frame)
                         recovered = recover_from_masks(frame, recovery_masks, local_debug=local_debug)
                         if not recovered:
                             payload = stale_payload(frame, local_debug=local_debug)
@@ -1815,6 +1816,13 @@ class VideoMaskTracker:
             full_masks.append(canvas)
         return full_masks
 
+    def _segment_everything(self, frame):
+        """Return full-frame proposal masks when a proposal segmentor is available."""
+        if self.everything_segmentor is None:
+            return []
+        masks = self.everything_segmentor.segment(frame)
+        return [] if masks is None else masks
+
     def _unique_masks_by_bbox(self, masks):
         """Deduplicate masks cheaply by bounding box."""
         unique = []
@@ -1867,7 +1875,7 @@ class VideoMaskTracker:
             return local_candidates
 
         # Stage 2: Fallback to full-frame if local search is sparse
-        full_frame_masks = self.everything_segmentor.segment(frame)
+        full_frame_masks = self._segment_everything(frame)
         if full_frame_masks is None or len(full_frame_masks) == 0:
             return local_candidates
 
@@ -2080,7 +2088,7 @@ class VideoMaskTracker:
         should_try_global = not self.disable_reid
         if should_try_global:
             # Local FastSAM failed, so score the raw full-frame FastSAM masks with ReID.
-            raw_global_masks = self.everything_segmentor.segment(frame)
+            raw_global_masks = self._segment_everything(frame)
             global_masks = self._build_global_recovery_candidates(raw_global_masks, previous_bbox)
             global_mask, global_embedding, global_metrics = self._choose_best_mask(
                 frame,

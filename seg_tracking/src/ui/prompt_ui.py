@@ -50,6 +50,7 @@ def select_prompt_with_frame(
             if frozen_frame is None:
                 return
             state["point"] = [x, y]
+            print(f"Selected point: {state['point']} on {frozen_frame.shape[1]}x{frozen_frame.shape[0]}")
             state["bbox_start"] = None
             state["bbox_current"] = None
             state["bbox_final"] = None
@@ -108,7 +109,7 @@ def select_prompt_with_frame(
     )
     controller = HoldToTalkController(listener=listener, hold_key=hold_key)
 
-    cv2.namedWindow(window_name, cv2.WINDOW_NORMAL)
+    cv2.namedWindow(window_name, cv2.WINDOW_AUTOSIZE)
     cv2.setMouseCallback(window_name, on_mouse)
     controller.start_key_listener()
 
