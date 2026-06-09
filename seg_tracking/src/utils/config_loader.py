@@ -397,6 +397,7 @@ def normalize_tracking_config(root_dir, loaded_config):
             "debug_log_dir": "debug_logs",
             "live_drop_stale_frames": True,
             "live_max_grab_frames": 4,
+            "video_backend": "opencv",
         },
         "local_tracking": {
             "track_confidence": 0.1,
@@ -792,6 +793,12 @@ def normalize_tracking_config(root_dir, loaded_config):
     if pose_tolerance not in valid_pose_tolerances:
         raise ValueError(f"tracker.pose_change_tolerance must be one of: {sorted(valid_pose_tolerances)}")
     config["tracker"]["pose_change_tolerance"] = pose_tolerance
+
+    valid_video_backends = {"opencv", "gstreamer", "auto"}
+    video_backend = str(config["runtime"].get("video_backend", "opencv")).strip().lower()
+    if video_backend not in valid_video_backends:
+        raise ValueError(f"runtime.video_backend must be one of: {sorted(valid_video_backends)}")
+    config["runtime"]["video_backend"] = video_backend
 
     valid_loading_modes = {"startup", "lazy"}
     for key, value in config["loading"].items():

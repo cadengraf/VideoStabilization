@@ -42,7 +42,7 @@ runtime:
 
   # Disable CLIP/BLIP semantic help for text-prompt initialization and semantic reranking.
   # This reduces startup/recovery cost but usually makes text prompts weaker.
-  disable_clip: false
+  disable_clip: true
 
   # Save per-frame structured debug records as JSONL.
   # The log includes local/global candidate tables and tracker decisions.
@@ -67,6 +67,10 @@ runtime:
   # RTSP/webcam tracking normally uses a background latest-frame reader instead.
   live_max_grab_frames: 4
 
+  # Video capture backend. Use gstreamer for low-latency RTSP on Jetson.
+  # Allowed values: opencv, gstreamer, auto
+  video_backend: gstreamer
+
 # Model loading policy.
 # Each entry chooses whether a component loads at startup or on first use.
 #
@@ -81,10 +85,10 @@ loading:
   fastsam_tracking: lazy
 
   # DINOv3 mask-propagation tracker used when base_tracker is a DINOv3 model.
-  dinov3_tracking: lazy
+  dinov3_tracking: startup
 
   # Appearance backbone for ReID, such as EfficientNet, MobileViT, or Meta DINOv3.
-  reid_appearance: lazy
+  reid_appearance: startup
 
   # CLIP image/text model used by semantic ranking and optional ReID helpers.
   clip: lazy

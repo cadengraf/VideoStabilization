@@ -3,6 +3,7 @@
 from pathlib import Path
 import threading
 import time
+import os
 
 import cv2
 
@@ -87,9 +88,55 @@ def resolve_video_source(video_path):
     return source, capture_arg
 
 
+def _gstreamer_rtsp_pipelines(url):
+    appsink = "appsink max-buffers=5 drop=true sync=false"
+    return [
+        (
+            f"rtspsrc location={url} latency=0 protocols=tcp ! "
+            "rtph264depay ! h264parse ! avdec_h264 ! "
+            "videoscale ! videoconvert ! "
+            f"video/x-raw,format=BGR ! {appsink}"
+        ),
+        (
+            f"rtspsrc location={url} latency=50 drop-on-latency=true protocols=tcp ! "
+            "rtph264depay ! h264parse ! nvv4l2decoder enable-max-performance=1 ! "
+            "nvvidconv ! video/x-raw,format=BGRx ! videoconvert ! "
+            f"video/x-raw,format=BGR ! {appsink}"
+        ),
+    ]
+
+
+def _open_gstreamer_video(source, capture_arg):
+    """Open supported live sources through an explicit low-latency GStreamer pipeline."""
+    if not isinstance(capture_arg, str) or not capture_arg.lower().startswith("rtsp://"):
+        return None
+
+    for pipeline in _gstreamer_rtsp_pipelines(capture_arg):
+        capture = cv2.VideoCapture(pipeline, cv2.CAP_GSTREAMER)
+        if capture.isOpened():
+            return capture
+        capture.release()
+    raise RuntimeError(f"Failed to open RTSP source with GStreamer: '{source}'")
+
+
 def open_video(video_path):
     """Open a file path, camera device, webcam index, or stream URL with OpenCV."""
     source, capture_arg = resolve_video_source(video_path)
+    backend = os.environ.get("SEG_TRACKING_VIDEO_BACKEND", "opencv").strip().lower()
+
+    if backend == "gstreamer":
+        capture = _open_gstreamer_video(source, capture_arg)
+        if capture is not None:
+            return source, capture
+    elif backend not in {"opencv", "auto"}:
+        raise ValueError("SEG_TRACKING_VIDEO_BACKEND must be one of: opencv, gstreamer, auto")
+    elif backend == "auto":
+        try:
+            capture = _open_gstreamer_video(source, capture_arg)
+            if capture is not None:
+                return source, capture
+        except RuntimeError:
+            pass
 
     capture = cv2.VideoCapture(capture_arg)
     if not capture.isOpened():

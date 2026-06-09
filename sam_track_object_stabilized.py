@@ -18,7 +18,7 @@ if str(SRC_DIR) not in sys.path:
     sys.path.insert(0, str(SRC_DIR))
 
 from ui.render import render_tracking_frame
-from ui.video_io import resize_frame, resolve_video_source
+from ui.video_io import LatestFrameReader, open_video, resize_frame, resolve_video_source, should_use_latest_frame_reader
 from utils.config_loader import load_yaml_config, normalize_tracking_config, resolve_config_path
 from utils.draw_mask import draw_mask_on_image
 from utils.opencv_env import configure_opencv_qt_fonts
@@ -57,6 +57,7 @@ def load_config(argv):
     if not model_path.is_absolute():
         model_path = SEG_TRACKING_DIR / model_path
     config["fastsam_model"] = str(model_path.resolve())
+    os.environ["SEG_TRACKING_VIDEO_BACKEND"] = config["runtime"].get("video_backend", "opencv")
     return config
 
 
@@ -98,10 +99,10 @@ def read_prompt_frame(source, max_dim, frame_transform=None):
 
 def select_live_point(source, max_dim, frame_transform=None):
     """Select a point directly from the live feed."""
-    _resolved_source, capture_arg = resolve_video_source(source)
-    capture = cv2.VideoCapture(capture_arg)
-    if not capture.isOpened():
-        raise RuntimeError(f"Failed to open prompt source '{source}'")
+    if should_use_latest_frame_reader(source):
+        frame_source = LatestFrameReader(source)
+    else:
+        _resolved_source, frame_source = open_video(source)
 
     window_name = "Live Prompt - Click Target"
     cv2.namedWindow(window_name, cv2.WINDOW_NORMAL)
@@ -116,7 +117,7 @@ def select_live_point(source, max_dim, frame_transform=None):
     try:
         while True:
             if state["point"] is None:
-                ok, frame = capture.read()
+                ok, frame = frame_source.read(timeout=0.03) if isinstance(frame_source, LatestFrameReader) else frame_source.read()
             else:
                 ok, frame = False, None
             if ok and frame is not None:
@@ -146,7 +147,7 @@ def select_live_point(source, max_dim, frame_transform=None):
             if state["selected_frame"] is not None and state["point"] is not None:
                 return state["selected_frame"].copy(), state["point"], None, None
     finally:
-        capture.release()
+        frame_source.release()
         cv2.destroyWindow(window_name)
 
 
@@ -233,8 +234,6 @@ def main(argv=None):
     center_config = view_config["centering"]
     display_config = view_config["display"]
     source = config["source"]
-    effective_fps = source_effective_fps(source)
-    tracker = build_tracker(config, effective_fps)
     object_transform = ObjectMaskStabilizedTransform(config)
 
     prompt_frame, point, bbox, text_prompt = resolve_simple_prompt(
@@ -242,6 +241,9 @@ def main(argv=None):
         source,
         frame_transform=object_transform,
     )
+
+    effective_fps = source_effective_fps(source)
+    tracker = build_tracker(config, effective_fps)
 
     cv2.namedWindow(WINDOW, cv2.WINDOW_NORMAL)
     if jetson_view:
@@ -251,6 +253,7 @@ def main(argv=None):
     last_time = None
 
     print(f"Tracking source: {source}")
+    print(f"Video backend: {config['runtime']['video_backend']}")
     print("Tracking path: live point select, object-stabilized tracker input")
     print("Object stabilization: last tracked mask centers the next tracker input")
     print(f"Camera calibration: {'on' if object_transform.base_transform else 'off'}")
