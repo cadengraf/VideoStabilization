@@ -2,8 +2,11 @@
 
 from pathlib import Path
 import os
+import select
 import sys
+import termios
 import time
+import tty
 
 os.environ.setdefault("MPLCONFIGDIR", "/tmp/matplotlib")
 
@@ -18,6 +21,8 @@ if str(SRC_DIR) not in sys.path:
     sys.path.insert(0, str(SRC_DIR))
 
 from ui.render import render_tracking_frame
+from ui.track_endpoint import TrackEndpointPublisher
+from ui.video_io import create_video_writer
 from ui.prompt_resolution import resolve_prompt
 from utils.config_loader import load_yaml_config, normalize_tracking_config, resolve_config_path
 from utils.draw_mask import draw_mask_on_image
@@ -41,11 +46,21 @@ from sam_track_center import (
 
 
 WINDOW = "SAM track object-stabilized input"
-JETSON_VIEW_FLAGS = {"--jetson-view", "--jetson"}
-NO_DISPLAY_FLAGS = {"--no-display", "--headless"}
 
 
 configure_opencv_qt_fonts()
+
+
+def object_runtime_config(config):
+    return merge_config(
+        {
+            "jetson_view": False,
+            "no_display": False,
+            "status_interval_seconds": 2.0,
+            "track_endpoint": None,
+        },
+        config["runtime"].get("object_tracking", {}),
+    )
 
 
 def load_config(argv):
@@ -53,45 +68,15 @@ def load_config(argv):
     loaded_config = load_yaml_config(config_path)
     config = normalize_tracking_config(SEG_TRACKING_DIR, loaded_config)
     config["sam_track_center"] = merge_config(DEFAULT_VIEW_CONFIG, loaded_config.get("sam_track_center", {}))
-    config["output"]["enabled"] = False
+    loaded_output = loaded_config.get("output") if isinstance(loaded_config.get("output"), dict) else {}
+    if "enabled" not in loaded_output:
+        config["output"]["enabled"] = False
     model_path = Path(config["fastsam_model"]).expanduser()
     if not model_path.is_absolute():
         model_path = SEG_TRACKING_DIR / model_path
     config["fastsam_model"] = str(model_path.resolve())
     os.environ["SEG_TRACKING_VIDEO_BACKEND"] = config["runtime"].get("video_backend", "opencv")
     return config
-
-
-def parse_local_args(argv):
-    """Split local display flags from config-loader arguments."""
-    config_args = []
-    jetson_view = False
-    no_display = False
-    display_fps = 0.0
-    video_backend = None
-    index = 0
-    while index < len(argv):
-        arg = argv[index]
-        if arg in JETSON_VIEW_FLAGS:
-            jetson_view = True
-        elif arg in NO_DISPLAY_FLAGS:
-            no_display = True
-        elif arg == "--display-fps":
-            if index + 1 >= len(argv):
-                raise ValueError("--display-fps requires a numeric value")
-            display_fps = max(0.0, float(argv[index + 1]))
-            index += 1
-        elif arg == "--video-backend":
-            if index + 1 >= len(argv):
-                raise ValueError("--video-backend requires one of: auto, opencv, gstreamer")
-            video_backend = argv[index + 1].strip().lower()
-            if video_backend not in {"auto", "opencv", "gstreamer"}:
-                raise ValueError("--video-backend must be one of: auto, opencv, gstreamer")
-            index += 1
-        else:
-            config_args.append(arg)
-        index += 1
-    return config_args, jetson_view, no_display, display_fps, video_backend
 
 
 def warp_for_tracking(frame, offset, center_config):
@@ -143,27 +128,108 @@ def make_display_frame(stabilized_input, tracked, error, centered, display_confi
     return make_grid(stabilized_input, tracked, error, centered, display_config)
 
 
-def should_draw_display(last_display_time, display_fps):
-    if display_fps <= 0:
-        return True
-    now = time.perf_counter()
-    if last_display_time is None:
-        return True
-    return now - last_display_time >= 1.0 / display_fps
+def close_prompt_windows():
+    """Force-close any prompt UI windows before entering headless tracking."""
+    cv2.destroyAllWindows()
+    cv2.waitKey(1)
+
+
+def print_tracking_status(tracked, tracking_fps, recent_tracking_fps, recovery_mode, output_path=None):
+    reid_score = tracked.get("reid_score")
+    reid_text = "-" if reid_score is None else f"{float(reid_score):.3f}"
+    output_text = "off" if output_path is None else str(output_path)
+    print(
+        "tracking: "
+        f"frame={tracked['frame_index']} "
+        f"fps={tracking_fps or 0.0:.1f} "
+        f"recent_fps={recent_tracking_fps or 0.0:.1f} "
+        f"mode={recovery_mode} "
+        f"missed={tracked['missed_frames']} "
+        f"reid={reid_text} "
+        f"output={output_text}",
+        flush=True,
+    )
+
+
+def make_tracking_render(
+    frame,
+    mask,
+    tracked,
+    target,
+    object_offset,
+    display_offset,
+    center_config,
+    display_config,
+    config,
+    display_fps,
+    recovery_mode,
+    jetson_view,
+):
+    stabilized_input = warp_for_tracking(frame, object_offset, center_config)
+    draw_crosshair(stabilized_input, (255, 255, 255))
+    tracked_view = render_tracking_frame(
+        frame,
+        mask,
+        tracked["bbox"],
+        tracked["frame_index"],
+        tracked["missed_frames"],
+        reid_score=tracked.get("reid_score"),
+        recovery_mode=recovery_mode,
+        fps=display_fps,
+        draw_mask=config["runtime"]["draw_masks"],
+        draw_bbox=True,
+    )
+    error_view = draw_mask_on_image(frame, mask, color=(0, 255, 0), alpha=0.35)
+    draw_center_error(error_view, target)
+    centered = centered_view(frame, mask, display_offset, center_config)
+    return make_display_frame(stabilized_input, tracked_view, error_view, centered, display_config, jetson_view)
+
+
+class TerminalKeyReader:
+    """Non-blocking single-key reader for headless terminal control."""
+
+    def __init__(self, enabled=True):
+        self.enabled = bool(enabled) and sys.stdin.isatty()
+        self.fd = None
+        self.original_attrs = None
+
+    def __enter__(self):
+        if self.enabled:
+            self.fd = sys.stdin.fileno()
+            self.original_attrs = termios.tcgetattr(self.fd)
+            tty.setcbreak(self.fd)
+        return self
+
+    def __exit__(self, _exc_type, _exc, _tb):
+        if self.enabled and self.original_attrs is not None:
+            termios.tcsetattr(self.fd, termios.TCSADRAIN, self.original_attrs)
+
+    def read_key(self):
+        if not self.enabled:
+            return None
+        readable, _writable, _errors = select.select([sys.stdin], [], [], 0)
+        if not readable:
+            return None
+        return sys.stdin.read(1)
 
 
 def main(argv=None):
-    config_args, jetson_view, no_display, display_fps_limit, video_backend = parse_local_args(
-        sys.argv[1:] if argv is None else argv
-    )
-    config = load_config(config_args)
-    if video_backend is not None:
-        config["runtime"]["video_backend"] = video_backend
-        os.environ["SEG_TRACKING_VIDEO_BACKEND"] = video_backend
+    config = load_config(sys.argv[1:] if argv is None else argv)
+    object_runtime = object_runtime_config(config)
+    if config["runtime"].get("capture_fps_report", False):
+        os.environ["SEG_TRACKING_CAPTURE_FPS_REPORT"] = "1"
+
     view_config = config["sam_track_center"]
     center_config = view_config["centering"]
     display_config = view_config["display"]
     source = config["source"]
+    jetson_view = bool(object_runtime["jetson_view"])
+    no_display = bool(object_runtime["no_display"])
+    save_output = bool(config["output"]["enabled"])
+    output_dir = Path(config["output"]["dir"]).expanduser().resolve()
+    output_path = output_dir / config["output"]["name"]
+    if save_output:
+        output_dir.mkdir(parents=True, exist_ok=True)
     object_transform = ObjectMaskStabilizedTransform(config)
 
     effective_fps = source_effective_fps(source)
@@ -174,6 +240,8 @@ def main(argv=None):
         prewarm=tracker.prepare_first_frame,
         frame_transform=object_transform,
     )
+    if no_display:
+        close_prompt_windows()
 
     if not no_display:
         cv2.namedWindow(WINDOW, cv2.WINDOW_NORMAL)
@@ -182,8 +250,16 @@ def main(argv=None):
     display_offset = np.zeros(2, dtype=np.float32)
     display_fps = None
     last_time = None
-    last_display_time = None
     last_recovery_mode = None
+    last_status_time = None
+    last_status_frame = None
+    last_recent_tracking_fps = None
+    writer = None
+    endpoint_publisher = None
+    track_endpoint = object_runtime.get("track_endpoint")
+    if track_endpoint:
+        endpoint_publisher = TrackEndpointPublisher(str(track_endpoint), source)
+        endpoint_publisher.start()
 
     print(f"Tracking source: {source}")
     print(f"Video backend: {config['runtime']['video_backend']}")
@@ -192,74 +268,97 @@ def main(argv=None):
     print(f"Camera calibration: {'on' if object_transform.base_transform else 'off'}")
     print(f"Jetson view: {'on' if jetson_view else 'off'}")
     print(f"Display: {'off' if no_display else 'on'}")
-    if display_fps_limit > 0 and not no_display:
-        print(f"Display FPS cap: {display_fps_limit:.1f}")
+    print(f"Output: {output_path if save_output else 'off'}")
+    if endpoint_publisher is not None:
+        print(f"Track endpoint: {endpoint_publisher.url}")
     print("Press q or Esc to quit.")
+    status_interval = max(0.0, float(object_runtime["status_interval_seconds"]))
 
     try:
-        for tracked in tracker.track(
-            source,
-            point=point,
-            bbox=bbox,
-            text_prompt=text_prompt,
-            initial_frame=prompt_frame,
-            initial_fps=effective_fps,
-            frame_transform=object_transform,
-        ):
-            now = time.perf_counter()
-            if last_time is not None:
-                instant_fps = 1.0 / max(now - last_time, 1e-6)
-                display_fps = instant_fps if display_fps is None else (0.85 * display_fps) + (0.15 * instant_fps)
-            last_time = now
+        with TerminalKeyReader(enabled=no_display) as terminal_keys:
+            for tracked in tracker.track(
+                source,
+                point=point,
+                bbox=bbox,
+                text_prompt=text_prompt,
+                initial_frame=prompt_frame,
+                initial_fps=effective_fps,
+                frame_transform=object_transform,
+            ):
+                key = terminal_keys.read_key()
+                if key in ("q", "\x1b"):
+                    print("Stopped by user.", flush=True)
+                    break
 
-            frame = tracked["frame"]
-            mask = tracked["mask"]
-            recovery_mode = tracked.get("recovery_mode", "local")
-            if recovery_mode != last_recovery_mode:
-                print(f"Tracking mode: {recovery_mode}, missed={tracked['missed_frames']}")
-                last_recovery_mode = recovery_mode
-            target = object_transform.update_from_mask(mask, frame.shape)
-            display_offset = update_center_offset(display_offset, target, frame.shape, center_config)
+                now = time.perf_counter()
+                if last_time is not None:
+                    instant_fps = 1.0 / max(now - last_time, 1e-6)
+                    display_fps = instant_fps if display_fps is None else (0.85 * display_fps) + (0.15 * instant_fps)
+                last_time = now
 
-            if no_display or not should_draw_display(last_display_time, display_fps_limit):
-                continue
+                frame = tracked["frame"]
+                mask = tracked["mask"]
+                recovery_mode = tracked.get("recovery_mode", "local")
+                if recovery_mode != last_recovery_mode:
+                    print(f"Tracking mode: {recovery_mode}, missed={tracked['missed_frames']}")
+                    last_recovery_mode = recovery_mode
+                if status_interval > 0 and (last_status_time is None or now - last_status_time >= status_interval):
+                    recent_tracking_fps = None
+                    if last_status_time is not None and last_status_frame is not None:
+                        elapsed = max(now - last_status_time, 1e-6)
+                        recent_tracking_fps = (tracked["frame_index"] - last_status_frame) / elapsed
+                    last_recent_tracking_fps = recent_tracking_fps
+                    print_tracking_status(
+                        tracked,
+                        display_fps,
+                        recent_tracking_fps,
+                        recovery_mode,
+                        output_path=output_path if save_output else None,
+                    )
+                    last_status_time = now
+                    last_status_frame = tracked["frame_index"]
+                if endpoint_publisher is not None:
+                    endpoint_publisher.publish(tracked, display_fps, last_recent_tracking_fps)
+                target = object_transform.update_from_mask(mask, frame.shape)
+                display_offset = update_center_offset(display_offset, target, frame.shape, center_config)
 
-            stabilized_input = warp_for_tracking(frame, object_transform.offset, center_config)
-            draw_crosshair(stabilized_input, (255, 255, 255))
-            tracked_view = render_tracking_frame(
-                frame,
-                mask,
-                tracked["bbox"],
-                tracked["frame_index"],
-                tracked["missed_frames"],
-                reid_score=tracked.get("reid_score"),
-                recovery_mode=recovery_mode,
-                fps=display_fps,
-                draw_mask=config["runtime"]["draw_masks"],
-                draw_bbox=True,
-            )
-            error_view = draw_mask_on_image(frame, mask, color=(0, 255, 0), alpha=0.35)
-            draw_center_error(error_view, target)
-            centered = centered_view(frame, mask, display_offset, center_config)
+                show_display = not no_display
+                if not save_output and not show_display:
+                    continue
 
-            cv2.imshow(
-                WINDOW,
-                make_display_frame(
-                    stabilized_input,
-                    tracked_view,
-                    error_view,
-                    centered,
+                rendered = make_tracking_render(
+                    frame,
+                    mask,
+                    tracked,
+                    target,
+                    object_transform.offset,
+                    display_offset,
+                    center_config,
                     display_config,
+                    config,
+                    display_fps,
+                    recovery_mode,
                     jetson_view,
-                ),
-            )
-            key = cv2.waitKey(1) & 0xFF
-            last_display_time = time.perf_counter()
-            if key in (27, ord("q")):
-                break
+                )
+
+                if save_output:
+                    if writer is None:
+                        writer = create_video_writer(output_path, tracked.get("fps"), rendered.shape)
+                    writer.write(rendered)
+
+                if show_display:
+                    cv2.imshow(WINDOW, rendered)
+                    key = cv2.waitKey(1) & 0xFF
+                    if key in (27, ord("q")):
+                        break
+    except KeyboardInterrupt:
+        print("Stopped by Ctrl-C.", flush=True)
     finally:
-        if not no_display:
-            cv2.destroyAllWindows()
+        if writer is not None:
+            writer.release()
+        if endpoint_publisher is not None:
+            endpoint_publisher.stop()
+        cv2.destroyAllWindows()
 
 
 if __name__ == "__main__":

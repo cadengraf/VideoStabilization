@@ -269,6 +269,9 @@ class LatestFrameReader:
         self._latest_seq = 0
         self._last_returned_seq = 0
         self._capture_lock = threading.Lock()
+        self._report_capture_fps = os.environ.get("SEG_TRACKING_CAPTURE_FPS_REPORT", "0") == "1"
+        self._report_frames = 0
+        self._report_time = time.monotonic()
         self._thread = threading.Thread(target=self._read_loop, name="latest-frame-reader", daemon=True)
         self._thread.start()
 
@@ -289,6 +292,14 @@ class LatestFrameReader:
                     empty_reads = 0
                     self._latest_frame = frame
                     self._latest_seq += 1
+                    if self._report_capture_fps:
+                        self._report_frames += 1
+                        now = time.monotonic()
+                        elapsed = now - self._report_time
+                        if elapsed >= 2.0:
+                            print(f"capture FPS: {self._report_frames / elapsed:.1f} from {self.source}")
+                            self._report_frames = 0
+                            self._report_time = now
                     self._condition.notify_all()
                 elif not ok:
                     empty_reads += 1

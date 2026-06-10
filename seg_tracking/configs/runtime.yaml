@@ -48,6 +48,9 @@ runtime:
   # The log includes local/global candidate tables and tracker decisions.
   debug_tracking: true
 
+  # Print camera-reader FPS from the live latest-frame reader.
+  capture_fps_report: true
+
   # Draw segmentation mask overlays onto preview/output frames.
   # Turn this off to skip mask blending work when you only care about raw tracking speed.
   draw_masks: true
@@ -69,7 +72,21 @@ runtime:
 
   # Video capture backend. Use auto locally; set gstreamer on Jetson when OpenCV supports it.
   # Allowed values: opencv, gstreamer, auto
-  video_backend: auto
+  video_backend: gstreamer
+
+  # Runtime controls for sam_track_object_stabilized.py.
+  object_tracking:
+    jetson_view: true
+    no_display: true
+    status_interval_seconds: 2.0
+    track_endpoint: 0.0.0.0:8765
+
+  # Runtime controls for view_tracking_endpoint.py.
+  viewer:
+    source: rtsp://10.2.56.101:8554/camera1
+    # Replace JETSON_IP with the tracking machine's LAN IP on the viewer computer.
+    track_endpoint: http://JETSON_IP:8765/track
+    poll_interval: 0.03
 
 # Model loading policy.
 # Each entry chooses whether a component loads at startup or on first use.
