@@ -1,0 +1,51 @@
+# Adaptive stabilization experiment.
+# This does not replace jetson_config.yaml or video_stabilization.py.
+
+source: /dev/video0
+backend: raw-opencv
+width: 640
+height: 480
+fps: 30
+fourcc: YUYV
+buffer_size:
+threaded_capture: true
+quality_report: true
+
+preset: stable
+estimate_width: 640
+estimate_height: 360
+zoom: 1.02
+smoothing_seconds: 0.6
+
+fb_check: false
+background_mask: false
+center_ignore_fraction: 0.48
+fb_error_limit: 1.4
+redetect_each_frame: true
+
+adaptive_zoom: false
+max_zoom: 1.24
+zoom_smoothing: 0.96
+warp_interpolation: lanczos
+
+target_fps: 30.0
+tune_interval_seconds: 2.0
+min_estimate_width: 256
+min_estimate_height: 144
+max_estimate_width: 640
+max_estimate_height: 360
+adapt_estimate_resolution: true
+adapt_fb_check: true
+adapt_warp_interpolation: true
+adapt_preview_scale: true
+min_preview_scale: 0.35
+recover_quality: false
+io_bottleneck_read_fraction: 0.70
+
+metrics_csv: adaptive_metrics.csv
+output: adaptive_stabilized.mp4
+write_output: false
+show_preview: true
+three_panel: false
+fps_report: true
+preview_scale: 0.5

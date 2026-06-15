@@ -3,7 +3,7 @@ import numpy as np
 
 
 ORIGINAL_VIDEO = "peepo_video3.mp4"
-REALTIME_VIDEO = "video_out.mp4"
+REALTIME_VIDEO = "jetson_stabilized.mp4"
 OFFLINE_VIDEO = "offline_stabilized.mp4"
 OUTPUT_VIDEO = "compare_all.mp4"
 

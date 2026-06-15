@@ -2,7 +2,7 @@ import cv2
 
 
 LEFT_VIDEO = "peepo_video3.mp4"
-RIGHT_VIDEO = "video_out.mp4"
+RIGHT_VIDEO = "jetson_stabilized.mp4"
 OUTPUT_VIDEO = "side_by_side_preview.mp4"
 
 LEFT_LABEL = "original"

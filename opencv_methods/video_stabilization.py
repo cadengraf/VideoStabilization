@@ -27,6 +27,8 @@ SHOW_THREE_PANEL = True
 SHOW_PREVIEW = True
 WRITE_OUTPUT = False
 OUTPUT_FILE = "video_out.mp4"
+PRINT_FPS = True
+FPS_REPORT_INTERVAL = 1.0
 
 
 def gst_usb_mjpeg_pipeline(device):
@@ -235,6 +237,10 @@ def main():
     trajectory_history = deque([trajectory.copy()], maxlen=SMOOTHING_WINDOW)
     display_fps = None
     last_time = time.perf_counter()
+    start_time = last_time
+    report_time = last_time
+    frame_count = 0
+    report_frames = 0
 
     while True:
         ok, frame = cap.read()
@@ -274,6 +280,15 @@ def main():
         instant_fps = 1.0 / max(now - last_time, 1e-6)
         display_fps = instant_fps if display_fps is None else (0.85 * display_fps) + (0.15 * instant_fps)
         last_time = now
+        frame_count += 1
+        report_frames += 1
+
+        if PRINT_FPS and now - report_time >= FPS_REPORT_INTERVAL:
+            report_fps = report_frames / max(now - report_time, 1e-6)
+            avg_fps = frame_count / max(now - start_time, 1e-6)
+            print(f"FPS current {report_fps:.1f} | smoothed {display_fps:.1f} | average {avg_fps:.1f}")
+            report_time = now
+            report_frames = 0
 
         if SHOW_PREVIEW:
             if SHOW_THREE_PANEL:
@@ -301,6 +316,9 @@ def main():
         writer.release()
     if SHOW_PREVIEW:
         cv2.destroyAllWindows()
+    if PRINT_FPS and frame_count:
+        elapsed = time.perf_counter() - start_time
+        print(f"Final average FPS: {frame_count / max(elapsed, 1e-6):.1f} over {frame_count} frames")
 
 
 if __name__ == "__main__":
