@@ -25,7 +25,7 @@ tracker:
   optical_flow:
     enabled: true
     tracking_only: true
-    resize_width: 320
+    resize_width: 640
     min_mask_pixels: 48
     min_confidence: 0.45
     max_points: 300
@@ -34,7 +34,7 @@ tracker:
     max_lk_error: 18.0
     forward_backward_max_error: 1.5
     interior_erode_ratio: 0.03
-    transform_model: adaptive
+    transform_model: affine
     homography_min_points: 16
     homography_min_inlier_ratio: 0.45
     min_area_ratio: 0.25
@@ -43,7 +43,7 @@ tracker:
     kalman_enabled: true
     kalman_process_noise: 0.03
     kalman_measurement_noise: 0.2
-    segmentation_check_interval: 0
+    segmentation_check_interval: 120
     refresh_on_low_confidence: true
     refresh_confidence_threshold: 0.58
     refresh_cooldown_frames: 12

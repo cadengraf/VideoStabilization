@@ -8,7 +8,7 @@
 #   output.mp4
 #   rtsp://0.0.0.0:8554/camera1
 # source: webcam
-source: rtsp://10.2.56.101:8554/camera1
+source: rtsp://10.2.56.101:8550/runcam
 # source: rtsp://192.168.1.54:8080/h264_opus.sdp
 
 # Optional saved camera calibration name from callibration_matrices/<camera_name>.json.
@@ -72,12 +72,12 @@ runtime:
 
   # Video capture backend. Use auto locally; set gstreamer on Jetson when OpenCV supports it.
   # Allowed values: opencv, gstreamer, auto
-  video_backend: gstreamer
+  video_backend: auto
 
   # Runtime controls for sam_track_object_stabilized.py.
   object_tracking:
     jetson_view: true
-    no_display: true
+    no_display: false
     status_interval_seconds: 2.0
     track_endpoint: 0.0.0.0:8765
 
