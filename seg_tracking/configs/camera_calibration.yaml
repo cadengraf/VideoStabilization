@@ -3,8 +3,8 @@
 # Run from the repo root:
 #   python3 calibrate_camera.py
 camera_calibration:
-  camera_name: your_camera_name
-  source: webcam
+  camera_name: vada36
+  source: rtsp://10.2.56.101:8556/camera
   calibration_dir: callibration_matrices
   window_name: Camera Calibration
 

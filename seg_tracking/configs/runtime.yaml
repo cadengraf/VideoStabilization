@@ -8,12 +8,12 @@
 #   output.mp4
 #   rtsp://0.0.0.0:8554/camera1
 # source: webcam
-source: rtsp://10.2.56.101:8550/runcam
+source: rtsp://10.2.56.101:8556/camera
 # source: rtsp://192.168.1.54:8080/h264_opus.sdp
 
 # Optional saved camera calibration name from callibration_matrices/<camera_name>.json.
 # Leave null to skip dewarping.
-camera_name: null
+camera_name: vada36
 
 # Base tracker used for local mask tracking.
 #
@@ -53,11 +53,11 @@ runtime:
 
   # Draw segmentation mask overlays onto preview/output frames.
   # Turn this off to skip mask blending work when you only care about raw tracking speed.
-  draw_masks: true
+  draw_masks: false
 
   # Draw tracked bounding boxes onto preview/output frames.
   # Turn this off to skip rectangle drawing work when squeezing extra FPS.
-  draw_bboxes: false
+  draw_bboxes: true
 
   # Debug log folder. Relative paths are resolved under output.dir.
   debug_log_dir: debug_logs
