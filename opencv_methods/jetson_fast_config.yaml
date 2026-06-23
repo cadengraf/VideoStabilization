@@ -1,0 +1,47 @@
+# Fast Jetson live stabilization config.
+#
+# Run:
+#   cd opencv_methods
+#   python jetson_stabilization.py jetson_fast_config.yaml
+#
+# If gst-usb-mjpeg does not open your camera, try:
+#   backend: v4l2
+# or:
+#   backend: raw-opencv
+
+source: /dev/video0
+backend: gst-usb-mjpeg
+width: 640
+height: 480
+fps: 30
+fourcc: MJPG
+buffer_size: 1
+
+# Small estimator = fast motion estimation. The full frame is still warped.
+preset: low-latency
+estimate_width: 256
+estimate_height: 144
+smoothing_seconds: 0.32
+zoom: 1.04
+
+# Fast path: one LK pass, no center mask, no per-frame feature redetect.
+fb_check: false
+background_mask: false
+center_ignore_fraction: 0.48
+fb_error_limit: 1.4
+redetect_each_frame: false
+
+# Fixed zoom avoids adaptive-crop pumping and saves a little compute.
+adaptive_zoom: false
+max_zoom: 1.20
+zoom_smoothing: 0.96
+warp_interpolation: linear
+
+# For max FPS, set show_preview: false when running headless.
+metrics_csv: ""
+output: jetson_fast_stabilized.mp4
+write_output: false
+show_preview: true
+three_panel: false
+fps_report: true
+preview_scale: 0.75

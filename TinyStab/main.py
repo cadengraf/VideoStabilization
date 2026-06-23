@@ -1,6 +1,8 @@
 import argparse
 import importlib.util
+import sys
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Optional, Tuple
 
 import cv2
@@ -8,9 +10,25 @@ import numpy as np
 import torch
 from torch import nn
 import torch.nn.functional as F
+import yaml
 
 
 MODEL_SIZE = (224, 126)  # width, height
+
+DEFAULT_CONFIG = Path(__file__).with_name("config.yaml")
+
+CAPTURE_DEFAULTS = {
+    "source": "0",
+    "weights": None,
+    "output": None,
+    "preview": True,
+    "side_by_side": True,
+    "print_affine": False,
+    "smoothing": 0.90,
+    "max_translation_fraction": 0.18,
+    "max_rotation_degrees": 12.0,
+    "device": "auto",
+}
 
 
 class DepthwiseBlock(nn.Module):
@@ -325,6 +343,123 @@ def export_cli(args: argparse.Namespace) -> None:
     print(stabilizer.tensorrt_fp16_command(args.onnx, args.engine))
 
 
+def _camera_source(value: str):
+    try:
+        return int(value)
+    except ValueError:
+        return value
+
+
+def _open_capture(source) -> cv2.VideoCapture:
+    cap = cv2.VideoCapture(source)
+    if not cap.isOpened():
+        raise SystemExit(f"could not open video source: {source!r}")
+    return cap
+
+
+def _make_writer(path: Optional[str], fps: float, width: int, height: int):
+    if not path:
+        return None
+    writer = cv2.VideoWriter(
+        path,
+        cv2.VideoWriter_fourcc(*"mp4v"),
+        fps if fps > 0 else 30.0,
+        (width, height),
+    )
+    if not writer.isOpened():
+        raise SystemExit(f"could not write output video: {path!r}")
+    return writer
+
+
+def _label_frame(frame: np.ndarray, label: str) -> np.ndarray:
+    labeled = frame.copy()
+    cv2.putText(
+        labeled,
+        label,
+        (16, 34),
+        cv2.FONT_HERSHEY_SIMPLEX,
+        0.8,
+        (0, 255, 255),
+        2,
+        cv2.LINE_AA,
+    )
+    return labeled
+
+
+def run_capture_cli(args: argparse.Namespace) -> None:
+    source = _camera_source(args.source)
+    cap = _open_capture(source)
+    device = args.device
+    if device == "auto":
+        device = "cuda" if torch.cuda.is_available() else "cpu"
+    config = TinyStabConfig(
+        smoothing=args.smoothing,
+        max_translation_fraction=args.max_translation_fraction,
+        max_rotation_degrees=args.max_rotation_degrees,
+        device=device,
+    )
+    stabilizer = TinyStab(args.weights, config)
+
+    ok, prev_frame = cap.read()
+    if not ok:
+        cap.release()
+        raise SystemExit("video source opened but did not return a frame")
+
+    height, width = prev_frame.shape[:2]
+    fps = cap.get(cv2.CAP_PROP_FPS) or 30.0
+    writer = _make_writer(args.output, fps, width, height)
+    prev_gray = cv2.cvtColor(prev_frame, cv2.COLOR_BGR2GRAY)
+
+    if writer is not None:
+        writer.write(prev_frame)
+
+    print(f"reading from {source!r}")
+    if args.output:
+        print(f"writing stabilized video to {args.output!r}")
+    if args.preview:
+        print("press q or Esc to quit")
+
+    try:
+        while True:
+            ok, frame = cap.read()
+            if not ok:
+                break
+
+            curr_gray = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
+            stabilized, affine = stabilizer.stabilize_with_transform(
+                prev_gray,
+                curr_gray,
+                frame,
+            )
+
+            if writer is not None:
+                writer.write(stabilized)
+
+            if args.preview:
+                shown = stabilized
+                if args.side_by_side:
+                    shown = cv2.hconcat(
+                        [
+                            _label_frame(frame, "original"),
+                            _label_frame(stabilized, "stabilized"),
+                        ]
+                    )
+                cv2.imshow("TinyStab", shown)
+                if cv2.waitKey(1) & 0xFF in (27, ord("q")):
+                    break
+
+            if args.print_affine:
+                print(np.array2string(affine, precision=4, suppress_small=True))
+
+            prev_gray = curr_gray
+    finally:
+        cap.release()
+        if writer is not None:
+            writer.release()
+        if args.preview:
+            cv2.destroyAllWindows()
+
+
 def demo_cli(args: argparse.Namespace) -> None:
     stabilizer = TinyStab(getattr(args, "weights", None))
     prev = np.random.randint(0, 256, (480, 640), dtype=np.uint8)
@@ -335,23 +470,96 @@ def demo_cli(args: argparse.Namespace) -> None:
     print(np.array2string(affine, precision=4, suppress_small=True))
 
 
+def add_capture_args(parser: argparse.ArgumentParser, positional_source: bool) -> None:
+    if positional_source:
+        parser.add_argument(
+            "source",
+            nargs="?",
+            default=None,
+            help="video path, camera index, device path, or stream URL",
+        )
+    else:
+        parser.add_argument(
+            "--source",
+            default=None,
+            help="video path, camera index, device path, or stream URL; default: 0",
+        )
+    parser.add_argument("--config", default=str(DEFAULT_CONFIG))
+    parser.add_argument("--weights", default=None)
+    parser.add_argument("--output", "-o", default=None)
+    parser.add_argument(
+        "--preview",
+        action=argparse.BooleanOptionalAction,
+        default=None,
+    )
+    parser.add_argument(
+        "--side-by-side",
+        action=argparse.BooleanOptionalAction,
+        default=None,
+    )
+    parser.add_argument(
+        "--print-affine",
+        action=argparse.BooleanOptionalAction,
+        default=None,
+    )
+
+
+def load_capture_config(path: str) -> dict:
+    config = CAPTURE_DEFAULTS.copy()
+    config_path = Path(path)
+    if config_path.is_file():
+        with config_path.open("r", encoding="utf-8") as config_file:
+            user_config = yaml.safe_load(config_file) or {}
+        for key in config:
+            if key in user_config:
+                config[key] = user_config[key]
+    return config
+
+
+def apply_capture_config(args: argparse.Namespace) -> argparse.Namespace:
+    config = load_capture_config(args.config)
+    for key, value in config.items():
+        if getattr(args, key, None) is None:
+            setattr(args, key, value)
+    return args
+
+
 def parse_args() -> argparse.Namespace:
+    known_commands = {"demo", "video", "stream", "export"}
+    if len(sys.argv) == 1 or sys.argv[1] not in known_commands:
+        parser = argparse.ArgumentParser(description="TinyStab-Affine")
+        add_capture_args(parser, positional_source=True)
+        args = parser.parse_args()
+        args.command = "capture"
+        return apply_capture_config(args)
+
     parser = argparse.ArgumentParser(description="TinyStab-Affine")
     subparsers = parser.add_subparsers(dest="command")
 
     demo = subparsers.add_parser("demo", help="run a synthetic smoke test")
     demo.add_argument("--weights", default=None)
 
+    video = subparsers.add_parser("video", help="stabilize any OpenCV video source")
+    add_capture_args(video, positional_source=True)
+
+    stream = subparsers.add_parser("stream", help="alias for live/video sources")
+    add_capture_args(stream, positional_source=False)
+
     export = subparsers.add_parser("export", help="export PyTorch model to ONNX")
     export.add_argument("--weights", default=None)
     export.add_argument("--onnx", default="tinystab_affine.onnx")
     export.add_argument("--engine", default="tinystab_affine_fp16.engine")
-    return parser.parse_args()
+    args = parser.parse_args()
+    if args.command in ("video", "stream"):
+        args = apply_capture_config(args)
+    return args
 
 
 if __name__ == "__main__":
     cli_args = parse_args()
     if cli_args.command == "export":
         export_cli(cli_args)
+    elif cli_args.command in ("capture", "video", "stream"):
+        run_capture_cli(cli_args)
     else:
         demo_cli(cli_args)

@@ -19,6 +19,17 @@ To use a different config file:
 python jetson_stabilization.py my_experiment_config.yaml
 ```
 
+For the fastest Jetson-oriented starting point:
+
+```bash
+python jetson_stabilization.py jetson_fast_config.yaml
+```
+
+If the fast config cannot open your camera, edit `jetson_fast_config.yaml` and
+change `backend: gst-usb-mjpeg` to `backend: v4l2` or `backend: raw-opencv`.
+For maximum FPS after tuning, set `show_preview: false` and leave
+`write_output: false`.
+
 The default config is set up for a USB camera on `/dev/video0` with fixed zoom.
 Fixed zoom is the best starting point because it avoids visible adaptive-crop
 pumping while you tune the tracker.
@@ -42,3 +53,24 @@ Good ablations to report:
 - Crop policy: fixed `"zoom"` versus `"adaptive_zoom": true`.
 - Adaptive crop smoothness: `"zoom_smoothing": 0.96` versus lower values.
 - Latency/quality presets: `low-latency`, `balanced`, and `stable`.
+
+## TinyStab neural training
+
+`TinyStab/train.py` trains the small affine network from ordinary videos by
+sampling frames, adding synthetic affine shake, and learning the inverse warp.
+Put videos in `TinyStab/train_videos/`, then run:
+
+```bash
+cd TinyStab
+python train.py --config train_config.yaml
+```
+
+The default checkpoint path is `TinyStab/checkpoints/tinystab.pt`. To use it for
+live/video stabilization, set this in `TinyStab/config.yaml`:
+
+```yaml
+weights: "checkpoints/tinystab.pt"
+```
+
+See `TinyStab/DATASETS.md` for dataset suggestions and public stabilization
+data sources.
