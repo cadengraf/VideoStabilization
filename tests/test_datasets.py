@@ -1,7 +1,10 @@
 import tempfile
 import unittest
+from types import SimpleNamespace
 from pathlib import Path
+from unittest.mock import Mock, patch
 
+from jetson_stabilizer import datasets
 from jetson_stabilizer.datasets import inspect_motionstab
 
 
@@ -24,6 +27,31 @@ class MotionStabDatasetTests(unittest.TestCase):
             category.mkdir()
             (category / "0-unstab.mp4").touch()
             self.assertIsNone(inspect_motionstab(root))
+
+    def test_download_supports_gdown_without_remaining_ok(self):
+        downloaded_dataset = Mock()
+        download_folder = Mock(
+            side_effect=[
+                TypeError("download_folder() got an unexpected keyword argument 'remaining_ok'"),
+                [],
+            ]
+        )
+        fake_gdown = SimpleNamespace(download_folder=download_folder)
+        with tempfile.TemporaryDirectory() as directory, patch.dict(
+            "sys.modules", {"gdown": fake_gdown}
+        ), patch.object(
+            datasets, "DATASET_DIRECTORY", Path(directory)
+        ), patch.object(
+            datasets,
+            "find_motionstab",
+            side_effect=[None, downloaded_dataset],
+        ):
+            result = datasets.download_motionstab()
+
+        self.assertIs(result, downloaded_dataset)
+        self.assertEqual(download_folder.call_count, 2)
+        self.assertIn("remaining_ok", download_folder.call_args_list[0].kwargs)
+        self.assertNotIn("remaining_ok", download_folder.call_args_list[1].kwargs)
 
 
 if __name__ == "__main__":

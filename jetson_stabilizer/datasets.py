@@ -91,12 +91,19 @@ def download_motionstab() -> MotionStabDataset:
         raise SystemExit("Run 'make setup' before downloading the dataset.") from error
     DATASET_DIRECTORY.mkdir(parents=True, exist_ok=True)
     print("Downloading the official NNDVS MotionStab dataset from Google Drive...")
-    gdown.download_folder(
-        url=MOTIONSTAB_URL,
-        output=str(DATASET_DIRECTORY / "MotionStab"),
-        quiet=False,
-        remaining_ok=True,
-    )
+    download_options = {
+        "url": MOTIONSTAB_URL,
+        "output": str(DATASET_DIRECTORY / "MotionStab"),
+        "quiet": False,
+    }
+    try:
+        # gdown 5.x needs this for folders containing more than 50 files.
+        gdown.download_folder(**download_options, remaining_ok=True)
+    except TypeError as error:
+        # gdown 6.x removed ``remaining_ok`` and handles large folders itself.
+        if "remaining_ok" not in str(error):
+            raise
+        gdown.download_folder(**download_options)
     dataset = find_motionstab()
     if dataset is None:
         raise SystemExit(
