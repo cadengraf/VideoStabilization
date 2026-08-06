@@ -1,0 +1,131 @@
+#!/usr/bin/env python3
+"""Summarize JetsonStab per-frame logs without hiding estimator failures."""
+
+from __future__ import annotations
+
+import argparse
+import csv
+import json
+from pathlib import Path
+
+import numpy as np
+
+
+def parse_args():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("metrics_csv")
+    parser.add_argument("--width", type=int, required=True)
+    parser.add_argument("--height", type=int, required=True)
+    parser.add_argument("--output-json", default="")
+    return parser.parse_args()
+
+
+def percentile(values, quantile):
+    return float(np.percentile(values, quantile)) if len(values) else 0.0
+
+
+def high_frequency_rms(poses):
+    if len(poses) < 3:
+        return np.zeros(3)
+    acceleration = np.diff(poses, n=2, axis=0)
+    return np.sqrt(np.mean(acceleration * acceleration, axis=0))
+
+
+def summarize(path: Path, width: int, height: int):
+    with path.open(newline="", encoding="utf-8") as metrics_file:
+        rows = list(csv.DictReader(metrics_file))
+    if not rows:
+        raise ValueError(f"No metric rows in {path}")
+
+    numeric = lambda key: np.asarray([float(row[key]) for row in rows])
+    raw_pose = np.column_stack(
+        [numeric("raw_x"), numeric("raw_y"), numeric("raw_angle_rad")]
+    )
+    output_pose = np.column_stack(
+        [numeric("output_x"), numeric("output_y"), numeric("output_angle_rad")]
+    )
+    raw_hf = high_frequency_rms(raw_pose)
+    output_hf = high_frequency_rms(output_pose)
+    diagonal = float(np.hypot(width, height))
+    raw_equivalent = float(
+        np.hypot(raw_hf[0], raw_hf[1]) + raw_hf[2] * diagonal * 0.5
+    )
+    output_equivalent = float(
+        np.hypot(output_hf[0], output_hf[1]) + output_hf[2] * diagonal * 0.5
+    )
+    attempted = np.asarray([row["motion_method"] != "initial" for row in rows])
+    accepted = numeric("motion_accepted")[attempted]
+    fallback = np.asarray([row["motion_method"] == "phase" for row in rows])[attempted]
+    zoom = numeric("zoom")
+    valid = numeric("valid_pixel_ratio")
+    latency = numeric("end_to_end_ms")
+    read_ms = numeric("read_ms")
+    motion_ms = numeric("motion_ms")
+    warp_ms = numeric("warp_ms")
+    preview_ms = numeric("preview_ms")
+    confidence = numeric("confidence")[attempted]
+    dropped = numeric("dropped_since_previous")
+
+    return {
+        "frames": len(rows),
+        "acceptance_fraction": float(np.mean(accepted)) if len(accepted) else 0.0,
+        "rejection_fraction": float(1.0 - np.mean(accepted))
+        if len(accepted)
+        else 0.0,
+        "phase_fallback_fraction": float(np.mean(fallback)) if len(fallback) else 0.0,
+        "mean_confidence_on_accepted": float(
+            np.mean(confidence[accepted > 0]) if np.any(accepted > 0) else 0.0
+        ),
+        "total_capture_drops": int(np.sum(dropped)),
+        "trajectory_diagnostic": {
+            "raw_hf_pixel_equivalent": raw_equivalent,
+            "output_hf_pixel_equivalent": output_equivalent,
+            "reduction_percent": float(
+                100.0 * (1.0 - output_equivalent / max(raw_equivalent, 1e-9))
+            ),
+            "warning": (
+                "Estimator-derived diagnostic; do not report as an independent "
+                "paper quality metric."
+            ),
+        },
+        "crop": {
+            "mean_zoom": float(np.mean(zoom)),
+            "p95_zoom": percentile(zoom, 95),
+            "max_zoom": float(np.max(zoom)),
+            "zoom_velocity_rms": float(np.sqrt(np.mean(np.diff(zoom) ** 2)))
+            if len(zoom) > 1
+            else 0.0,
+            "mean_valid_pixel_ratio": float(np.mean(valid)),
+            "minimum_valid_pixel_ratio": float(np.min(valid)),
+        },
+        "timing_ms": {
+            "latency_p50": percentile(latency, 50),
+            "latency_p95": percentile(latency, 95),
+            "latency_p99": percentile(latency, 99),
+            "read_mean": float(np.mean(read_ms)),
+            "read_p95": percentile(read_ms, 95),
+            "motion_mean": float(np.mean(motion_ms)),
+            "motion_p95": percentile(motion_ms, 95),
+            "warp_mean": float(np.mean(warp_ms)),
+            "warp_p95": percentile(warp_ms, 95),
+            "preview_mean": float(np.mean(preview_ms)),
+            "preview_p95": percentile(preview_ms, 95),
+            "compute_mean": float(np.mean(motion_ms + warp_ms + preview_ms)),
+            "compute_p95": percentile(motion_ms + warp_ms + preview_ms, 95),
+        },
+    }
+
+
+def main():
+    args = parse_args()
+    result = summarize(Path(args.metrics_csv), args.width, args.height)
+    output = json.dumps(result, indent=2)
+    print(output)
+    if args.output_json:
+        output_path = Path(args.output_json)
+        output_path.parent.mkdir(parents=True, exist_ok=True)
+        output_path.write_text(output + "\n", encoding="utf-8")
+
+
+if __name__ == "__main__":
+    main()

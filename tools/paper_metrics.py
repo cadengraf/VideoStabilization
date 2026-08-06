@@ -1,0 +1,612 @@
+#!/usr/bin/env python3
+"""Independent, output-based metrics for video stabilization papers.
+
+This evaluator deliberately does not import the stabilizer or consume its logged
+motion.  It reopens the input and rendered output, estimates homographies with
+ORB correspondences, and implements the commonly reported FOV, distortion, and
+frequency-domain stability metrics.  It also reports estimator coverage and a
+tile-correlation artifact diagnostic so failed registrations cannot disappear
+inside an average.
+"""
+
+from __future__ import annotations
+
+import argparse
+import csv
+import json
+from dataclasses import asdict, dataclass
+from pathlib import Path
+from typing import Optional
+
+import cv2
+import numpy as np
+
+
+RESULT_FIELDS = [
+    "id",
+    "split",
+    "category",
+    "method",
+    "input",
+    "output",
+    "reference",
+    "status",
+    "error",
+    "frames",
+    "fps",
+    "temporal_registration_fraction_input",
+    "temporal_registration_fraction_output",
+    "spatial_registration_fraction",
+    "stability_score",
+    "input_stability_score",
+    "reference_stability_score",
+    "independent_hf_reduction_percent",
+    "fov_ratio_mean",
+    "fov_ratio_p05",
+    "distortion_score_min",
+    "distortion_score_p05",
+    "tile_correlation_mean",
+]
+
+SUMMARY_METRICS = [
+    "temporal_registration_fraction_input",
+    "temporal_registration_fraction_output",
+    "spatial_registration_fraction",
+    "stability_score",
+    "input_stability_score",
+    "reference_stability_score",
+    "independent_hf_reduction_percent",
+    "fov_ratio_mean",
+    "fov_ratio_p05",
+    "distortion_score_min",
+    "distortion_score_p05",
+    "tile_correlation_mean",
+]
+
+
+@dataclass
+class Registration:
+    homography: np.ndarray
+    matches: int
+    inliers: int
+    inlier_ratio: float
+
+
+@dataclass
+class EvaluatorConfig:
+    estimate_width: int = 640
+    orb_features: int = 1600
+    ratio_test: float = 0.78
+    ransac_threshold: float = 2.5
+    min_matches: int = 24
+    min_inliers: int = 16
+    min_inlier_ratio: float = 0.35
+    spatial_stride: int = 1
+    tile_inner_crop: float = 0.10
+    tile_rows: int = 6
+    tile_cols: int = 6
+
+
+class IndependentHomographyEstimator:
+    """ORB-based evaluator kept separate from the KLT/Sim(2) method."""
+
+    def __init__(self, config: EvaluatorConfig):
+        self.config = config
+        self.orb = cv2.ORB_create(
+            nfeatures=config.orb_features,
+            scaleFactor=1.2,
+            nlevels=8,
+            edgeThreshold=15,
+            fastThreshold=10,
+        )
+        self.matcher = cv2.BFMatcher(cv2.NORM_HAMMING)
+
+    def _prepare(self, frame: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+        height, width = frame.shape[:2]
+        scale = min(1.0, self.config.estimate_width / max(width, 1))
+        size = (max(8, round(width * scale)), max(8, round(height * scale)))
+        small = frame if size == (width, height) else cv2.resize(
+            frame, size, interpolation=cv2.INTER_AREA
+        )
+        gray = small if small.ndim == 2 else cv2.cvtColor(small, cv2.COLOR_BGR2GRAY)
+        to_small = np.diag([scale, scale, 1.0]).astype(np.float64)
+        return gray, to_small
+
+    def estimate(self, source: np.ndarray, destination: np.ndarray) -> Optional[Registration]:
+        source_gray, source_scale = self._prepare(source)
+        destination_gray, destination_scale = self._prepare(destination)
+        source_points, source_desc = self.orb.detectAndCompute(source_gray, None)
+        destination_points, destination_desc = self.orb.detectAndCompute(
+            destination_gray, None
+        )
+        if source_desc is None or destination_desc is None:
+            return None
+        pairs = self.matcher.knnMatch(source_desc, destination_desc, k=2)
+        good = [
+            first
+            for pair in pairs
+            if len(pair) == 2
+            for first, second in [pair]
+            if first.distance < self.config.ratio_test * second.distance
+        ]
+        if len(good) < self.config.min_matches:
+            return None
+        source_xy = np.float32([source_points[m.queryIdx].pt for m in good])
+        destination_xy = np.float32(
+            [destination_points[m.trainIdx].pt for m in good]
+        )
+        homography_small, mask = cv2.findHomography(
+            source_xy,
+            destination_xy,
+            cv2.RANSAC,
+            self.config.ransac_threshold,
+            maxIters=2000,
+            confidence=0.995,
+        )
+        if homography_small is None or mask is None:
+            return None
+        inliers = int(np.count_nonzero(mask))
+        inlier_ratio = inliers / max(len(good), 1)
+        if (
+            inliers < self.config.min_inliers
+            or inlier_ratio < self.config.min_inlier_ratio
+        ):
+            return None
+        homography = (
+            np.linalg.inv(destination_scale)
+            @ homography_small.astype(np.float64)
+            @ source_scale
+        )
+        if not np.all(np.isfinite(homography)) or abs(homography[2, 2]) < 1e-10:
+            return None
+        homography /= homography[2, 2]
+        return Registration(homography, len(good), inliers, inlier_ratio)
+
+
+def _center_motion(homography: np.ndarray, frame_size: tuple[int, int]) -> np.ndarray:
+    width, height = frame_size
+    x, y = width * 0.5, height * 0.5
+    h = homography / max(abs(homography[2, 2]), 1e-12)
+    denominator = h[2, 0] * x + h[2, 1] * y + h[2, 2]
+    numerator_x = h[0, 0] * x + h[0, 1] * y + h[0, 2]
+    numerator_y = h[1, 0] * x + h[1, 1] * y + h[1, 2]
+    mapped_x = numerator_x / denominator
+    mapped_y = numerator_y / denominator
+    du_dx = (h[0, 0] * denominator - h[2, 0] * numerator_x) / denominator**2
+    dv_dx = (h[1, 0] * denominator - h[2, 0] * numerator_y) / denominator**2
+    angle = float(np.arctan2(dv_dx, du_dx))
+    diagonal = max(float(np.hypot(width, height)), 1.0)
+    return np.array(
+        [(mapped_x - x) / diagonal, (mapped_y - y) / diagonal, angle],
+        dtype=np.float64,
+    )
+
+
+def _fill_missing(values: np.ndarray) -> Optional[np.ndarray]:
+    if len(values) < 8:
+        return None
+    result = values.copy()
+    locations = np.arange(len(result))
+    for column in range(result.shape[1]):
+        valid = np.isfinite(result[:, column])
+        if np.count_nonzero(valid) < max(6, round(len(result) * 0.50)):
+            return None
+        result[:, column] = np.interp(
+            locations, locations[valid], result[valid, column]
+        )
+    return result
+
+
+def camera_path(registrations: list[Optional[Registration]], frame_size: tuple[int, int]):
+    steps = np.full((len(registrations), 3), np.nan, dtype=np.float64)
+    for index, registration in enumerate(registrations):
+        if registration is not None:
+            steps[index] = _center_motion(registration.homography, frame_size)
+    steps = _fill_missing(steps)
+    if steps is None:
+        return None
+    steps[:, 2] = np.unwrap(steps[:, 2])
+    return np.vstack([np.zeros((1, 3)), np.cumsum(steps, axis=0)])
+
+
+def _fft_low_frequency_ratio(signal: np.ndarray) -> float:
+    """Ratio of FFT components 2--6 to all non-DC components."""
+    if len(signal) < 12:
+        return float("nan")
+    amplitudes = np.abs(np.fft.rfft(np.asarray(signal, dtype=np.float64)))
+    if len(amplitudes) <= 2:
+        return float("nan")
+    denominator = float(np.sum(amplitudes[1:]))
+    if denominator <= 1e-12:
+        return 1.0
+    return float(np.clip(np.sum(amplitudes[1:6]) / denominator, 0.0, 1.0))
+
+
+def stability_score(path: Optional[np.ndarray]) -> float:
+    """DOF/WACV-style mean translation/rotation frequency score."""
+    if path is None:
+        return float("nan")
+    translation = np.linalg.norm(path[:, :2], axis=1)
+    rotation = path[:, 2]
+    return float(
+        np.nanmean(
+            [_fft_low_frequency_ratio(translation), _fft_low_frequency_ratio(rotation)]
+        )
+    )
+
+
+def high_frequency_path_rms(path: Optional[np.ndarray], fps: float) -> float:
+    """High-pass path RMS used only as a clearly named secondary diagnostic."""
+    if path is None or len(path) < 12:
+        return float("nan")
+    radius = max(2, round(max(fps, 1.0) * 0.5))
+    x = np.arange(-radius, radius + 1, dtype=np.float64)
+    sigma = max(radius / 2.5, 1.0)
+    kernel = np.exp(-(x * x) / (2.0 * sigma * sigma))
+    kernel /= np.sum(kernel)
+    smooth = np.empty_like(path)
+    for axis in range(path.shape[1]):
+        padded = np.pad(path[:, axis], radius, mode="reflect")
+        smooth[:, axis] = np.convolve(padded, kernel, mode="valid")
+    residual = path - smooth
+    # Rotation is converted to an approximate normalized edge displacement.
+    equivalent = np.column_stack([residual[:, :2], residual[:, 2] * 0.5])
+    return float(np.sqrt(np.mean(np.sum(equivalent * equivalent, axis=1))))
+
+
+def fov_and_distortion(homography: np.ndarray) -> tuple[float, float]:
+    """Literature-compatible linear FOV ratio and affine anisotropy score."""
+    affine = homography[:2, :2]
+    singular = np.linalg.svd(affine, compute_uv=False)
+    if singular[0] <= 1e-12 or singular[-1] <= 1e-12:
+        return float("nan"), float("nan")
+    scale = float(np.sqrt(affine[0, 0] ** 2 + affine[0, 1] ** 2))
+    fov = float(np.clip(1.0 / max(scale, 1e-12), 0.0, 1.0))
+    distortion = float(np.clip(singular[-1] / singular[0], 0.0, 1.0))
+    return fov, distortion
+
+
+def geometric_coverage(
+    homography: np.ndarray,
+    source_size: tuple[int, int],
+    destination_size: tuple[int, int],
+) -> tuple[float, float]:
+    """Return valid output coverage and retained original source area.
+
+    Unlike the conventional scale-only FOV ratio, these polygon-overlap metrics
+    penalize translations/rotations that expose reflected or replicated borders.
+    """
+    source_width, source_height = source_size
+    destination_width, destination_height = destination_size
+    source_polygon = np.float32(
+        [[0, 0], [source_width, 0], [source_width, source_height], [0, source_height]]
+    )
+    destination_polygon = np.float32(
+        [
+            [0, 0],
+            [destination_width, 0],
+            [destination_width, destination_height],
+            [0, destination_height],
+        ]
+    )
+    mapped_source = cv2.perspectiveTransform(
+        source_polygon.reshape(1, -1, 2), homography.astype(np.float64)
+    ).reshape(-1, 2)
+    valid_area, _ = cv2.intersectConvexConvex(mapped_source, destination_polygon)
+    inverse = np.linalg.inv(homography)
+    mapped_destination = cv2.perspectiveTransform(
+        destination_polygon.reshape(1, -1, 2), inverse.astype(np.float64)
+    ).reshape(-1, 2)
+    retained_area, _ = cv2.intersectConvexConvex(mapped_destination, source_polygon)
+    valid_ratio = float(
+        np.clip(valid_area / max(destination_width * destination_height, 1), 0.0, 1.0)
+    )
+    retained_ratio = float(
+        np.clip(retained_area / max(source_width * source_height, 1), 0.0, 1.0)
+    )
+    return valid_ratio, retained_ratio
+
+
+def tile_correlation(
+    source: np.ndarray,
+    destination: np.ndarray,
+    homography: np.ndarray,
+    config: EvaluatorConfig,
+) -> float:
+    height, width = destination.shape[:2]
+    aligned = cv2.warpPerspective(
+        source,
+        homography.astype(np.float64),
+        (width, height),
+        flags=cv2.INTER_LINEAR,
+        borderMode=cv2.BORDER_CONSTANT,
+    )
+    aligned_gray = cv2.cvtColor(aligned, cv2.COLOR_BGR2GRAY)
+    destination_gray = cv2.cvtColor(destination, cv2.COLOR_BGR2GRAY)
+    margin_x = round(width * config.tile_inner_crop)
+    margin_y = round(height * config.tile_inner_crop)
+    correlations = []
+    for row in range(config.tile_rows):
+        y0 = margin_y + (height - 2 * margin_y) * row // config.tile_rows
+        y1 = margin_y + (height - 2 * margin_y) * (row + 1) // config.tile_rows
+        for column in range(config.tile_cols):
+            x0 = margin_x + (width - 2 * margin_x) * column // config.tile_cols
+            x1 = margin_x + (width - 2 * margin_x) * (column + 1) // config.tile_cols
+            first = aligned_gray[y0:y1, x0:x1].astype(np.float64).ravel()
+            second = destination_gray[y0:y1, x0:x1].astype(np.float64).ravel()
+            if len(first) < 16 or np.std(first) < 1e-6 or np.std(second) < 1e-6:
+                continue
+            correlations.append(float(np.corrcoef(first, second)[0, 1]))
+    return float(np.mean(correlations)) if correlations else float("nan")
+
+
+def _open_video(path: Path) -> cv2.VideoCapture:
+    capture = cv2.VideoCapture(str(path))
+    if not capture.isOpened():
+        raise RuntimeError(f"could not open {path}")
+    return capture
+
+
+def evaluate_triplet(
+    input_path: Path,
+    output_path: Path,
+    reference_path: Optional[Path],
+    config: EvaluatorConfig,
+    max_frames: int = 0,
+) -> dict:
+    estimator = IndependentHomographyEstimator(config)
+    input_capture = _open_video(input_path)
+    output_capture = _open_video(output_path)
+    reference_capture = _open_video(reference_path) if reference_path else None
+    fps = input_capture.get(cv2.CAP_PROP_FPS) or 30.0
+    temporal_input: list[Optional[Registration]] = []
+    temporal_output: list[Optional[Registration]] = []
+    temporal_reference: list[Optional[Registration]] = []
+    spatial: list[Optional[Registration]] = []
+    fov_values: list[float] = []
+    distortion_values: list[float] = []
+    correlations: list[float] = []
+    previous_input = previous_output = previous_reference = None
+    frames = 0
+    input_size = (0, 0)
+    try:
+        while True:
+            input_ok, input_frame = input_capture.read()
+            output_ok, output_frame = output_capture.read()
+            if not input_ok or not output_ok or input_frame is None or output_frame is None:
+                break
+            reference_frame = None
+            if reference_capture is not None:
+                reference_ok, reference_frame = reference_capture.read()
+                if not reference_ok or reference_frame is None:
+                    reference_frame = None
+            input_size = (input_frame.shape[1], input_frame.shape[0])
+            if previous_input is not None:
+                temporal_input.append(estimator.estimate(previous_input, input_frame))
+                temporal_output.append(estimator.estimate(previous_output, output_frame))
+                if previous_reference is not None and reference_frame is not None:
+                    temporal_reference.append(
+                        estimator.estimate(previous_reference, reference_frame)
+                    )
+            if frames % max(config.spatial_stride, 1) == 0:
+                registration = estimator.estimate(input_frame, output_frame)
+                spatial.append(registration)
+                if registration is not None:
+                    fov, distortion = fov_and_distortion(registration.homography)
+                    fov_values.append(fov)
+                    distortion_values.append(distortion)
+                    correlations.append(
+                        tile_correlation(
+                            input_frame,
+                            output_frame,
+                            registration.homography,
+                            config,
+                        )
+                    )
+            previous_input = input_frame
+            previous_output = output_frame
+            previous_reference = reference_frame
+            frames += 1
+            if max_frames and frames >= max_frames:
+                break
+    finally:
+        input_capture.release()
+        output_capture.release()
+        if reference_capture is not None:
+            reference_capture.release()
+    if frames < 12:
+        raise RuntimeError(f"only {frames} paired frames were readable")
+    input_path_values = camera_path(temporal_input, input_size)
+    output_path_values = camera_path(temporal_output, input_size)
+    reference_path_values = camera_path(temporal_reference, input_size)
+    input_hf = high_frequency_path_rms(input_path_values, fps)
+    output_hf = high_frequency_path_rms(output_path_values, fps)
+    reduction = (
+        100.0 * (1.0 - output_hf / max(input_hf, 1e-12))
+        if np.isfinite(input_hf) and np.isfinite(output_hf)
+        else float("nan")
+    )
+    valid_input = sum(value is not None for value in temporal_input)
+    valid_output = sum(value is not None for value in temporal_output)
+    valid_spatial = sum(value is not None for value in spatial)
+    return {
+        "frames": frames,
+        "fps": float(fps),
+        "temporal_registration_fraction_input": valid_input / max(len(temporal_input), 1),
+        "temporal_registration_fraction_output": valid_output / max(len(temporal_output), 1),
+        "spatial_registration_fraction": valid_spatial / max(len(spatial), 1),
+        "stability_score": stability_score(output_path_values),
+        "input_stability_score": stability_score(input_path_values),
+        "reference_stability_score": stability_score(reference_path_values),
+        "independent_hf_reduction_percent": float(reduction),
+        "fov_ratio_mean": float(np.nanmean(fov_values)) if fov_values else float("nan"),
+        "fov_ratio_p05": float(np.nanpercentile(fov_values, 5)) if fov_values else float("nan"),
+        "distortion_score_min": float(np.nanmin(distortion_values)) if distortion_values else float("nan"),
+        "distortion_score_p05": float(np.nanpercentile(distortion_values, 5)) if distortion_values else float("nan"),
+        "tile_correlation_mean": float(np.nanmean(correlations)) if correlations else float("nan"),
+    }
+
+
+def _resolve(value: str, base: Path) -> Optional[Path]:
+    if not value:
+        return None
+    path = Path(value)
+    return path if path.is_absolute() else (base / path).resolve()
+
+
+def parse_args() -> argparse.Namespace:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("manifest", help="CSV with id,input,output,split,category")
+    parser.add_argument("--output-dir", default="results/paper-metrics")
+    parser.add_argument("--method", default="", help="method label override")
+    parser.add_argument("--split", default="")
+    parser.add_argument("--max-frames", type=int, default=0)
+    parser.add_argument("--limit", type=int, default=0, help="evaluate only the first N rows")
+    parser.add_argument("--spatial-stride", type=int, default=1)
+    parser.add_argument("--estimate-width", type=int, default=640)
+    parser.add_argument(
+        "--resume", action=argparse.BooleanOptionalAction, default=True,
+        help="checkpoint each video and reuse successful rows (default: true)",
+    )
+    parser.add_argument("--fail-fast", action="store_true")
+    return parser.parse_args()
+
+
+def _finite_values(rows: list[dict], metric: str) -> np.ndarray:
+    values = []
+    for row in rows:
+        if row.get("status") != "ok":
+            continue
+        try:
+            value = float(row[metric])
+        except (KeyError, TypeError, ValueError):
+            continue
+        if np.isfinite(value):
+            values.append(value)
+    return np.asarray(values, dtype=np.float64)
+
+
+def summarize(rows: list[dict], seed: int = 2026, samples: int = 5000) -> dict:
+    result = {
+        "videos_total": len(rows),
+        "videos_successful": sum(row.get("status") == "ok" for row in rows),
+        "metric_protocol": (
+            "Output videos reopened; ORB+RANSAC homographies; frequency-domain "
+            "stability uses non-DC FFT components 2--6; video is statistical unit."
+        ),
+    }
+    rng = np.random.default_rng(seed)
+    for metric in SUMMARY_METRICS:
+        values = _finite_values(rows, metric)
+        if not len(values):
+            continue
+        draws = rng.choice(values, size=(samples, len(values)), replace=True).mean(axis=1)
+        result[metric] = {
+            "n": int(len(values)),
+            "mean": float(np.mean(values)),
+            "median": float(np.median(values)),
+            "bootstrap_mean_ci95": [
+                float(np.percentile(draws, 2.5)),
+                float(np.percentile(draws, 97.5)),
+            ],
+        }
+    return result
+
+
+def write_per_video(path: Path, rows: list[dict]) -> None:
+    temporary = path.with_suffix(path.suffix + ".tmp")
+    with temporary.open("w", newline="", encoding="utf-8") as handle:
+        writer = csv.DictWriter(handle, fieldnames=RESULT_FIELDS)
+        writer.writeheader()
+        writer.writerows(
+            {field: row.get(field, "") for field in RESULT_FIELDS} for row in rows
+        )
+    temporary.replace(path)
+
+
+def main() -> None:
+    args = parse_args()
+    manifest = Path(args.manifest).resolve()
+    output_dir = Path(args.output_dir)
+    output_dir.mkdir(parents=True, exist_ok=True)
+    with manifest.open(newline="", encoding="utf-8") as handle:
+        entries = list(csv.DictReader(handle))
+    required = {"id", "input", "output", "split", "category"}
+    if not entries or not required.issubset(entries[0]):
+        raise ValueError(f"manifest must contain {sorted(required)}")
+    if args.split:
+        entries = [row for row in entries if row["split"] == args.split]
+    if args.limit:
+        entries = entries[: args.limit]
+    config = EvaluatorConfig(
+        estimate_width=args.estimate_width,
+        spatial_stride=max(args.spatial_stride, 1),
+    )
+    per_video = output_dir / "per_video.csv"
+    existing = {}
+    if args.resume and per_video.is_file():
+        with per_video.open(newline="", encoding="utf-8") as handle:
+            existing = {
+                row["id"]: row for row in csv.DictReader(handle)
+                if row.get("status") == "ok"
+            }
+        if existing:
+            print(f"Resuming with {len(existing)} successful videos", flush=True)
+    results_by_id = dict(existing)
+    for index, entry in enumerate(entries, start=1):
+        if entry["id"] in existing:
+            print(f"[{index}/{len(entries)}] {entry['id']} (cached)", flush=True)
+            continue
+        print(f"[{index}/{len(entries)}] {entry['id']}", flush=True)
+        row = {
+            "id": entry["id"],
+            "split": entry["split"],
+            "category": entry["category"],
+            "method": args.method or entry.get("method", "unknown"),
+            "input": entry["input"],
+            "output": entry["output"],
+            "reference": entry.get("reference", ""),
+            "status": "ok",
+            "error": "",
+        }
+        try:
+            row.update(
+                evaluate_triplet(
+                    _resolve(entry["input"], manifest.parent),
+                    _resolve(entry["output"], manifest.parent),
+                    _resolve(entry.get("reference", ""), manifest.parent),
+                    config,
+                    args.max_frames,
+                )
+            )
+        except Exception as error:
+            row["status"] = "failed"
+            row["error"] = str(error)
+            if args.fail_fast:
+                raise
+        results_by_id[entry["id"]] = row
+        checkpoint_rows = [
+            results_by_id[candidate["id"]]
+            for candidate in entries if candidate["id"] in results_by_id
+        ]
+        write_per_video(per_video, checkpoint_rows)
+    rows = [results_by_id[entry["id"]] for entry in entries if entry["id"] in results_by_id]
+    write_per_video(per_video, rows)
+    summary = summarize(rows)
+    summary["metadata"] = {
+        "manifest": str(manifest),
+        "evaluator": asdict(config),
+        "opencv": cv2.__version__,
+        "max_frames": args.max_frames,
+    }
+    (output_dir / "summary.json").write_text(
+        json.dumps(summary, indent=2, allow_nan=False) + "\n", encoding="utf-8"
+    )
+    print(f"Per-video metrics: {per_video}")
+    print(f"Summary: {output_dir / 'summary.json'}")
+    if any(row["status"] != "ok" for row in rows):
+        raise SystemExit("one or more videos failed; see per_video.csv")
+
+
+if __name__ == "__main__":
+    main()

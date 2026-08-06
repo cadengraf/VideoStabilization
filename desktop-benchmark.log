@@ -1,0 +1,1440 @@
+nohup: ignoring input
+Results: /home/megrad/Documents/GitHub/VideoStabilization/results/desktop_benchmark_20260731_151557
+Python: /home/megrad/Documents/GitHub/VideoStabilization/.venv/bin/python
+Dataset: /home/megrad/Downloads/MotionStab/MotionStab
+Runtime input: /home/megrad/Downloads/MotionStab/MotionStab/Regular/0-unstab.mp4
+
+[15:15:57] diagnostics
+Python: 3.12.3 (x86_64)
+OpenCV: 4.13.0
+OpenCV GUI: QT5
+OpenCV parallel framework: pthreads
+OpenCV GStreamer: NO
+OpenCV CUDA devices: 0
+Jetson release: not detected
+NOTE: pip OpenCV wheels normally omit GStreamer. Use JetPack's system OpenCV on Jetson for NVIDIA camera/encoder pipelines.
+
+[15:15:57] unit_tests
+test_crop_constrains_correction_to_valid_region (test_stabilizer.CropTests.test_crop_constrains_correction_to_valid_region) ... ok
+test_fixed_crop_uses_fixed_zoom_as_correction_budget (test_stabilizer.CropTests.test_fixed_crop_uses_fixed_zoom_as_correction_budget) ... ok
+test_centered_similarity_round_trip (test_stabilizer.GeometryTests.test_centered_similarity_round_trip) ... ok
+test_composed_path_correction_is_exact (test_stabilizer.GeometryTests.test_composed_path_correction_is_exact) ... ok
+test_phase_fallback_recovers_translation (test_stabilizer.MotionEstimatorTests.test_phase_fallback_recovers_translation) ... ok
+test_recovers_translation_and_rotation (test_stabilizer.MotionEstimatorTests.test_recovers_translation_and_rotation) ... ok
+test_rejects_scene_cut (test_stabilizer.MotionEstimatorTests.test_rejects_scene_cut) ... ok
+test_reduces_high_frequency_camera_path (test_stabilizer.SmoothingTests.test_reduces_high_frequency_camera_path) ... ok
+
+----------------------------------------------------------------------
+Ran 8 tests in 0.052s
+
+OK
+
+[15:15:57] synthetic_balanced_clean
+{
+  "frames": 1000,
+  "resolution": [
+    640,
+    360
+  ],
+  "moving_foreground": false,
+  "processing_fps": 194.72955460073655,
+  "accepted_fraction": 1.0,
+  "phase_fallback_fraction": 0.0,
+  "mean_valid_pixel_ratio": 1.0,
+  "minimum_valid_pixel_ratio": 1.0,
+  "motion_translation_mae_px": 0.0267590708630697,
+  "motion_rotation_mae_deg": 0.004362972907310685,
+  "raw_hf_pixel_equivalent": 15.498267337839977,
+  "stabilized_hf_pixel_equivalent": 2.1867796966215045,
+  "shake_reduction_percent": 85.89016662990225,
+  "deliberate_pan_velocity_gain": 0.999891337278331,
+  "endpoint_pan_lag_px": 3.4773987800337527,
+  "raw_translation_acceleration_rms_px": 9.652325551256663,
+  "stabilized_translation_acceleration_rms_px": 1.189888328998931,
+  "raw_rotation_acceleration_rms_deg": 0.9122884419261629,
+  "stabilized_rotation_acceleration_rms_deg": 0.1555698817640079
+}
+
+[15:16:02] synthetic_balanced_foreground
+{
+  "frames": 1000,
+  "resolution": [
+    640,
+    360
+  ],
+  "moving_foreground": true,
+  "processing_fps": 192.9538312732424,
+  "accepted_fraction": 1.0,
+  "phase_fallback_fraction": 0.0,
+  "mean_valid_pixel_ratio": 1.0,
+  "minimum_valid_pixel_ratio": 1.0,
+  "motion_translation_mae_px": 0.04637315224803241,
+  "motion_rotation_mae_deg": 0.0064936292915651304,
+  "raw_hf_pixel_equivalent": 15.498267337839977,
+  "stabilized_hf_pixel_equivalent": 2.2090842300812086,
+  "shake_reduction_percent": 85.7462503263988,
+  "deliberate_pan_velocity_gain": 0.998874931185143,
+  "endpoint_pan_lag_px": 3.722258014718676,
+  "raw_translation_acceleration_rms_px": 9.652325551256663,
+  "stabilized_translation_acceleration_rms_px": 1.210872371851733,
+  "raw_rotation_acceleration_rms_deg": 0.9122884419261629,
+  "stabilized_rotation_acceleration_rms_deg": 0.15577595092485955
+}
+
+[15:16:08] synthetic_nano_clean
+{
+  "frames": 1000,
+  "resolution": [
+    640,
+    360
+  ],
+  "moving_foreground": false,
+  "processing_fps": 297.5983492105373,
+  "accepted_fraction": 1.0,
+  "phase_fallback_fraction": 0.0,
+  "mean_valid_pixel_ratio": 1.0,
+  "minimum_valid_pixel_ratio": 1.0,
+  "motion_translation_mae_px": 0.04100903760547571,
+  "motion_rotation_mae_deg": 0.006354513347694063,
+  "raw_hf_pixel_equivalent": 15.498267337839977,
+  "stabilized_hf_pixel_equivalent": 2.202788915040946,
+  "shake_reduction_percent": 85.7868698027766,
+  "deliberate_pan_velocity_gain": 0.9995174158030599,
+  "endpoint_pan_lag_px": 3.2817317445765855,
+  "raw_translation_acceleration_rms_px": 9.652325551256663,
+  "stabilized_translation_acceleration_rms_px": 1.2043856711367467,
+  "raw_rotation_acceleration_rms_deg": 0.9122884419261629,
+  "stabilized_rotation_acceleration_rms_deg": 0.1558058176162114
+}
+
+[15:16:11] synthetic_nano_foreground
+{
+  "frames": 1000,
+  "resolution": [
+    640,
+    360
+  ],
+  "moving_foreground": true,
+  "processing_fps": 295.213106663628,
+  "accepted_fraction": 1.0,
+  "phase_fallback_fraction": 0.0,
+  "mean_valid_pixel_ratio": 1.0,
+  "minimum_valid_pixel_ratio": 1.0,
+  "motion_translation_mae_px": 0.09183655567721398,
+  "motion_rotation_mae_deg": 0.012135327245666665,
+  "raw_hf_pixel_equivalent": 15.498267337839977,
+  "stabilized_hf_pixel_equivalent": 2.274035159688644,
+  "shake_reduction_percent": 85.32716522358311,
+  "deliberate_pan_velocity_gain": 0.997585298459844,
+  "endpoint_pan_lag_px": 3.8141772712443154,
+  "raw_translation_acceleration_rms_px": 9.652325551256663,
+  "stabilized_translation_acceleration_rms_px": 1.2639937579396365,
+  "raw_rotation_acceleration_rms_deg": 0.9122884419261629,
+  "stabilized_rotation_acceleration_rms_deg": 0.1576220103315576
+}
+
+[15:16:15] synthetic_orin_quality_clean
+{
+  "frames": 1000,
+  "resolution": [
+    640,
+    360
+  ],
+  "moving_foreground": false,
+  "processing_fps": 170.42894060721414,
+  "accepted_fraction": 1.0,
+  "phase_fallback_fraction": 0.0,
+  "mean_valid_pixel_ratio": 1.0,
+  "minimum_valid_pixel_ratio": 1.0,
+  "motion_translation_mae_px": 0.009493458299834856,
+  "motion_rotation_mae_deg": 0.0017062034184261732,
+  "raw_hf_pixel_equivalent": 15.498267337839977,
+  "stabilized_hf_pixel_equivalent": 0.9701690922738839,
+  "shake_reduction_percent": 93.74014481021916,
+  "deliberate_pan_velocity_gain": 1.0002548786109304,
+  "endpoint_pan_lag_px": 3.6049869726813215,
+  "raw_translation_acceleration_rms_px": 9.652325551256663,
+  "stabilized_translation_acceleration_rms_px": 0.6071628034639137,
+  "raw_rotation_acceleration_rms_deg": 0.9122884419261629,
+  "stabilized_rotation_acceleration_rms_deg": 0.05664894617799438
+}
+
+[15:16:21] synthetic_orin_quality_foreground
+{
+  "frames": 1000,
+  "resolution": [
+    640,
+    360
+  ],
+  "moving_foreground": true,
+  "processing_fps": 171.2233870080501,
+  "accepted_fraction": 1.0,
+  "phase_fallback_fraction": 0.0,
+  "mean_valid_pixel_ratio": 1.0,
+  "minimum_valid_pixel_ratio": 1.0,
+  "motion_translation_mae_px": 0.021030517937013632,
+  "motion_rotation_mae_deg": 0.002731894616932897,
+  "raw_hf_pixel_equivalent": 15.498267337839977,
+  "stabilized_hf_pixel_equivalent": 0.9844422569951978,
+  "shake_reduction_percent": 93.64804958169988,
+  "deliberate_pan_velocity_gain": 0.9998225735343476,
+  "endpoint_pan_lag_px": 3.7487615054989267,
+  "raw_translation_acceleration_rms_px": 9.652325551256663,
+  "stabilized_translation_acceleration_rms_px": 0.6175585991344624,
+  "raw_rotation_acceleration_rms_deg": 0.9122884419261629,
+  "stabilized_rotation_acceleration_rms_deg": 0.05725402900283767
+}
+Runtime dimensions: 640x360
+
+[15:16:27] runtime_balanced_warmup
+Source '/home/megrad/Downloads/MotionStab/MotionStab/Regular/0-unstab.mp4' via file: 640x360 @ 30.00 FPS, fourcc 'FMP4'
+Estimator 320x240, FB=True, adaptive crop=False, min zoom=1.060
+Summary: 300 frames, 271.61 FPS, source 30.00 FPS, 100.0% estimates accepted, 0 capture frames dropped
+Latency p50/p95/p99: 3.36/3.92/5.70 ms
+
+[15:16:28] runtime_balanced_run_1
+Source '/home/megrad/Downloads/MotionStab/MotionStab/Regular/0-unstab.mp4' via file: 640x360 @ 30.00 FPS, fourcc 'FMP4'
+Estimator 320x240, FB=True, adaptive crop=False, min zoom=1.060
+Per-frame metrics: '/home/megrad/Documents/GitHub/VideoStabilization/results/desktop_benchmark_20260731_151557/runtime/balanced-run-1.csv'
+Summary: 402 frames, 267.14 FPS, source 30.00 FPS, 100.0% estimates accepted, 0 capture frames dropped
+Latency p50/p95/p99: 3.27/3.65/3.82 ms
+
+[15:16:30] runtime_balanced_summary_1
+{
+  "frames": 402,
+  "acceptance_fraction": 1.0,
+  "rejection_fraction": 0.0,
+  "phase_fallback_fraction": 0.0,
+  "mean_confidence_on_accepted": 0.9848143142144639,
+  "total_capture_drops": 0,
+  "trajectory_diagnostic": {
+    "raw_hf_pixel_equivalent": 5.897819665975583,
+    "output_hf_pixel_equivalent": 3.6269145077158376,
+    "reduction_percent": 38.50414707252846,
+    "warning": "Estimator-derived diagnostic; do not report as an independent paper quality metric."
+  },
+  "crop": {
+    "mean_zoom": 1.0600000000000003,
+    "p95_zoom": 1.06,
+    "max_zoom": 1.06,
+    "zoom_velocity_rms": 0.0,
+    "mean_valid_pixel_ratio": 1.0,
+    "minimum_valid_pixel_ratio": 1.0
+  },
+  "timing_ms": {
+    "latency_p50": 3.3365,
+    "latency_p95": 3.9541499999999994,
+    "latency_p99": 5.736340000000001,
+    "read_mean": 0.33029353233830844,
+    "read_p95": 0.42584999999999995,
+    "motion_mean": 3.0353631840796016,
+    "motion_p95": 3.5828,
+    "warp_mean": 0.29323383084577115,
+    "warp_p95": 0.3506999999999999,
+    "preview_mean": 2.4875621890547264e-06,
+    "preview_p95": 0.0,
+    "compute_mean": 3.3285995024875628,
+    "compute_p95": 3.8997
+  }
+}
+
+[15:16:30] runtime_balanced_run_2
+Source '/home/megrad/Downloads/MotionStab/MotionStab/Regular/0-unstab.mp4' via file: 640x360 @ 30.00 FPS, fourcc 'FMP4'
+Estimator 320x240, FB=True, adaptive crop=False, min zoom=1.060
+Per-frame metrics: '/home/megrad/Documents/GitHub/VideoStabilization/results/desktop_benchmark_20260731_151557/runtime/balanced-run-2.csv'
+Summary: 402 frames, 263.99 FPS, source 30.00 FPS, 100.0% estimates accepted, 0 capture frames dropped
+Latency p50/p95/p99: 3.35/3.73/4.12 ms
+
+[15:16:32] runtime_balanced_summary_2
+{
+  "frames": 402,
+  "acceptance_fraction": 1.0,
+  "rejection_fraction": 0.0,
+  "phase_fallback_fraction": 0.0,
+  "mean_confidence_on_accepted": 0.9848143142144639,
+  "total_capture_drops": 0,
+  "trajectory_diagnostic": {
+    "raw_hf_pixel_equivalent": 5.897819665975583,
+    "output_hf_pixel_equivalent": 3.6269145077158376,
+    "reduction_percent": 38.50414707252846,
+    "warning": "Estimator-derived diagnostic; do not report as an independent paper quality metric."
+  },
+  "crop": {
+    "mean_zoom": 1.0600000000000003,
+    "p95_zoom": 1.06,
+    "max_zoom": 1.06,
+    "zoom_velocity_rms": 0.0,
+    "mean_valid_pixel_ratio": 1.0,
+    "minimum_valid_pixel_ratio": 1.0
+  },
+  "timing_ms": {
+    "latency_p50": 3.4035,
+    "latency_p95": 4.1117,
+    "latency_p99": 5.704370000000003,
+    "read_mean": 0.2710149253731344,
+    "read_p95": 0.34795,
+    "motion_mean": 3.0768084577114427,
+    "motion_p95": 3.738849999999999,
+    "warp_mean": 0.29653980099502486,
+    "warp_p95": 0.39595,
+    "preview_mean": 2.4875621890547264e-06,
+    "preview_p95": 0.0,
+    "compute_mean": 3.3733507462686565,
+    "compute_p95": 4.066649999999999
+  }
+}
+
+[15:16:32] runtime_balanced_run_3
+Source '/home/megrad/Downloads/MotionStab/MotionStab/Regular/0-unstab.mp4' via file: 640x360 @ 30.00 FPS, fourcc 'FMP4'
+Estimator 320x240, FB=True, adaptive crop=False, min zoom=1.060
+Per-frame metrics: '/home/megrad/Documents/GitHub/VideoStabilization/results/desktop_benchmark_20260731_151557/runtime/balanced-run-3.csv'
+Summary: 402 frames, 267.79 FPS, source 30.00 FPS, 100.0% estimates accepted, 0 capture frames dropped
+Latency p50/p95/p99: 3.29/3.74/4.10 ms
+
+[15:16:33] runtime_balanced_summary_3
+{
+  "frames": 402,
+  "acceptance_fraction": 1.0,
+  "rejection_fraction": 0.0,
+  "phase_fallback_fraction": 0.0,
+  "mean_confidence_on_accepted": 0.9848143142144639,
+  "total_capture_drops": 0,
+  "trajectory_diagnostic": {
+    "raw_hf_pixel_equivalent": 5.897819665975583,
+    "output_hf_pixel_equivalent": 3.6269145077158376,
+    "reduction_percent": 38.50414707252846,
+    "warning": "Estimator-derived diagnostic; do not report as an independent paper quality metric."
+  },
+  "crop": {
+    "mean_zoom": 1.0600000000000003,
+    "p95_zoom": 1.06,
+    "max_zoom": 1.06,
+    "zoom_velocity_rms": 0.0,
+    "mean_valid_pixel_ratio": 1.0,
+    "minimum_valid_pixel_ratio": 1.0
+  },
+  "timing_ms": {
+    "latency_p50": 3.359,
+    "latency_p95": 4.0629,
+    "latency_p99": 5.719410000000006,
+    "read_mean": 0.36388308457711444,
+    "read_p95": 0.40285,
+    "motion_mean": 3.061308457711442,
+    "motion_p95": 3.6677999999999997,
+    "warp_mean": 0.3033358208955224,
+    "warp_p95": 0.39969999999999994,
+    "preview_mean": 2.4875621890547264e-06,
+    "preview_p95": 0.0,
+    "compute_mean": 3.364646766169154,
+    "compute_p95": 4.049049999999999
+  }
+}
+
+[15:16:33] runtime_balanced_encode
+Source '/home/megrad/Downloads/MotionStab/MotionStab/Regular/0-unstab.mp4' via file: 640x360 @ 30.00 FPS, fourcc 'FMP4'
+Estimator 320x240, FB=True, adaptive crop=False, min zoom=1.060
+Output '/home/megrad/Documents/GitHub/VideoStabilization/results/desktop_benchmark_20260731_151557/runtime/balanced-encoded.mp4' via opencv-mp4v
+Per-frame metrics: '/home/megrad/Documents/GitHub/VideoStabilization/results/desktop_benchmark_20260731_151557/runtime/balanced-encode.csv'
+Summary: 402 frames, 222.72 FPS, source 30.00 FPS, 100.0% estimates accepted, 0 capture frames dropped
+Latency p50/p95/p99: 4.07/4.48/4.65 ms
+
+[15:16:35] runtime_balanced_encode_summary
+{
+  "frames": 402,
+  "acceptance_fraction": 1.0,
+  "rejection_fraction": 0.0,
+  "phase_fallback_fraction": 0.0,
+  "mean_confidence_on_accepted": 0.9848143142144639,
+  "total_capture_drops": 0,
+  "trajectory_diagnostic": {
+    "raw_hf_pixel_equivalent": 5.897819665975583,
+    "output_hf_pixel_equivalent": 3.6269145077158376,
+    "reduction_percent": 38.50414707252846,
+    "warning": "Estimator-derived diagnostic; do not report as an independent paper quality metric."
+  },
+  "crop": {
+    "mean_zoom": 1.0600000000000003,
+    "p95_zoom": 1.06,
+    "max_zoom": 1.06,
+    "zoom_velocity_rms": 0.0,
+    "mean_valid_pixel_ratio": 1.0,
+    "minimum_valid_pixel_ratio": 1.0
+  },
+  "timing_ms": {
+    "latency_p50": 4.1095,
+    "latency_p95": 4.5947499999999994,
+    "latency_p99": 6.514260000000014,
+    "read_mean": 0.3101069651741294,
+    "read_p95": 0.4029,
+    "motion_mean": 3.072748756218905,
+    "motion_p95": 3.51045,
+    "warp_mean": 0.29779601990049753,
+    "warp_p95": 0.34795,
+    "preview_mean": 0.0,
+    "preview_p95": 0.0,
+    "compute_mean": 3.370544776119403,
+    "compute_p95": 3.792
+  }
+}
+
+[15:16:35] runtime_nano_warmup
+Source '/home/megrad/Downloads/MotionStab/MotionStab/Regular/0-unstab.mp4' via file: 640x360 @ 30.00 FPS, fourcc 'FMP4'
+Estimator 256x144, FB=True, adaptive crop=False, min zoom=1.060
+Summary: 300 frames, 375.45 FPS, source 30.00 FPS, 100.0% estimates accepted, 0 capture frames dropped
+Latency p50/p95/p99: 2.30/3.16/4.71 ms
+
+[15:16:36] runtime_nano_run_1
+Source '/home/megrad/Downloads/MotionStab/MotionStab/Regular/0-unstab.mp4' via file: 640x360 @ 30.00 FPS, fourcc 'FMP4'
+Estimator 256x144, FB=True, adaptive crop=False, min zoom=1.060
+Per-frame metrics: '/home/megrad/Documents/GitHub/VideoStabilization/results/desktop_benchmark_20260731_151557/runtime/nano-run-1.csv'
+Summary: 402 frames, 367.60 FPS, source 30.00 FPS, 100.0% estimates accepted, 0 capture frames dropped
+Latency p50/p95/p99: 2.28/3.17/4.13 ms
+
+[15:16:38] runtime_nano_summary_1
+{
+  "frames": 402,
+  "acceptance_fraction": 1.0,
+  "rejection_fraction": 0.0,
+  "phase_fallback_fraction": 0.0,
+  "mean_confidence_on_accepted": 0.9896080049875312,
+  "total_capture_drops": 0,
+  "trajectory_diagnostic": {
+    "raw_hf_pixel_equivalent": 5.901962833726384,
+    "output_hf_pixel_equivalent": 3.432946958387289,
+    "reduction_percent": 41.83380927494264,
+    "warning": "Estimator-derived diagnostic; do not report as an independent paper quality metric."
+  },
+  "crop": {
+    "mean_zoom": 1.0600000000000003,
+    "p95_zoom": 1.06,
+    "max_zoom": 1.06,
+    "zoom_velocity_rms": 0.0,
+    "mean_valid_pixel_ratio": 1.0,
+    "minimum_valid_pixel_ratio": 1.0
+  },
+  "timing_ms": {
+    "latency_p50": 2.3055000000000003,
+    "latency_p95": 3.831449999999999,
+    "latency_p99": 4.28592,
+    "read_mean": 0.3391915422885572,
+    "read_p95": 0.351,
+    "motion_mean": 2.1191716417910444,
+    "motion_p95": 3.309849999999999,
+    "warp_mean": 0.30479353233830847,
+    "warp_p95": 0.498,
+    "preview_mean": 1.2437810945273631e-05,
+    "preview_p95": 0.0,
+    "compute_mean": 2.4239776119402987,
+    "compute_p95": 3.814499999999999
+  }
+}
+
+[15:16:38] runtime_nano_run_2
+Source '/home/megrad/Downloads/MotionStab/MotionStab/Regular/0-unstab.mp4' via file: 640x360 @ 30.00 FPS, fourcc 'FMP4'
+Estimator 256x144, FB=True, adaptive crop=False, min zoom=1.060
+Per-frame metrics: '/home/megrad/Documents/GitHub/VideoStabilization/results/desktop_benchmark_20260731_151557/runtime/nano-run-2.csv'
+Summary: 402 frames, 362.75 FPS, source 30.00 FPS, 100.0% estimates accepted, 0 capture frames dropped
+Latency p50/p95/p99: 2.29/3.32/4.52 ms
+
+[15:16:39] runtime_nano_summary_2
+{
+  "frames": 402,
+  "acceptance_fraction": 1.0,
+  "rejection_fraction": 0.0,
+  "phase_fallback_fraction": 0.0,
+  "mean_confidence_on_accepted": 0.9896080049875312,
+  "total_capture_drops": 0,
+  "trajectory_diagnostic": {
+    "raw_hf_pixel_equivalent": 5.901962833726384,
+    "output_hf_pixel_equivalent": 3.432946958387289,
+    "reduction_percent": 41.83380927494264,
+    "warning": "Estimator-derived diagnostic; do not report as an independent paper quality metric."
+  },
+  "crop": {
+    "mean_zoom": 1.0600000000000003,
+    "p95_zoom": 1.06,
+    "max_zoom": 1.06,
+    "zoom_velocity_rms": 0.0,
+    "mean_valid_pixel_ratio": 1.0,
+    "minimum_valid_pixel_ratio": 1.0
+  },
+  "timing_ms": {
+    "latency_p50": 2.346,
+    "latency_p95": 3.7132999999999994,
+    "latency_p99": 4.59548,
+    "read_mean": 0.26991293532338306,
+    "read_p95": 0.36084999999999995,
+    "motion_mean": 2.1456542288557214,
+    "motion_p95": 3.24675,
+    "warp_mean": 0.3047139303482587,
+    "warp_p95": 0.499,
+    "preview_mean": 4.975124378109453e-06,
+    "preview_p95": 0.0,
+    "compute_mean": 2.450373134328358,
+    "compute_p95": 3.7001999999999993
+  }
+}
+
+[15:16:39] runtime_nano_run_3
+Source '/home/megrad/Downloads/MotionStab/MotionStab/Regular/0-unstab.mp4' via file: 640x360 @ 30.00 FPS, fourcc 'FMP4'
+Estimator 256x144, FB=True, adaptive crop=False, min zoom=1.060
+Per-frame metrics: '/home/megrad/Documents/GitHub/VideoStabilization/results/desktop_benchmark_20260731_151557/runtime/nano-run-3.csv'
+Summary: 402 frames, 367.21 FPS, source 30.00 FPS, 100.0% estimates accepted, 0 capture frames dropped
+Latency p50/p95/p99: 2.26/2.72/3.52 ms
+
+[15:16:40] runtime_nano_summary_3
+{
+  "frames": 402,
+  "acceptance_fraction": 1.0,
+  "rejection_fraction": 0.0,
+  "phase_fallback_fraction": 0.0,
+  "mean_confidence_on_accepted": 0.9896080049875312,
+  "total_capture_drops": 0,
+  "trajectory_diagnostic": {
+    "raw_hf_pixel_equivalent": 5.901962833726384,
+    "output_hf_pixel_equivalent": 3.432946958387289,
+    "reduction_percent": 41.83380927494264,
+    "warning": "Estimator-derived diagnostic; do not report as an independent paper quality metric."
+  },
+  "crop": {
+    "mean_zoom": 1.0600000000000003,
+    "p95_zoom": 1.06,
+    "max_zoom": 1.06,
+    "zoom_velocity_rms": 0.0,
+    "mean_valid_pixel_ratio": 1.0,
+    "minimum_valid_pixel_ratio": 1.0
+  },
+  "timing_ms": {
+    "latency_p50": 2.3145,
+    "latency_p95": 3.1504999999999996,
+    "latency_p99": 4.548590000000001,
+    "read_mean": 0.3478955223880597,
+    "read_p95": 0.368,
+    "motion_mean": 2.092718905472637,
+    "motion_p95": 2.7185499999999996,
+    "warp_mean": 0.3053507462686567,
+    "warp_p95": 0.495,
+    "preview_mean": 2.4875621890547264e-06,
+    "preview_p95": 0.0,
+    "compute_mean": 2.398072139303483,
+    "compute_p95": 3.1366499999999995
+  }
+}
+
+[15:16:40] runtime_nano_encode
+Source '/home/megrad/Downloads/MotionStab/MotionStab/Regular/0-unstab.mp4' via file: 640x360 @ 30.00 FPS, fourcc 'FMP4'
+Estimator 256x144, FB=True, adaptive crop=False, min zoom=1.060
+Output '/home/megrad/Documents/GitHub/VideoStabilization/results/desktop_benchmark_20260731_151557/runtime/nano-encoded.mp4' via opencv-mp4v
+Per-frame metrics: '/home/megrad/Documents/GitHub/VideoStabilization/results/desktop_benchmark_20260731_151557/runtime/nano-encode.csv'
+Summary: 402 frames, 291.36 FPS, source 30.00 FPS, 100.0% estimates accepted, 0 capture frames dropped
+Latency p50/p95/p99: 3.00/3.36/3.87 ms
+
+[15:16:42] runtime_nano_encode_summary
+{
+  "frames": 402,
+  "acceptance_fraction": 1.0,
+  "rejection_fraction": 0.0,
+  "phase_fallback_fraction": 0.0,
+  "mean_confidence_on_accepted": 0.9896080049875312,
+  "total_capture_drops": 0,
+  "trajectory_diagnostic": {
+    "raw_hf_pixel_equivalent": 5.901962833726384,
+    "output_hf_pixel_equivalent": 3.432946958387289,
+    "reduction_percent": 41.83380927494264,
+    "warning": "Estimator-derived diagnostic; do not report as an independent paper quality metric."
+  },
+  "crop": {
+    "mean_zoom": 1.0600000000000003,
+    "p95_zoom": 1.06,
+    "max_zoom": 1.06,
+    "zoom_velocity_rms": 0.0,
+    "mean_valid_pixel_ratio": 1.0,
+    "minimum_valid_pixel_ratio": 1.0
+  },
+  "timing_ms": {
+    "latency_p50": 3.0389999999999997,
+    "latency_p95": 3.5136999999999996,
+    "latency_p99": 4.795520000000001,
+    "read_mean": 0.37246019900497507,
+    "read_p95": 0.37395,
+    "motion_mean": 2.059905472636816,
+    "motion_p95": 2.4014,
+    "warp_mean": 0.2923383084577114,
+    "warp_p95": 0.35495,
+    "preview_mean": 4.975124378109453e-06,
+    "preview_p95": 0.0,
+    "compute_mean": 2.3522487562189056,
+    "compute_p95": 2.72855
+  }
+}
+
+[15:16:42] runtime_orin_quality_warmup
+Source '/home/megrad/Downloads/MotionStab/MotionStab/Regular/0-unstab.mp4' via file: 640x360 @ 30.00 FPS, fourcc 'FMP4'
+Estimator 480x270, FB=True, adaptive crop=True, min zoom=1.080
+Summary: 300 frames, 210.71 FPS, source 30.00 FPS, 100.0% estimates accepted, 0 capture frames dropped
+Latency p50/p95/p99: 4.39/5.05/7.41 ms
+
+[15:16:44] runtime_orin_quality_run_1
+Source '/home/megrad/Downloads/MotionStab/MotionStab/Regular/0-unstab.mp4' via file: 640x360 @ 30.00 FPS, fourcc 'FMP4'
+Estimator 480x270, FB=True, adaptive crop=True, min zoom=1.080
+Per-frame metrics: '/home/megrad/Documents/GitHub/VideoStabilization/results/desktop_benchmark_20260731_151557/runtime/orin_quality-run-1.csv'
+Summary: 402 frames, 216.62 FPS, source 30.00 FPS, 100.0% estimates accepted, 0 capture frames dropped
+Latency p50/p95/p99: 4.19/4.66/4.85 ms
+
+[15:16:46] runtime_orin_quality_summary_1
+{
+  "frames": 402,
+  "acceptance_fraction": 1.0,
+  "rejection_fraction": 0.0,
+  "phase_fallback_fraction": 0.0,
+  "mean_confidence_on_accepted": 0.9717326932668329,
+  "total_capture_drops": 0,
+  "trajectory_diagnostic": {
+    "raw_hf_pixel_equivalent": 5.910858758861626,
+    "output_hf_pixel_equivalent": 0.7642228127769854,
+    "reduction_percent": 87.0708666210091,
+    "warning": "Estimator-derived diagnostic; do not report as an independent paper quality metric."
+  },
+  "crop": {
+    "mean_zoom": 1.1123780348258707,
+    "p95_zoom": 1.1382424500000001,
+    "max_zoom": 1.145675,
+    "zoom_velocity_rms": 0.002615828190972848,
+    "mean_valid_pixel_ratio": 1.0,
+    "minimum_valid_pixel_ratio": 1.0
+  },
+  "timing_ms": {
+    "latency_p50": 4.2535,
+    "latency_p95": 4.916449999999999,
+    "latency_p99": 6.535800000000003,
+    "read_mean": 0.34302736318407956,
+    "read_p95": 0.355,
+    "motion_mean": 4.077134328358208,
+    "motion_p95": 4.717,
+    "warp_mean": 0.1536691542288557,
+    "warp_p95": 0.20195,
+    "preview_mean": 0.0,
+    "preview_p95": 0.0,
+    "compute_mean": 4.230803482587064,
+    "compute_p95": 4.869599999999999
+  }
+}
+
+[15:16:46] runtime_orin_quality_run_2
+Source '/home/megrad/Downloads/MotionStab/MotionStab/Regular/0-unstab.mp4' via file: 640x360 @ 30.00 FPS, fourcc 'FMP4'
+Estimator 480x270, FB=True, adaptive crop=True, min zoom=1.080
+Per-frame metrics: '/home/megrad/Documents/GitHub/VideoStabilization/results/desktop_benchmark_20260731_151557/runtime/orin_quality-run-2.csv'
+Summary: 402 frames, 211.46 FPS, source 30.00 FPS, 100.0% estimates accepted, 0 capture frames dropped
+Latency p50/p95/p99: 4.29/4.86/5.47 ms
+
+[15:16:48] runtime_orin_quality_summary_2
+{
+  "frames": 402,
+  "acceptance_fraction": 1.0,
+  "rejection_fraction": 0.0,
+  "phase_fallback_fraction": 0.0,
+  "mean_confidence_on_accepted": 0.9717326932668329,
+  "total_capture_drops": 0,
+  "trajectory_diagnostic": {
+    "raw_hf_pixel_equivalent": 5.910858758861626,
+    "output_hf_pixel_equivalent": 0.7642228127769854,
+    "reduction_percent": 87.0708666210091,
+    "warning": "Estimator-derived diagnostic; do not report as an independent paper quality metric."
+  },
+  "crop": {
+    "mean_zoom": 1.1123780348258707,
+    "p95_zoom": 1.1382424500000001,
+    "max_zoom": 1.145675,
+    "zoom_velocity_rms": 0.002615828190972848,
+    "mean_valid_pixel_ratio": 1.0,
+    "minimum_valid_pixel_ratio": 1.0
+  },
+  "timing_ms": {
+    "latency_p50": 4.348,
+    "latency_p95": 5.197500000000001,
+    "latency_p99": 6.654120000000009,
+    "read_mean": 0.35670895522388063,
+    "read_p95": 0.3516999999999999,
+    "motion_mean": 4.164099502487562,
+    "motion_p95": 4.91695,
+    "warp_mean": 0.17397014925373133,
+    "warp_p95": 0.26295,
+    "preview_mean": 2.4875621890547264e-06,
+    "preview_p95": 0.0,
+    "compute_mean": 4.338072139303483,
+    "compute_p95": 5.174799999999999
+  }
+}
+
+[15:16:48] runtime_orin_quality_run_3
+Source '/home/megrad/Downloads/MotionStab/MotionStab/Regular/0-unstab.mp4' via file: 640x360 @ 30.00 FPS, fourcc 'FMP4'
+Estimator 480x270, FB=True, adaptive crop=True, min zoom=1.080
+Per-frame metrics: '/home/megrad/Documents/GitHub/VideoStabilization/results/desktop_benchmark_20260731_151557/runtime/orin_quality-run-3.csv'
+Summary: 402 frames, 211.48 FPS, source 30.00 FPS, 100.0% estimates accepted, 0 capture frames dropped
+Latency p50/p95/p99: 4.28/4.70/4.84 ms
+
+[15:16:50] runtime_orin_quality_summary_3
+{
+  "frames": 402,
+  "acceptance_fraction": 1.0,
+  "rejection_fraction": 0.0,
+  "phase_fallback_fraction": 0.0,
+  "mean_confidence_on_accepted": 0.9717326932668329,
+  "total_capture_drops": 0,
+  "trajectory_diagnostic": {
+    "raw_hf_pixel_equivalent": 5.910858758861626,
+    "output_hf_pixel_equivalent": 0.7642228127769854,
+    "reduction_percent": 87.0708666210091,
+    "warning": "Estimator-derived diagnostic; do not report as an independent paper quality metric."
+  },
+  "crop": {
+    "mean_zoom": 1.1123780348258707,
+    "p95_zoom": 1.1382424500000001,
+    "max_zoom": 1.145675,
+    "zoom_velocity_rms": 0.002615828190972848,
+    "mean_valid_pixel_ratio": 1.0,
+    "minimum_valid_pixel_ratio": 1.0
+  },
+  "timing_ms": {
+    "latency_p50": 4.3495,
+    "latency_p95": 5.0659,
+    "latency_p99": 5.46663,
+    "read_mean": 0.3571343283582089,
+    "read_p95": 0.354,
+    "motion_mean": 4.143694029850746,
+    "motion_p95": 4.7799,
+    "warp_mean": 0.1594004975124378,
+    "warp_p95": 0.24284999999999995,
+    "preview_mean": 0.0,
+    "preview_p95": 0.0,
+    "compute_mean": 4.303094527363184,
+    "compute_p95": 4.9687
+  }
+}
+
+[15:16:50] runtime_orin_quality_encode
+Source '/home/megrad/Downloads/MotionStab/MotionStab/Regular/0-unstab.mp4' via file: 640x360 @ 30.00 FPS, fourcc 'FMP4'
+Estimator 480x270, FB=True, adaptive crop=True, min zoom=1.080
+Output '/home/megrad/Documents/GitHub/VideoStabilization/results/desktop_benchmark_20260731_151557/runtime/orin_quality-encoded.mp4' via opencv-mp4v
+Per-frame metrics: '/home/megrad/Documents/GitHub/VideoStabilization/results/desktop_benchmark_20260731_151557/runtime/orin_quality-encode.csv'
+FPS 183.1 | source 30.0 | processing | latency p50/p95 5.0/5.4 ms | compute 4.2 ms | motion 4.0 ms | warp 0.2 ms | accepted 100.0% | dropped 0
+Summary: 402 frames, 182.97 FPS, source 30.00 FPS, 100.0% estimates accepted, 0 capture frames dropped
+Latency p50/p95/p99: 5.00/5.44/5.55 ms
+
+[15:16:52] runtime_orin_quality_encode_summary
+{
+  "frames": 402,
+  "acceptance_fraction": 1.0,
+  "rejection_fraction": 0.0,
+  "phase_fallback_fraction": 0.0,
+  "mean_confidence_on_accepted": 0.9717326932668329,
+  "total_capture_drops": 0,
+  "trajectory_diagnostic": {
+    "raw_hf_pixel_equivalent": 5.910858758861626,
+    "output_hf_pixel_equivalent": 0.7642228127769854,
+    "reduction_percent": 87.0708666210091,
+    "warning": "Estimator-derived diagnostic; do not report as an independent paper quality metric."
+  },
+  "crop": {
+    "mean_zoom": 1.1123780348258707,
+    "p95_zoom": 1.1382424500000001,
+    "max_zoom": 1.145675,
+    "zoom_velocity_rms": 0.002615828190972848,
+    "mean_valid_pixel_ratio": 1.0,
+    "minimum_valid_pixel_ratio": 1.0
+  },
+  "timing_ms": {
+    "latency_p50": 5.078,
+    "latency_p95": 5.7414499999999995,
+    "latency_p99": 6.9160700000000075,
+    "read_mean": 0.367365671641791,
+    "read_p95": 0.34695,
+    "motion_mean": 4.156407960199005,
+    "motion_p95": 4.7306,
+    "warp_mean": 0.15822388059701492,
+    "warp_p95": 0.22294999999999998,
+    "preview_mean": 4.975124378109453e-06,
+    "preview_p95": 0.0,
+    "compute_mean": 4.314636815920398,
+    "compute_p95": 4.909549999999999
+  }
+}
+
+[15:16:52] build_manifest
+Wrote 220 videos to /home/megrad/Documents/GitHub/VideoStabilization/results/desktop_benchmark_20260731_151557/motionstab-test.csv
+
+[15:16:52] dataset_balanced
+[1/220] Crowd/0: /home/megrad/Downloads/MotionStab/MotionStab/Crowd/0-unstab.mp4
+[2/220] Crowd/1: /home/megrad/Downloads/MotionStab/MotionStab/Crowd/1-unstab.mp4
+[3/220] Crowd/10: /home/megrad/Downloads/MotionStab/MotionStab/Crowd/10-unstab.mp4
+[4/220] Crowd/11: /home/megrad/Downloads/MotionStab/MotionStab/Crowd/11-unstab.mp4
+[5/220] Crowd/12: /home/megrad/Downloads/MotionStab/MotionStab/Crowd/12-unstab.mp4
+[6/220] Crowd/13: /home/megrad/Downloads/MotionStab/MotionStab/Crowd/13-unstab.mp4
+[7/220] Crowd/14: /home/megrad/Downloads/MotionStab/MotionStab/Crowd/14-unstab.mp4
+[8/220] Crowd/15: /home/megrad/Downloads/MotionStab/MotionStab/Crowd/15-unstab.mp4
+[9/220] Crowd/16: /home/megrad/Downloads/MotionStab/MotionStab/Crowd/16-unstab.mp4
+[10/220] Crowd/17: /home/megrad/Downloads/MotionStab/MotionStab/Crowd/17-unstab.mp4
+[11/220] Crowd/18: /home/megrad/Downloads/MotionStab/MotionStab/Crowd/18-unstab.mp4
+[12/220] Crowd/19: /home/megrad/Downloads/MotionStab/MotionStab/Crowd/19-unstab.mp4
+[13/220] Crowd/2: /home/megrad/Downloads/MotionStab/MotionStab/Crowd/2-unstab.mp4
+[14/220] Crowd/20: /home/megrad/Downloads/MotionStab/MotionStab/Crowd/20-unstab.mp4
+[15/220] Crowd/21: /home/megrad/Downloads/MotionStab/MotionStab/Crowd/21-unstab.mp4
+[16/220] Crowd/22: /home/megrad/Downloads/MotionStab/MotionStab/Crowd/22-unstab.mp4
+[17/220] Crowd/23: /home/megrad/Downloads/MotionStab/MotionStab/Crowd/23-unstab.mp4
+[18/220] Crowd/24: /home/megrad/Downloads/MotionStab/MotionStab/Crowd/24-unstab.mp4
+[19/220] Crowd/25: /home/megrad/Downloads/MotionStab/MotionStab/Crowd/25-unstab.mp4
+[20/220] Crowd/26: /home/megrad/Downloads/MotionStab/MotionStab/Crowd/26-unstab.mp4
+[21/220] Crowd/27: /home/megrad/Downloads/MotionStab/MotionStab/Crowd/27-unstab.mp4
+[22/220] Crowd/28: /home/megrad/Downloads/MotionStab/MotionStab/Crowd/28-unstab.mp4
+[23/220] Crowd/29: /home/megrad/Downloads/MotionStab/MotionStab/Crowd/29-unstab.mp4
+[24/220] Crowd/3: /home/megrad/Downloads/MotionStab/MotionStab/Crowd/3-unstab.mp4
+[25/220] Crowd/30: /home/megrad/Downloads/MotionStab/MotionStab/Crowd/30-unstab.mp4
+[26/220] Crowd/31: /home/megrad/Downloads/MotionStab/MotionStab/Crowd/31-unstab.mp4
+[27/220] Crowd/32: /home/megrad/Downloads/MotionStab/MotionStab/Crowd/32-unstab.mp4
+[28/220] Crowd/33: /home/megrad/Downloads/MotionStab/MotionStab/Crowd/33-unstab.mp4
+[29/220] Crowd/34: /home/megrad/Downloads/MotionStab/MotionStab/Crowd/34-unstab.mp4
+[30/220] Crowd/35: /home/megrad/Downloads/MotionStab/MotionStab/Crowd/35-unstab.mp4
+[31/220] Crowd/36: /home/megrad/Downloads/MotionStab/MotionStab/Crowd/36-unstab.mp4
+[32/220] Crowd/37: /home/megrad/Downloads/MotionStab/MotionStab/Crowd/37-unstab.mp4
+[33/220] Crowd/38: /home/megrad/Downloads/MotionStab/MotionStab/Crowd/38-unstab.mp4
+[34/220] Crowd/39: /home/megrad/Downloads/MotionStab/MotionStab/Crowd/39-unstab.mp4
+[35/220] Crowd/4: /home/megrad/Downloads/MotionStab/MotionStab/Crowd/4-unstab.mp4
+[36/220] Crowd/40: /home/megrad/Downloads/MotionStab/MotionStab/Crowd/40-unstab.mp4
+[37/220] Crowd/41: /home/megrad/Downloads/MotionStab/MotionStab/Crowd/41-unstab.mp4
+[38/220] Crowd/42: /home/megrad/Downloads/MotionStab/MotionStab/Crowd/42-unstab.mp4
+[39/220] Crowd/43: /home/megrad/Downloads/MotionStab/MotionStab/Crowd/43-unstab.mp4
+[40/220] Crowd/44: /home/megrad/Downloads/MotionStab/MotionStab/Crowd/44-unstab.mp4
+[41/220] Crowd/45: /home/megrad/Downloads/MotionStab/MotionStab/Crowd/45-unstab.mp4
+[42/220] Crowd/46: /home/megrad/Downloads/MotionStab/MotionStab/Crowd/46-unstab.mp4
+[43/220] Crowd/47: /home/megrad/Downloads/MotionStab/MotionStab/Crowd/47-unstab.mp4
+[44/220] Crowd/5: /home/megrad/Downloads/MotionStab/MotionStab/Crowd/5-unstab.mp4
+[45/220] Crowd/6: /home/megrad/Downloads/MotionStab/MotionStab/Crowd/6-unstab.mp4
+[46/220] Crowd/7: /home/megrad/Downloads/MotionStab/MotionStab/Crowd/7-unstab.mp4
+[47/220] Crowd/8: /home/megrad/Downloads/MotionStab/MotionStab/Crowd/8-unstab.mp4
+[48/220] Crowd/9: /home/megrad/Downloads/MotionStab/MotionStab/Crowd/9-unstab.mp4
+[49/220] Parallax/0: /home/megrad/Downloads/MotionStab/MotionStab/Parallax/0-unstab.mp4
+[50/220] Parallax/1: /home/megrad/Downloads/MotionStab/MotionStab/Parallax/1-unstab.mp4
+[51/220] Parallax/10: /home/megrad/Downloads/MotionStab/MotionStab/Parallax/10-unstab.mp4
+[52/220] Parallax/11: /home/megrad/Downloads/MotionStab/MotionStab/Parallax/11-unstab.mp4
+[53/220] Parallax/12: /home/megrad/Downloads/MotionStab/MotionStab/Parallax/12-unstab.mp4
+[54/220] Parallax/13: /home/megrad/Downloads/MotionStab/MotionStab/Parallax/13-unstab.mp4
+[55/220] Parallax/14: /home/megrad/Downloads/MotionStab/MotionStab/Parallax/14-unstab.mp4
+[56/220] Parallax/15: /home/megrad/Downloads/MotionStab/MotionStab/Parallax/15-unstab.mp4
+[57/220] Parallax/16: /home/megrad/Downloads/MotionStab/MotionStab/Parallax/16-unstab.mp4
+[58/220] Parallax/17: /home/megrad/Downloads/MotionStab/MotionStab/Parallax/17-unstab.mp4
+[59/220] Parallax/18: /home/megrad/Downloads/MotionStab/MotionStab/Parallax/18-unstab.mp4
+[60/220] Parallax/19: /home/megrad/Downloads/MotionStab/MotionStab/Parallax/19-unstab.mp4
+[61/220] Parallax/2: /home/megrad/Downloads/MotionStab/MotionStab/Parallax/2-unstab.mp4
+[62/220] Parallax/20: /home/megrad/Downloads/MotionStab/MotionStab/Parallax/20-unstab.mp4
+[63/220] Parallax/21: /home/megrad/Downloads/MotionStab/MotionStab/Parallax/21-unstab.mp4
+[64/220] Parallax/22: /home/megrad/Downloads/MotionStab/MotionStab/Parallax/22-unstab.mp4
+[65/220] Parallax/23: /home/megrad/Downloads/MotionStab/MotionStab/Parallax/23-unstab.mp4
+[66/220] Parallax/24: /home/megrad/Downloads/MotionStab/MotionStab/Parallax/24-unstab.mp4
+[67/220] Parallax/25: /home/megrad/Downloads/MotionStab/MotionStab/Parallax/25-unstab.mp4
+[68/220] Parallax/26: /home/megrad/Downloads/MotionStab/MotionStab/Parallax/26-unstab.mp4
+[69/220] Parallax/27: /home/megrad/Downloads/MotionStab/MotionStab/Parallax/27-unstab.mp4
+[70/220] Parallax/28: /home/megrad/Downloads/MotionStab/MotionStab/Parallax/28-unstab.mp4
+[71/220] Parallax/29: /home/megrad/Downloads/MotionStab/MotionStab/Parallax/29-unstab.mp4
+[72/220] Parallax/3: /home/megrad/Downloads/MotionStab/MotionStab/Parallax/3-unstab.mp4
+[73/220] Parallax/30: /home/megrad/Downloads/MotionStab/MotionStab/Parallax/30-unstab.mp4
+[74/220] Parallax/31: /home/megrad/Downloads/MotionStab/MotionStab/Parallax/31-unstab.mp4
+[75/220] Parallax/32: /home/megrad/Downloads/MotionStab/MotionStab/Parallax/32-unstab.mp4
+[76/220] Parallax/33: /home/megrad/Downloads/MotionStab/MotionStab/Parallax/33-unstab.mp4
+[77/220] Parallax/34: /home/megrad/Downloads/MotionStab/MotionStab/Parallax/34-unstab.mp4
+[78/220] Parallax/35: /home/megrad/Downloads/MotionStab/MotionStab/Parallax/35-unstab.mp4
+[79/220] Parallax/36: /home/megrad/Downloads/MotionStab/MotionStab/Parallax/36-unstab.mp4
+[80/220] Parallax/37: /home/megrad/Downloads/MotionStab/MotionStab/Parallax/37-unstab.mp4
+[81/220] Parallax/38: /home/megrad/Downloads/MotionStab/MotionStab/Parallax/38-unstab.mp4
+[82/220] Parallax/39: /home/megrad/Downloads/MotionStab/MotionStab/Parallax/39-unstab.mp4
+[83/220] Parallax/4: /home/megrad/Downloads/MotionStab/MotionStab/Parallax/4-unstab.mp4
+[84/220] Parallax/40: /home/megrad/Downloads/MotionStab/MotionStab/Parallax/40-unstab.mp4
+[85/220] Parallax/41: /home/megrad/Downloads/MotionStab/MotionStab/Parallax/41-unstab.mp4
+[86/220] Parallax/42: /home/megrad/Downloads/MotionStab/MotionStab/Parallax/42-unstab.mp4
+[87/220] Parallax/43: /home/megrad/Downloads/MotionStab/MotionStab/Parallax/43-unstab.mp4
+[88/220] Parallax/5: /home/megrad/Downloads/MotionStab/MotionStab/Parallax/5-unstab.mp4
+[89/220] Parallax/6: /home/megrad/Downloads/MotionStab/MotionStab/Parallax/6-unstab.mp4
+[90/220] Parallax/7: /home/megrad/Downloads/MotionStab/MotionStab/Parallax/7-unstab.mp4
+[91/220] Parallax/8: /home/megrad/Downloads/MotionStab/MotionStab/Parallax/8-unstab.mp4
+[92/220] Parallax/9: /home/megrad/Downloads/MotionStab/MotionStab/Parallax/9-unstab.mp4
+[93/220] QuickRotation/0: /home/megrad/Downloads/MotionStab/MotionStab/QuickRotation/0-unstab.mp4
+[94/220] QuickRotation/1: /home/megrad/Downloads/MotionStab/MotionStab/QuickRotation/1-unstab.mp4
+[95/220] QuickRotation/10: /home/megrad/Downloads/MotionStab/MotionStab/QuickRotation/10-unstab.mp4
+[96/220] QuickRotation/11: /home/megrad/Downloads/MotionStab/MotionStab/QuickRotation/11-unstab.mp4
+[97/220] QuickRotation/12: /home/megrad/Downloads/MotionStab/MotionStab/QuickRotation/12-unstab.mp4
+[98/220] QuickRotation/13: /home/megrad/Downloads/MotionStab/MotionStab/QuickRotation/13-unstab.mp4
+[99/220] QuickRotation/14: /home/megrad/Downloads/MotionStab/MotionStab/QuickRotation/14-unstab.mp4
+[100/220] QuickRotation/15: /home/megrad/Downloads/MotionStab/MotionStab/QuickRotation/15-unstab.mp4
+[101/220] QuickRotation/16: /home/megrad/Downloads/MotionStab/MotionStab/QuickRotation/16-unstab.mp4
+[102/220] QuickRotation/17: /home/megrad/Downloads/MotionStab/MotionStab/QuickRotation/17-unstab.mp4
+[103/220] QuickRotation/18: /home/megrad/Downloads/MotionStab/MotionStab/QuickRotation/18-unstab.mp4
+[104/220] QuickRotation/19: /home/megrad/Downloads/MotionStab/MotionStab/QuickRotation/19-unstab.mp4
+[105/220] QuickRotation/2: /home/megrad/Downloads/MotionStab/MotionStab/QuickRotation/2-unstab.mp4
+[106/220] QuickRotation/20: /home/megrad/Downloads/MotionStab/MotionStab/QuickRotation/20-unstab.mp4
+[107/220] QuickRotation/21: /home/megrad/Downloads/MotionStab/MotionStab/QuickRotation/21-unstab.mp4
+[108/220] QuickRotation/22: /home/megrad/Downloads/MotionStab/MotionStab/QuickRotation/22-unstab.mp4
+[109/220] QuickRotation/23: /home/megrad/Downloads/MotionStab/MotionStab/QuickRotation/23-unstab.mp4
+[110/220] QuickRotation/24: /home/megrad/Downloads/MotionStab/MotionStab/QuickRotation/24-unstab.mp4
+[111/220] QuickRotation/25: /home/megrad/Downloads/MotionStab/MotionStab/QuickRotation/25-unstab.mp4
+[112/220] QuickRotation/26: /home/megrad/Downloads/MotionStab/MotionStab/QuickRotation/26-unstab.mp4
+[113/220] QuickRotation/27: /home/megrad/Downloads/MotionStab/MotionStab/QuickRotation/27-unstab.mp4
+[114/220] QuickRotation/28: /home/megrad/Downloads/MotionStab/MotionStab/QuickRotation/28-unstab.mp4
+[115/220] QuickRotation/29: /home/megrad/Downloads/MotionStab/MotionStab/QuickRotation/29-unstab.mp4
+[116/220] QuickRotation/3: /home/megrad/Downloads/MotionStab/MotionStab/QuickRotation/3-unstab.mp4
+[117/220] QuickRotation/30: /home/megrad/Downloads/MotionStab/MotionStab/QuickRotation/30-unstab.mp4
+[118/220] QuickRotation/31: /home/megrad/Downloads/MotionStab/MotionStab/QuickRotation/31-unstab.mp4
+[119/220] QuickRotation/32: /home/megrad/Downloads/MotionStab/MotionStab/QuickRotation/32-unstab.mp4
+[120/220] QuickRotation/33: /home/megrad/Downloads/MotionStab/MotionStab/QuickRotation/33-unstab.mp4
+[121/220] QuickRotation/34: /home/megrad/Downloads/MotionStab/MotionStab/QuickRotation/34-unstab.mp4
+[122/220] QuickRotation/35: /home/megrad/Downloads/MotionStab/MotionStab/QuickRotation/35-unstab.mp4
+[123/220] QuickRotation/36: /home/megrad/Downloads/MotionStab/MotionStab/QuickRotation/36-unstab.mp4
+[124/220] QuickRotation/37: /home/megrad/Downloads/MotionStab/MotionStab/QuickRotation/37-unstab.mp4
+[125/220] QuickRotation/38: /home/megrad/Downloads/MotionStab/MotionStab/QuickRotation/38-unstab.mp4
+[126/220] QuickRotation/39: /home/megrad/Downloads/MotionStab/MotionStab/QuickRotation/39-unstab.mp4
+[127/220] QuickRotation/4: /home/megrad/Downloads/MotionStab/MotionStab/QuickRotation/4-unstab.mp4
+[128/220] QuickRotation/40: /home/megrad/Downloads/MotionStab/MotionStab/QuickRotation/40-unstab.mp4
+[129/220] QuickRotation/41: /home/megrad/Downloads/MotionStab/MotionStab/QuickRotation/41-unstab.mp4
+[130/220] QuickRotation/42: /home/megrad/Downloads/MotionStab/MotionStab/QuickRotation/42-unstab.mp4
+[131/220] QuickRotation/43: /home/megrad/Downloads/MotionStab/MotionStab/QuickRotation/43-unstab.mp4
+[132/220] QuickRotation/5: /home/megrad/Downloads/MotionStab/MotionStab/QuickRotation/5-unstab.mp4
+[133/220] QuickRotation/6: /home/megrad/Downloads/MotionStab/MotionStab/QuickRotation/6-unstab.mp4
+[134/220] QuickRotation/7: /home/megrad/Downloads/MotionStab/MotionStab/QuickRotation/7-unstab.mp4
+[135/220] QuickRotation/8: /home/megrad/Downloads/MotionStab/MotionStab/QuickRotation/8-unstab.mp4
+[136/220] QuickRotation/9: /home/megrad/Downloads/MotionStab/MotionStab/QuickRotation/9-unstab.mp4
+[137/220] Regular/0: /home/megrad/Downloads/MotionStab/MotionStab/Regular/0-unstab.mp4
+[138/220] Regular/1: /home/megrad/Downloads/MotionStab/MotionStab/Regular/1-unstab.mp4
+[139/220] Regular/10: /home/megrad/Downloads/MotionStab/MotionStab/Regular/10-unstab.mp4
+[140/220] Regular/11: /home/megrad/Downloads/MotionStab/MotionStab/Regular/11-unstab.mp4
+[141/220] Regular/12: /home/megrad/Downloads/MotionStab/MotionStab/Regular/12-unstab.mp4
+[142/220] Regular/13: /home/megrad/Downloads/MotionStab/MotionStab/Regular/13-unstab.mp4
+[143/220] Regular/14: /home/megrad/Downloads/MotionStab/MotionStab/Regular/14-unstab.mp4
+[144/220] Regular/15: /home/megrad/Downloads/MotionStab/MotionStab/Regular/15-unstab.mp4
+[145/220] Regular/16: /home/megrad/Downloads/MotionStab/MotionStab/Regular/16-unstab.mp4
+[146/220] Regular/17: /home/megrad/Downloads/MotionStab/MotionStab/Regular/17-unstab.mp4
+[147/220] Regular/18: /home/megrad/Downloads/MotionStab/MotionStab/Regular/18-unstab.mp4
+[148/220] Regular/19: /home/megrad/Downloads/MotionStab/MotionStab/Regular/19-unstab.mp4
+[149/220] Regular/2: /home/megrad/Downloads/MotionStab/MotionStab/Regular/2-unstab.mp4
+[150/220] Regular/20: /home/megrad/Downloads/MotionStab/MotionStab/Regular/20-unstab.mp4
+[151/220] Regular/21: /home/megrad/Downloads/MotionStab/MotionStab/Regular/21-unstab.mp4
+[152/220] Regular/22: /home/megrad/Downloads/MotionStab/MotionStab/Regular/22-unstab.mp4
+[153/220] Regular/23: /home/megrad/Downloads/MotionStab/MotionStab/Regular/23-unstab.mp4
+[154/220] Regular/24: /home/megrad/Downloads/MotionStab/MotionStab/Regular/24-unstab.mp4
+[155/220] Regular/25: /home/megrad/Downloads/MotionStab/MotionStab/Regular/25-unstab.mp4
+[156/220] Regular/26: /home/megrad/Downloads/MotionStab/MotionStab/Regular/26-unstab.mp4
+[157/220] Regular/27: /home/megrad/Downloads/MotionStab/MotionStab/Regular/27-unstab.mp4
+[158/220] Regular/28: /home/megrad/Downloads/MotionStab/MotionStab/Regular/28-unstab.mp4
+[159/220] Regular/29: /home/megrad/Downloads/MotionStab/MotionStab/Regular/29-unstab.mp4
+[160/220] Regular/3: /home/megrad/Downloads/MotionStab/MotionStab/Regular/3-unstab.mp4
+[161/220] Regular/30: /home/megrad/Downloads/MotionStab/MotionStab/Regular/30-unstab.mp4
+[162/220] Regular/31: /home/megrad/Downloads/MotionStab/MotionStab/Regular/31-unstab.mp4
+[163/220] Regular/32: /home/megrad/Downloads/MotionStab/MotionStab/Regular/32-unstab.mp4
+[164/220] Regular/33: /home/megrad/Downloads/MotionStab/MotionStab/Regular/33-unstab.mp4
+[165/220] Regular/34: /home/megrad/Downloads/MotionStab/MotionStab/Regular/34-unstab.mp4
+[166/220] Regular/35: /home/megrad/Downloads/MotionStab/MotionStab/Regular/35-unstab.mp4
+[167/220] Regular/36: /home/megrad/Downloads/MotionStab/MotionStab/Regular/36-unstab.mp4
+[168/220] Regular/37: /home/megrad/Downloads/MotionStab/MotionStab/Regular/37-unstab.mp4
+[169/220] Regular/38: /home/megrad/Downloads/MotionStab/MotionStab/Regular/38-unstab.mp4
+[170/220] Regular/39: /home/megrad/Downloads/MotionStab/MotionStab/Regular/39-unstab.mp4
+[171/220] Regular/4: /home/megrad/Downloads/MotionStab/MotionStab/Regular/4-unstab.mp4
+[172/220] Regular/40: /home/megrad/Downloads/MotionStab/MotionStab/Regular/40-unstab.mp4
+[173/220] Regular/41: /home/megrad/Downloads/MotionStab/MotionStab/Regular/41-unstab.mp4
+[174/220] Regular/42: /home/megrad/Downloads/MotionStab/MotionStab/Regular/42-unstab.mp4
+[175/220] Regular/43: /home/megrad/Downloads/MotionStab/MotionStab/Regular/43-unstab.mp4
+[176/220] Regular/44: /home/megrad/Downloads/MotionStab/MotionStab/Regular/44-unstab.mp4
+[177/220] Regular/45: /home/megrad/Downloads/MotionStab/MotionStab/Regular/45-unstab.mp4
+[178/220] Regular/46: /home/megrad/Downloads/MotionStab/MotionStab/Regular/46-unstab.mp4
+[179/220] Regular/47: /home/megrad/Downloads/MotionStab/MotionStab/Regular/47-unstab.mp4
+[180/220] Regular/48: /home/megrad/Downloads/MotionStab/MotionStab/Regular/48-unstab.mp4
+[181/220] Regular/49: /home/megrad/Downloads/MotionStab/MotionStab/Regular/49-unstab.mp4
+[182/220] Regular/5: /home/megrad/Downloads/MotionStab/MotionStab/Regular/5-unstab.mp4
+[183/220] Regular/50: /home/megrad/Downloads/MotionStab/MotionStab/Regular/50-unstab.mp4
+[184/220] Regular/51: /home/megrad/Downloads/MotionStab/MotionStab/Regular/51-unstab.mp4
+[185/220] Regular/6: /home/megrad/Downloads/MotionStab/MotionStab/Regular/6-unstab.mp4
+[186/220] Regular/7: /home/megrad/Downloads/MotionStab/MotionStab/Regular/7-unstab.mp4
+[187/220] Regular/8: /home/megrad/Downloads/MotionStab/MotionStab/Regular/8-unstab.mp4
+[188/220] Regular/9: /home/megrad/Downloads/MotionStab/MotionStab/Regular/9-unstab.mp4
+[189/220] Zooming/0: /home/megrad/Downloads/MotionStab/MotionStab/Zooming/0-unstab.mp4
+[190/220] Zooming/1: /home/megrad/Downloads/MotionStab/MotionStab/Zooming/1-unstab.mp4
+[191/220] Zooming/10: /home/megrad/Downloads/MotionStab/MotionStab/Zooming/10-unstab.mp4
+[192/220] Zooming/11: /home/megrad/Downloads/MotionStab/MotionStab/Zooming/11-unstab.mp4
+[193/220] Zooming/12: /home/megrad/Downloads/MotionStab/MotionStab/Zooming/12-unstab.mp4
+[194/220] Zooming/13: /home/megrad/Downloads/MotionStab/MotionStab/Zooming/13-unstab.mp4
+[195/220] Zooming/14: /home/megrad/Downloads/MotionStab/MotionStab/Zooming/14-unstab.mp4
+[196/220] Zooming/15: /home/megrad/Downloads/MotionStab/MotionStab/Zooming/15-unstab.mp4
+[197/220] Zooming/16: /home/megrad/Downloads/MotionStab/MotionStab/Zooming/16-unstab.mp4
+[198/220] Zooming/17: /home/megrad/Downloads/MotionStab/MotionStab/Zooming/17-unstab.mp4
+[199/220] Zooming/18: /home/megrad/Downloads/MotionStab/MotionStab/Zooming/18-unstab.mp4
+[200/220] Zooming/19: /home/megrad/Downloads/MotionStab/MotionStab/Zooming/19-unstab.mp4
+[201/220] Zooming/2: /home/megrad/Downloads/MotionStab/MotionStab/Zooming/2-unstab.mp4
+[202/220] Zooming/20: /home/megrad/Downloads/MotionStab/MotionStab/Zooming/20-unstab.mp4
+[203/220] Zooming/21: /home/megrad/Downloads/MotionStab/MotionStab/Zooming/21-unstab.mp4
+[204/220] Zooming/22: /home/megrad/Downloads/MotionStab/MotionStab/Zooming/22-unstab.mp4
+[205/220] Zooming/23: /home/megrad/Downloads/MotionStab/MotionStab/Zooming/23-unstab.mp4
+[206/220] Zooming/24: /home/megrad/Downloads/MotionStab/MotionStab/Zooming/24-unstab.mp4
+[207/220] Zooming/25: /home/megrad/Downloads/MotionStab/MotionStab/Zooming/25-unstab.mp4
+[208/220] Zooming/26: /home/megrad/Downloads/MotionStab/MotionStab/Zooming/26-unstab.mp4
+[209/220] Zooming/27: /home/megrad/Downloads/MotionStab/MotionStab/Zooming/27-unstab.mp4
+[210/220] Zooming/28: /home/megrad/Downloads/MotionStab/MotionStab/Zooming/28-unstab.mp4
+[211/220] Zooming/29: /home/megrad/Downloads/MotionStab/MotionStab/Zooming/29-unstab.mp4
+[212/220] Zooming/3: /home/megrad/Downloads/MotionStab/MotionStab/Zooming/3-unstab.mp4
+[213/220] Zooming/30: /home/megrad/Downloads/MotionStab/MotionStab/Zooming/30-unstab.mp4
+[214/220] Zooming/31: /home/megrad/Downloads/MotionStab/MotionStab/Zooming/31-unstab.mp4
+[215/220] Zooming/4: /home/megrad/Downloads/MotionStab/MotionStab/Zooming/4-unstab.mp4
+[216/220] Zooming/5: /home/megrad/Downloads/MotionStab/MotionStab/Zooming/5-unstab.mp4
+[217/220] Zooming/6: /home/megrad/Downloads/MotionStab/MotionStab/Zooming/6-unstab.mp4
+[218/220] Zooming/7: /home/megrad/Downloads/MotionStab/MotionStab/Zooming/7-unstab.mp4
+[219/220] Zooming/8: /home/megrad/Downloads/MotionStab/MotionStab/Zooming/8-unstab.mp4
+[220/220] Zooming/9: /home/megrad/Downloads/MotionStab/MotionStab/Zooming/9-unstab.mp4
+Per-video results: /home/megrad/Documents/GitHub/VideoStabilization/results/desktop_benchmark_20260731_151557/dataset/balanced/per_video.csv
+Aggregate summary: /home/megrad/Documents/GitHub/VideoStabilization/results/desktop_benchmark_20260731_151557/dataset/balanced/summary.json
+
+[15:22:45] dataset_nano
+[1/220] Crowd/0: /home/megrad/Downloads/MotionStab/MotionStab/Crowd/0-unstab.mp4
+[2/220] Crowd/1: /home/megrad/Downloads/MotionStab/MotionStab/Crowd/1-unstab.mp4
+[3/220] Crowd/10: /home/megrad/Downloads/MotionStab/MotionStab/Crowd/10-unstab.mp4
+[4/220] Crowd/11: /home/megrad/Downloads/MotionStab/MotionStab/Crowd/11-unstab.mp4
+[5/220] Crowd/12: /home/megrad/Downloads/MotionStab/MotionStab/Crowd/12-unstab.mp4
+[6/220] Crowd/13: /home/megrad/Downloads/MotionStab/MotionStab/Crowd/13-unstab.mp4
+[7/220] Crowd/14: /home/megrad/Downloads/MotionStab/MotionStab/Crowd/14-unstab.mp4
+[8/220] Crowd/15: /home/megrad/Downloads/MotionStab/MotionStab/Crowd/15-unstab.mp4
+[9/220] Crowd/16: /home/megrad/Downloads/MotionStab/MotionStab/Crowd/16-unstab.mp4
+[10/220] Crowd/17: /home/megrad/Downloads/MotionStab/MotionStab/Crowd/17-unstab.mp4
+[11/220] Crowd/18: /home/megrad/Downloads/MotionStab/MotionStab/Crowd/18-unstab.mp4
+[12/220] Crowd/19: /home/megrad/Downloads/MotionStab/MotionStab/Crowd/19-unstab.mp4
+[13/220] Crowd/2: /home/megrad/Downloads/MotionStab/MotionStab/Crowd/2-unstab.mp4
+[14/220] Crowd/20: /home/megrad/Downloads/MotionStab/MotionStab/Crowd/20-unstab.mp4
+[15/220] Crowd/21: /home/megrad/Downloads/MotionStab/MotionStab/Crowd/21-unstab.mp4
+[16/220] Crowd/22: /home/megrad/Downloads/MotionStab/MotionStab/Crowd/22-unstab.mp4
+[17/220] Crowd/23: /home/megrad/Downloads/MotionStab/MotionStab/Crowd/23-unstab.mp4
+[18/220] Crowd/24: /home/megrad/Downloads/MotionStab/MotionStab/Crowd/24-unstab.mp4
+[19/220] Crowd/25: /home/megrad/Downloads/MotionStab/MotionStab/Crowd/25-unstab.mp4
+[20/220] Crowd/26: /home/megrad/Downloads/MotionStab/MotionStab/Crowd/26-unstab.mp4
+[21/220] Crowd/27: /home/megrad/Downloads/MotionStab/MotionStab/Crowd/27-unstab.mp4
+[22/220] Crowd/28: /home/megrad/Downloads/MotionStab/MotionStab/Crowd/28-unstab.mp4
+[23/220] Crowd/29: /home/megrad/Downloads/MotionStab/MotionStab/Crowd/29-unstab.mp4
+[24/220] Crowd/3: /home/megrad/Downloads/MotionStab/MotionStab/Crowd/3-unstab.mp4
+[25/220] Crowd/30: /home/megrad/Downloads/MotionStab/MotionStab/Crowd/30-unstab.mp4
+[26/220] Crowd/31: /home/megrad/Downloads/MotionStab/MotionStab/Crowd/31-unstab.mp4
+[27/220] Crowd/32: /home/megrad/Downloads/MotionStab/MotionStab/Crowd/32-unstab.mp4
+[28/220] Crowd/33: /home/megrad/Downloads/MotionStab/MotionStab/Crowd/33-unstab.mp4
+[29/220] Crowd/34: /home/megrad/Downloads/MotionStab/MotionStab/Crowd/34-unstab.mp4
+[30/220] Crowd/35: /home/megrad/Downloads/MotionStab/MotionStab/Crowd/35-unstab.mp4
+[31/220] Crowd/36: /home/megrad/Downloads/MotionStab/MotionStab/Crowd/36-unstab.mp4
+[32/220] Crowd/37: /home/megrad/Downloads/MotionStab/MotionStab/Crowd/37-unstab.mp4
+[33/220] Crowd/38: /home/megrad/Downloads/MotionStab/MotionStab/Crowd/38-unstab.mp4
+[34/220] Crowd/39: /home/megrad/Downloads/MotionStab/MotionStab/Crowd/39-unstab.mp4
+[35/220] Crowd/4: /home/megrad/Downloads/MotionStab/MotionStab/Crowd/4-unstab.mp4
+[36/220] Crowd/40: /home/megrad/Downloads/MotionStab/MotionStab/Crowd/40-unstab.mp4
+[37/220] Crowd/41: /home/megrad/Downloads/MotionStab/MotionStab/Crowd/41-unstab.mp4
+[38/220] Crowd/42: /home/megrad/Downloads/MotionStab/MotionStab/Crowd/42-unstab.mp4
+[39/220] Crowd/43: /home/megrad/Downloads/MotionStab/MotionStab/Crowd/43-unstab.mp4
+[40/220] Crowd/44: /home/megrad/Downloads/MotionStab/MotionStab/Crowd/44-unstab.mp4
+[41/220] Crowd/45: /home/megrad/Downloads/MotionStab/MotionStab/Crowd/45-unstab.mp4
+[42/220] Crowd/46: /home/megrad/Downloads/MotionStab/MotionStab/Crowd/46-unstab.mp4
+[43/220] Crowd/47: /home/megrad/Downloads/MotionStab/MotionStab/Crowd/47-unstab.mp4
+[44/220] Crowd/5: /home/megrad/Downloads/MotionStab/MotionStab/Crowd/5-unstab.mp4
+[45/220] Crowd/6: /home/megrad/Downloads/MotionStab/MotionStab/Crowd/6-unstab.mp4
+[46/220] Crowd/7: /home/megrad/Downloads/MotionStab/MotionStab/Crowd/7-unstab.mp4
+[47/220] Crowd/8: /home/megrad/Downloads/MotionStab/MotionStab/Crowd/8-unstab.mp4
+[48/220] Crowd/9: /home/megrad/Downloads/MotionStab/MotionStab/Crowd/9-unstab.mp4
+[49/220] Parallax/0: /home/megrad/Downloads/MotionStab/MotionStab/Parallax/0-unstab.mp4
+[50/220] Parallax/1: /home/megrad/Downloads/MotionStab/MotionStab/Parallax/1-unstab.mp4
+[51/220] Parallax/10: /home/megrad/Downloads/MotionStab/MotionStab/Parallax/10-unstab.mp4
+[52/220] Parallax/11: /home/megrad/Downloads/MotionStab/MotionStab/Parallax/11-unstab.mp4
+[53/220] Parallax/12: /home/megrad/Downloads/MotionStab/MotionStab/Parallax/12-unstab.mp4
+[54/220] Parallax/13: /home/megrad/Downloads/MotionStab/MotionStab/Parallax/13-unstab.mp4
+[55/220] Parallax/14: /home/megrad/Downloads/MotionStab/MotionStab/Parallax/14-unstab.mp4
+[56/220] Parallax/15: /home/megrad/Downloads/MotionStab/MotionStab/Parallax/15-unstab.mp4
+[57/220] Parallax/16: /home/megrad/Downloads/MotionStab/MotionStab/Parallax/16-unstab.mp4
+[58/220] Parallax/17: /home/megrad/Downloads/MotionStab/MotionStab/Parallax/17-unstab.mp4
+[59/220] Parallax/18: /home/megrad/Downloads/MotionStab/MotionStab/Parallax/18-unstab.mp4
+[60/220] Parallax/19: /home/megrad/Downloads/MotionStab/MotionStab/Parallax/19-unstab.mp4
+[61/220] Parallax/2: /home/megrad/Downloads/MotionStab/MotionStab/Parallax/2-unstab.mp4
+[62/220] Parallax/20: /home/megrad/Downloads/MotionStab/MotionStab/Parallax/20-unstab.mp4
+[63/220] Parallax/21: /home/megrad/Downloads/MotionStab/MotionStab/Parallax/21-unstab.mp4
+[64/220] Parallax/22: /home/megrad/Downloads/MotionStab/MotionStab/Parallax/22-unstab.mp4
+[65/220] Parallax/23: /home/megrad/Downloads/MotionStab/MotionStab/Parallax/23-unstab.mp4
+[66/220] Parallax/24: /home/megrad/Downloads/MotionStab/MotionStab/Parallax/24-unstab.mp4
+[67/220] Parallax/25: /home/megrad/Downloads/MotionStab/MotionStab/Parallax/25-unstab.mp4
+[68/220] Parallax/26: /home/megrad/Downloads/MotionStab/MotionStab/Parallax/26-unstab.mp4
+[69/220] Parallax/27: /home/megrad/Downloads/MotionStab/MotionStab/Parallax/27-unstab.mp4
+[70/220] Parallax/28: /home/megrad/Downloads/MotionStab/MotionStab/Parallax/28-unstab.mp4
+[71/220] Parallax/29: /home/megrad/Downloads/MotionStab/MotionStab/Parallax/29-unstab.mp4
+[72/220] Parallax/3: /home/megrad/Downloads/MotionStab/MotionStab/Parallax/3-unstab.mp4
+[73/220] Parallax/30: /home/megrad/Downloads/MotionStab/MotionStab/Parallax/30-unstab.mp4
+[74/220] Parallax/31: /home/megrad/Downloads/MotionStab/MotionStab/Parallax/31-unstab.mp4
+[75/220] Parallax/32: /home/megrad/Downloads/MotionStab/MotionStab/Parallax/32-unstab.mp4
+[76/220] Parallax/33: /home/megrad/Downloads/MotionStab/MotionStab/Parallax/33-unstab.mp4
+[77/220] Parallax/34: /home/megrad/Downloads/MotionStab/MotionStab/Parallax/34-unstab.mp4
+[78/220] Parallax/35: /home/megrad/Downloads/MotionStab/MotionStab/Parallax/35-unstab.mp4
+[79/220] Parallax/36: /home/megrad/Downloads/MotionStab/MotionStab/Parallax/36-unstab.mp4
+[80/220] Parallax/37: /home/megrad/Downloads/MotionStab/MotionStab/Parallax/37-unstab.mp4
+[81/220] Parallax/38: /home/megrad/Downloads/MotionStab/MotionStab/Parallax/38-unstab.mp4
+[82/220] Parallax/39: /home/megrad/Downloads/MotionStab/MotionStab/Parallax/39-unstab.mp4
+[83/220] Parallax/4: /home/megrad/Downloads/MotionStab/MotionStab/Parallax/4-unstab.mp4
+[84/220] Parallax/40: /home/megrad/Downloads/MotionStab/MotionStab/Parallax/40-unstab.mp4
+[85/220] Parallax/41: /home/megrad/Downloads/MotionStab/MotionStab/Parallax/41-unstab.mp4
+[86/220] Parallax/42: /home/megrad/Downloads/MotionStab/MotionStab/Parallax/42-unstab.mp4
+[87/220] Parallax/43: /home/megrad/Downloads/MotionStab/MotionStab/Parallax/43-unstab.mp4
+[88/220] Parallax/5: /home/megrad/Downloads/MotionStab/MotionStab/Parallax/5-unstab.mp4
+[89/220] Parallax/6: /home/megrad/Downloads/MotionStab/MotionStab/Parallax/6-unstab.mp4
+[90/220] Parallax/7: /home/megrad/Downloads/MotionStab/MotionStab/Parallax/7-unstab.mp4
+[91/220] Parallax/8: /home/megrad/Downloads/MotionStab/MotionStab/Parallax/8-unstab.mp4
+[92/220] Parallax/9: /home/megrad/Downloads/MotionStab/MotionStab/Parallax/9-unstab.mp4
+[93/220] QuickRotation/0: /home/megrad/Downloads/MotionStab/MotionStab/QuickRotation/0-unstab.mp4
+[94/220] QuickRotation/1: /home/megrad/Downloads/MotionStab/MotionStab/QuickRotation/1-unstab.mp4
+[95/220] QuickRotation/10: /home/megrad/Downloads/MotionStab/MotionStab/QuickRotation/10-unstab.mp4
+[96/220] QuickRotation/11: /home/megrad/Downloads/MotionStab/MotionStab/QuickRotation/11-unstab.mp4
+[97/220] QuickRotation/12: /home/megrad/Downloads/MotionStab/MotionStab/QuickRotation/12-unstab.mp4
+[98/220] QuickRotation/13: /home/megrad/Downloads/MotionStab/MotionStab/QuickRotation/13-unstab.mp4
+[99/220] QuickRotation/14: /home/megrad/Downloads/MotionStab/MotionStab/QuickRotation/14-unstab.mp4
+[100/220] QuickRotation/15: /home/megrad/Downloads/MotionStab/MotionStab/QuickRotation/15-unstab.mp4
+[101/220] QuickRotation/16: /home/megrad/Downloads/MotionStab/MotionStab/QuickRotation/16-unstab.mp4
+[102/220] QuickRotation/17: /home/megrad/Downloads/MotionStab/MotionStab/QuickRotation/17-unstab.mp4
+[103/220] QuickRotation/18: /home/megrad/Downloads/MotionStab/MotionStab/QuickRotation/18-unstab.mp4
+[104/220] QuickRotation/19: /home/megrad/Downloads/MotionStab/MotionStab/QuickRotation/19-unstab.mp4
+[105/220] QuickRotation/2: /home/megrad/Downloads/MotionStab/MotionStab/QuickRotation/2-unstab.mp4
+[106/220] QuickRotation/20: /home/megrad/Downloads/MotionStab/MotionStab/QuickRotation/20-unstab.mp4
+[107/220] QuickRotation/21: /home/megrad/Downloads/MotionStab/MotionStab/QuickRotation/21-unstab.mp4
+[108/220] QuickRotation/22: /home/megrad/Downloads/MotionStab/MotionStab/QuickRotation/22-unstab.mp4
+[109/220] QuickRotation/23: /home/megrad/Downloads/MotionStab/MotionStab/QuickRotation/23-unstab.mp4
+[110/220] QuickRotation/24: /home/megrad/Downloads/MotionStab/MotionStab/QuickRotation/24-unstab.mp4
+[111/220] QuickRotation/25: /home/megrad/Downloads/MotionStab/MotionStab/QuickRotation/25-unstab.mp4
+[112/220] QuickRotation/26: /home/megrad/Downloads/MotionStab/MotionStab/QuickRotation/26-unstab.mp4
+[113/220] QuickRotation/27: /home/megrad/Downloads/MotionStab/MotionStab/QuickRotation/27-unstab.mp4
+[114/220] QuickRotation/28: /home/megrad/Downloads/MotionStab/MotionStab/QuickRotation/28-unstab.mp4
+[115/220] QuickRotation/29: /home/megrad/Downloads/MotionStab/MotionStab/QuickRotation/29-unstab.mp4
+[116/220] QuickRotation/3: /home/megrad/Downloads/MotionStab/MotionStab/QuickRotation/3-unstab.mp4
+[117/220] QuickRotation/30: /home/megrad/Downloads/MotionStab/MotionStab/QuickRotation/30-unstab.mp4
+[118/220] QuickRotation/31: /home/megrad/Downloads/MotionStab/MotionStab/QuickRotation/31-unstab.mp4
+[119/220] QuickRotation/32: /home/megrad/Downloads/MotionStab/MotionStab/QuickRotation/32-unstab.mp4
+[120/220] QuickRotation/33: /home/megrad/Downloads/MotionStab/MotionStab/QuickRotation/33-unstab.mp4
+[121/220] QuickRotation/34: /home/megrad/Downloads/MotionStab/MotionStab/QuickRotation/34-unstab.mp4
+[122/220] QuickRotation/35: /home/megrad/Downloads/MotionStab/MotionStab/QuickRotation/35-unstab.mp4
+[123/220] QuickRotation/36: /home/megrad/Downloads/MotionStab/MotionStab/QuickRotation/36-unstab.mp4
+[124/220] QuickRotation/37: /home/megrad/Downloads/MotionStab/MotionStab/QuickRotation/37-unstab.mp4
+[125/220] QuickRotation/38: /home/megrad/Downloads/MotionStab/MotionStab/QuickRotation/38-unstab.mp4
+[126/220] QuickRotation/39: /home/megrad/Downloads/MotionStab/MotionStab/QuickRotation/39-unstab.mp4
+[127/220] QuickRotation/4: /home/megrad/Downloads/MotionStab/MotionStab/QuickRotation/4-unstab.mp4
+[128/220] QuickRotation/40: /home/megrad/Downloads/MotionStab/MotionStab/QuickRotation/40-unstab.mp4
+[129/220] QuickRotation/41: /home/megrad/Downloads/MotionStab/MotionStab/QuickRotation/41-unstab.mp4
+[130/220] QuickRotation/42: /home/megrad/Downloads/MotionStab/MotionStab/QuickRotation/42-unstab.mp4
+[131/220] QuickRotation/43: /home/megrad/Downloads/MotionStab/MotionStab/QuickRotation/43-unstab.mp4
+[132/220] QuickRotation/5: /home/megrad/Downloads/MotionStab/MotionStab/QuickRotation/5-unstab.mp4
+[133/220] QuickRotation/6: /home/megrad/Downloads/MotionStab/MotionStab/QuickRotation/6-unstab.mp4
+[134/220] QuickRotation/7: /home/megrad/Downloads/MotionStab/MotionStab/QuickRotation/7-unstab.mp4
+[135/220] QuickRotation/8: /home/megrad/Downloads/MotionStab/MotionStab/QuickRotation/8-unstab.mp4
+[136/220] QuickRotation/9: /home/megrad/Downloads/MotionStab/MotionStab/QuickRotation/9-unstab.mp4
+[137/220] Regular/0: /home/megrad/Downloads/MotionStab/MotionStab/Regular/0-unstab.mp4
+[138/220] Regular/1: /home/megrad/Downloads/MotionStab/MotionStab/Regular/1-unstab.mp4
+[139/220] Regular/10: /home/megrad/Downloads/MotionStab/MotionStab/Regular/10-unstab.mp4
+[140/220] Regular/11: /home/megrad/Downloads/MotionStab/MotionStab/Regular/11-unstab.mp4
+[141/220] Regular/12: /home/megrad/Downloads/MotionStab/MotionStab/Regular/12-unstab.mp4
+[142/220] Regular/13: /home/megrad/Downloads/MotionStab/MotionStab/Regular/13-unstab.mp4
+[143/220] Regular/14: /home/megrad/Downloads/MotionStab/MotionStab/Regular/14-unstab.mp4
+[144/220] Regular/15: /home/megrad/Downloads/MotionStab/MotionStab/Regular/15-unstab.mp4
+[145/220] Regular/16: /home/megrad/Downloads/MotionStab/MotionStab/Regular/16-unstab.mp4
+[146/220] Regular/17: /home/megrad/Downloads/MotionStab/MotionStab/Regular/17-unstab.mp4
+[147/220] Regular/18: /home/megrad/Downloads/MotionStab/MotionStab/Regular/18-unstab.mp4
+[148/220] Regular/19: /home/megrad/Downloads/MotionStab/MotionStab/Regular/19-unstab.mp4
+[149/220] Regular/2: /home/megrad/Downloads/MotionStab/MotionStab/Regular/2-unstab.mp4
+[150/220] Regular/20: /home/megrad/Downloads/MotionStab/MotionStab/Regular/20-unstab.mp4
+[151/220] Regular/21: /home/megrad/Downloads/MotionStab/MotionStab/Regular/21-unstab.mp4
+[152/220] Regular/22: /home/megrad/Downloads/MotionStab/MotionStab/Regular/22-unstab.mp4
+[153/220] Regular/23: /home/megrad/Downloads/MotionStab/MotionStab/Regular/23-unstab.mp4
+[154/220] Regular/24: /home/megrad/Downloads/MotionStab/MotionStab/Regular/24-unstab.mp4
+[155/220] Regular/25: /home/megrad/Downloads/MotionStab/MotionStab/Regular/25-unstab.mp4
+[156/220] Regular/26: /home/megrad/Downloads/MotionStab/MotionStab/Regular/26-unstab.mp4
+[157/220] Regular/27: /home/megrad/Downloads/MotionStab/MotionStab/Regular/27-unstab.mp4
+[158/220] Regular/28: /home/megrad/Downloads/MotionStab/MotionStab/Regular/28-unstab.mp4
+[159/220] Regular/29: /home/megrad/Downloads/MotionStab/MotionStab/Regular/29-unstab.mp4
+[160/220] Regular/3: /home/megrad/Downloads/MotionStab/MotionStab/Regular/3-unstab.mp4
+[161/220] Regular/30: /home/megrad/Downloads/MotionStab/MotionStab/Regular/30-unstab.mp4
+[162/220] Regular/31: /home/megrad/Downloads/MotionStab/MotionStab/Regular/31-unstab.mp4
+[163/220] Regular/32: /home/megrad/Downloads/MotionStab/MotionStab/Regular/32-unstab.mp4
+[164/220] Regular/33: /home/megrad/Downloads/MotionStab/MotionStab/Regular/33-unstab.mp4
+[165/220] Regular/34: /home/megrad/Downloads/MotionStab/MotionStab/Regular/34-unstab.mp4
+[166/220] Regular/35: /home/megrad/Downloads/MotionStab/MotionStab/Regular/35-unstab.mp4
+[167/220] Regular/36: /home/megrad/Downloads/MotionStab/MotionStab/Regular/36-unstab.mp4
+[168/220] Regular/37: /home/megrad/Downloads/MotionStab/MotionStab/Regular/37-unstab.mp4
+[169/220] Regular/38: /home/megrad/Downloads/MotionStab/MotionStab/Regular/38-unstab.mp4
+[170/220] Regular/39: /home/megrad/Downloads/MotionStab/MotionStab/Regular/39-unstab.mp4
+[171/220] Regular/4: /home/megrad/Downloads/MotionStab/MotionStab/Regular/4-unstab.mp4
+[172/220] Regular/40: /home/megrad/Downloads/MotionStab/MotionStab/Regular/40-unstab.mp4
+[173/220] Regular/41: /home/megrad/Downloads/MotionStab/MotionStab/Regular/41-unstab.mp4
+[174/220] Regular/42: /home/megrad/Downloads/MotionStab/MotionStab/Regular/42-unstab.mp4
+[175/220] Regular/43: /home/megrad/Downloads/MotionStab/MotionStab/Regular/43-unstab.mp4
+[176/220] Regular/44: /home/megrad/Downloads/MotionStab/MotionStab/Regular/44-unstab.mp4
+[177/220] Regular/45: /home/megrad/Downloads/MotionStab/MotionStab/Regular/45-unstab.mp4
+[178/220] Regular/46: /home/megrad/Downloads/MotionStab/MotionStab/Regular/46-unstab.mp4
+[179/220] Regular/47: /home/megrad/Downloads/MotionStab/MotionStab/Regular/47-unstab.mp4
+[180/220] Regular/48: /home/megrad/Downloads/MotionStab/MotionStab/Regular/48-unstab.mp4
+[181/220] Regular/49: /home/megrad/Downloads/MotionStab/MotionStab/Regular/49-unstab.mp4
+[182/220] Regular/5: /home/megrad/Downloads/MotionStab/MotionStab/Regular/5-unstab.mp4
+[183/220] Regular/50: /home/megrad/Downloads/MotionStab/MotionStab/Regular/50-unstab.mp4
+[184/220] Regular/51: /home/megrad/Downloads/MotionStab/MotionStab/Regular/51-unstab.mp4
+[185/220] Regular/6: /home/megrad/Downloads/MotionStab/MotionStab/Regular/6-unstab.mp4
+[186/220] Regular/7: /home/megrad/Downloads/MotionStab/MotionStab/Regular/7-unstab.mp4
+[187/220] Regular/8: /home/megrad/Downloads/MotionStab/MotionStab/Regular/8-unstab.mp4
+[188/220] Regular/9: /home/megrad/Downloads/MotionStab/MotionStab/Regular/9-unstab.mp4
+[189/220] Zooming/0: /home/megrad/Downloads/MotionStab/MotionStab/Zooming/0-unstab.mp4
+[190/220] Zooming/1: /home/megrad/Downloads/MotionStab/MotionStab/Zooming/1-unstab.mp4
+[191/220] Zooming/10: /home/megrad/Downloads/MotionStab/MotionStab/Zooming/10-unstab.mp4
+[192/220] Zooming/11: /home/megrad/Downloads/MotionStab/MotionStab/Zooming/11-unstab.mp4
+[193/220] Zooming/12: /home/megrad/Downloads/MotionStab/MotionStab/Zooming/12-unstab.mp4
+[194/220] Zooming/13: /home/megrad/Downloads/MotionStab/MotionStab/Zooming/13-unstab.mp4
+[195/220] Zooming/14: /home/megrad/Downloads/MotionStab/MotionStab/Zooming/14-unstab.mp4
+[196/220] Zooming/15: /home/megrad/Downloads/MotionStab/MotionStab/Zooming/15-unstab.mp4
+[197/220] Zooming/16: /home/megrad/Downloads/MotionStab/MotionStab/Zooming/16-unstab.mp4
+[198/220] Zooming/17: /home/megrad/Downloads/MotionStab/MotionStab/Zooming/17-unstab.mp4
+[199/220] Zooming/18: /home/megrad/Downloads/MotionStab/MotionStab/Zooming/18-unstab.mp4
+[200/220] Zooming/19: /home/megrad/Downloads/MotionStab/MotionStab/Zooming/19-unstab.mp4
+[201/220] Zooming/2: /home/megrad/Downloads/MotionStab/MotionStab/Zooming/2-unstab.mp4
+[202/220] Zooming/20: /home/megrad/Downloads/MotionStab/MotionStab/Zooming/20-unstab.mp4
+[203/220] Zooming/21: /home/megrad/Downloads/MotionStab/MotionStab/Zooming/21-unstab.mp4
+[204/220] Zooming/22: /home/megrad/Downloads/MotionStab/MotionStab/Zooming/22-unstab.mp4
+[205/220] Zooming/23: /home/megrad/Downloads/MotionStab/MotionStab/Zooming/23-unstab.mp4
+[206/220] Zooming/24: /home/megrad/Downloads/MotionStab/MotionStab/Zooming/24-unstab.mp4
+[207/220] Zooming/25: /home/megrad/Downloads/MotionStab/MotionStab/Zooming/25-unstab.mp4
+[208/220] Zooming/26: /home/megrad/Downloads/MotionStab/MotionStab/Zooming/26-unstab.mp4
+[209/220] Zooming/27: /home/megrad/Downloads/MotionStab/MotionStab/Zooming/27-unstab.mp4
+[210/220] Zooming/28: /home/megrad/Downloads/MotionStab/MotionStab/Zooming/28-unstab.mp4
+[211/220] Zooming/29: /home/megrad/Downloads/MotionStab/MotionStab/Zooming/29-unstab.mp4
+[212/220] Zooming/3: /home/megrad/Downloads/MotionStab/MotionStab/Zooming/3-unstab.mp4
+[213/220] Zooming/30: /home/megrad/Downloads/MotionStab/MotionStab/Zooming/30-unstab.mp4
+[214/220] Zooming/31: /home/megrad/Downloads/MotionStab/MotionStab/Zooming/31-unstab.mp4
+[215/220] Zooming/4: /home/megrad/Downloads/MotionStab/MotionStab/Zooming/4-unstab.mp4
+[216/220] Zooming/5: /home/megrad/Downloads/MotionStab/MotionStab/Zooming/5-unstab.mp4
+[217/220] Zooming/6: /home/megrad/Downloads/MotionStab/MotionStab/Zooming/6-unstab.mp4
+[218/220] Zooming/7: /home/megrad/Downloads/MotionStab/MotionStab/Zooming/7-unstab.mp4
+[219/220] Zooming/8: /home/megrad/Downloads/MotionStab/MotionStab/Zooming/8-unstab.mp4
+[220/220] Zooming/9: /home/megrad/Downloads/MotionStab/MotionStab/Zooming/9-unstab.mp4
+Per-video results: /home/megrad/Documents/GitHub/VideoStabilization/results/desktop_benchmark_20260731_151557/dataset/nano/per_video.csv
+Aggregate summary: /home/megrad/Documents/GitHub/VideoStabilization/results/desktop_benchmark_20260731_151557/dataset/nano/summary.json
+
+[15:26:45] dataset_orin_quality
+[1/220] Crowd/0: /home/megrad/Downloads/MotionStab/MotionStab/Crowd/0-unstab.mp4
+[2/220] Crowd/1: /home/megrad/Downloads/MotionStab/MotionStab/Crowd/1-unstab.mp4
+[3/220] Crowd/10: /home/megrad/Downloads/MotionStab/MotionStab/Crowd/10-unstab.mp4
+[4/220] Crowd/11: /home/megrad/Downloads/MotionStab/MotionStab/Crowd/11-unstab.mp4
+[5/220] Crowd/12: /home/megrad/Downloads/MotionStab/MotionStab/Crowd/12-unstab.mp4
+[6/220] Crowd/13: /home/megrad/Downloads/MotionStab/MotionStab/Crowd/13-unstab.mp4
+[7/220] Crowd/14: /home/megrad/Downloads/MotionStab/MotionStab/Crowd/14-unstab.mp4
+[8/220] Crowd/15: /home/megrad/Downloads/MotionStab/MotionStab/Crowd/15-unstab.mp4
+[9/220] Crowd/16: /home/megrad/Downloads/MotionStab/MotionStab/Crowd/16-unstab.mp4
+[10/220] Crowd/17: /home/megrad/Downloads/MotionStab/MotionStab/Crowd/17-unstab.mp4
+[11/220] Crowd/18: /home/megrad/Downloads/MotionStab/MotionStab/Crowd/18-unstab.mp4
+[12/220] Crowd/19: /home/megrad/Downloads/MotionStab/MotionStab/Crowd/19-unstab.mp4
+[13/220] Crowd/2: /home/megrad/Downloads/MotionStab/MotionStab/Crowd/2-unstab.mp4
+[14/220] Crowd/20: /home/megrad/Downloads/MotionStab/MotionStab/Crowd/20-unstab.mp4
+[15/220] Crowd/21: /home/megrad/Downloads/MotionStab/MotionStab/Crowd/21-unstab.mp4
+[16/220] Crowd/22: /home/megrad/Downloads/MotionStab/MotionStab/Crowd/22-unstab.mp4
+[17/220] Crowd/23: /home/megrad/Downloads/MotionStab/MotionStab/Crowd/23-unstab.mp4
+[18/220] Crowd/24: /home/megrad/Downloads/MotionStab/MotionStab/Crowd/24-unstab.mp4
+[19/220] Crowd/25: /home/megrad/Downloads/MotionStab/MotionStab/Crowd/25-unstab.mp4
+[20/220] Crowd/26: /home/megrad/Downloads/MotionStab/MotionStab/Crowd/26-unstab.mp4
+[21/220] Crowd/27: /home/megrad/Downloads/MotionStab/MotionStab/Crowd/27-unstab.mp4
+[22/220] Crowd/28: /home/megrad/Downloads/MotionStab/MotionStab/Crowd/28-unstab.mp4
+[23/220] Crowd/29: /home/megrad/Downloads/MotionStab/MotionStab/Crowd/29-unstab.mp4
+[24/220] Crowd/3: /home/megrad/Downloads/MotionStab/MotionStab/Crowd/3-unstab.mp4
+[25/220] Crowd/30: /home/megrad/Downloads/MotionStab/MotionStab/Crowd/30-unstab.mp4
+[26/220] Crowd/31: /home/megrad/Downloads/MotionStab/MotionStab/Crowd/31-unstab.mp4
+[27/220] Crowd/32: /home/megrad/Downloads/MotionStab/MotionStab/Crowd/32-unstab.mp4
+[28/220] Crowd/33: /home/megrad/Downloads/MotionStab/MotionStab/Crowd/33-unstab.mp4
+[29/220] Crowd/34: /home/megrad/Downloads/MotionStab/MotionStab/Crowd/34-unstab.mp4
+[30/220] Crowd/35: /home/megrad/Downloads/MotionStab/MotionStab/Crowd/35-unstab.mp4
+[31/220] Crowd/36: /home/megrad/Downloads/MotionStab/MotionStab/Crowd/36-unstab.mp4
+[32/220] Crowd/37: /home/megrad/Downloads/MotionStab/MotionStab/Crowd/37-unstab.mp4
+[33/220] Crowd/38: /home/megrad/Downloads/MotionStab/MotionStab/Crowd/38-unstab.mp4
+[34/220] Crowd/39: /home/megrad/Downloads/MotionStab/MotionStab/Crowd/39-unstab.mp4
+[35/220] Crowd/4: /home/megrad/Downloads/MotionStab/MotionStab/Crowd/4-unstab.mp4
+[36/220] Crowd/40: /home/megrad/Downloads/MotionStab/MotionStab/Crowd/40-unstab.mp4
+[37/220] Crowd/41: /home/megrad/Downloads/MotionStab/MotionStab/Crowd/41-unstab.mp4
+[38/220] Crowd/42: /home/megrad/Downloads/MotionStab/MotionStab/Crowd/42-unstab.mp4
+[39/220] Crowd/43: /home/megrad/Downloads/MotionStab/MotionStab/Crowd/43-unstab.mp4
+[40/220] Crowd/44: /home/megrad/Downloads/MotionStab/MotionStab/Crowd/44-unstab.mp4
+[41/220] Crowd/45: /home/megrad/Downloads/MotionStab/MotionStab/Crowd/45-unstab.mp4
+[42/220] Crowd/46: /home/megrad/Downloads/MotionStab/MotionStab/Crowd/46-unstab.mp4
+[43/220] Crowd/47: /home/megrad/Downloads/MotionStab/MotionStab/Crowd/47-unstab.mp4
+[44/220] Crowd/5: /home/megrad/Downloads/MotionStab/MotionStab/Crowd/5-unstab.mp4
+[45/220] Crowd/6: /home/megrad/Downloads/MotionStab/MotionStab/Crowd/6-unstab.mp4
+[46/220] Crowd/7: /home/megrad/Downloads/MotionStab/MotionStab/Crowd/7-unstab.mp4
+[47/220] Crowd/8: /home/megrad/Downloads/MotionStab/MotionStab/Crowd/8-unstab.mp4
+[48/220] Crowd/9: /home/megrad/Downloads/MotionStab/MotionStab/Crowd/9-unstab.mp4
+[49/220] Parallax/0: /home/megrad/Downloads/MotionStab/MotionStab/Parallax/0-unstab.mp4
+[50/220] Parallax/1: /home/megrad/Downloads/MotionStab/MotionStab/Parallax/1-unstab.mp4
+[51/220] Parallax/10: /home/megrad/Downloads/MotionStab/MotionStab/Parallax/10-unstab.mp4
+[52/220] Parallax/11: /home/megrad/Downloads/MotionStab/MotionStab/Parallax/11-unstab.mp4
+[53/220] Parallax/12: /home/megrad/Downloads/MotionStab/MotionStab/Parallax/12-unstab.mp4
+[54/220] Parallax/13: /home/megrad/Downloads/MotionStab/MotionStab/Parallax/13-unstab.mp4
+[55/220] Parallax/14: /home/megrad/Downloads/MotionStab/MotionStab/Parallax/14-unstab.mp4
+[56/220] Parallax/15: /home/megrad/Downloads/MotionStab/MotionStab/Parallax/15-unstab.mp4
+[57/220] Parallax/16: /home/megrad/Downloads/MotionStab/MotionStab/Parallax/16-unstab.mp4
+[58/220] Parallax/17: /home/megrad/Downloads/MotionStab/MotionStab/Parallax/17-unstab.mp4
+[59/220] Parallax/18: /home/megrad/Downloads/MotionStab/MotionStab/Parallax/18-unstab.mp4
+[60/220] Parallax/19: /home/megrad/Downloads/MotionStab/MotionStab/Parallax/19-unstab.mp4
+[61/220] Parallax/2: /home/megrad/Downloads/MotionStab/MotionStab/Parallax/2-unstab.mp4
+[62/220] Parallax/20: /home/megrad/Downloads/MotionStab/MotionStab/Parallax/20-unstab.mp4
+[63/220] Parallax/21: /home/megrad/Downloads/MotionStab/MotionStab/Parallax/21-unstab.mp4
+[64/220] Parallax/22: /home/megrad/Downloads/MotionStab/MotionStab/Parallax/22-unstab.mp4
+[65/220] Parallax/23: /home/megrad/Downloads/MotionStab/MotionStab/Parallax/23-unstab.mp4
+[66/220] Parallax/24: /home/megrad/Downloads/MotionStab/MotionStab/Parallax/24-unstab.mp4
+[67/220] Parallax/25: /home/megrad/Downloads/MotionStab/MotionStab/Parallax/25-unstab.mp4
+[68/220] Parallax/26: /home/megrad/Downloads/MotionStab/MotionStab/Parallax/26-unstab.mp4
+[69/220] Parallax/27: /home/megrad/Downloads/MotionStab/MotionStab/Parallax/27-unstab.mp4
+[70/220] Parallax/28: /home/megrad/Downloads/MotionStab/MotionStab/Parallax/28-unstab.mp4
+[71/220] Parallax/29: /home/megrad/Downloads/MotionStab/MotionStab/Parallax/29-unstab.mp4
+[72/220] Parallax/3: /home/megrad/Downloads/MotionStab/MotionStab/Parallax/3-unstab.mp4
+[73/220] Parallax/30: /home/megrad/Downloads/MotionStab/MotionStab/Parallax/30-unstab.mp4
+[74/220] Parallax/31: /home/megrad/Downloads/MotionStab/MotionStab/Parallax/31-unstab.mp4
+[75/220] Parallax/32: /home/megrad/Downloads/MotionStab/MotionStab/Parallax/32-unstab.mp4
+[76/220] Parallax/33: /home/megrad/Downloads/MotionStab/MotionStab/Parallax/33-unstab.mp4
+[77/220] Parallax/34: /home/megrad/Downloads/MotionStab/MotionStab/Parallax/34-unstab.mp4
+[78/220] Parallax/35: /home/megrad/Downloads/MotionStab/MotionStab/Parallax/35-unstab.mp4
+[79/220] Parallax/36: /home/megrad/Downloads/MotionStab/MotionStab/Parallax/36-unstab.mp4
+[80/220] Parallax/37: /home/megrad/Downloads/MotionStab/MotionStab/Parallax/37-unstab.mp4
+[81/220] Parallax/38: /home/megrad/Downloads/MotionStab/MotionStab/Parallax/38-unstab.mp4
+[82/220] Parallax/39: /home/megrad/Downloads/MotionStab/MotionStab/Parallax/39-unstab.mp4
+[83/220] Parallax/4: /home/megrad/Downloads/MotionStab/MotionStab/Parallax/4-unstab.mp4
+[84/220] Parallax/40: /home/megrad/Downloads/MotionStab/MotionStab/Parallax/40-unstab.mp4
+[85/220] Parallax/41: /home/megrad/Downloads/MotionStab/MotionStab/Parallax/41-unstab.mp4
+[86/220] Parallax/42: /home/megrad/Downloads/MotionStab/MotionStab/Parallax/42-unstab.mp4
+[87/220] Parallax/43: /home/megrad/Downloads/MotionStab/MotionStab/Parallax/43-unstab.mp4
+[88/220] Parallax/5: /home/megrad/Downloads/MotionStab/MotionStab/Parallax/5-unstab.mp4
+[89/220] Parallax/6: /home/megrad/Downloads/MotionStab/MotionStab/Parallax/6-unstab.mp4
+[90/220] Parallax/7: /home/megrad/Downloads/MotionStab/MotionStab/Parallax/7-unstab.mp4
+[91/220] Parallax/8: /home/megrad/Downloads/MotionStab/MotionStab/Parallax/8-unstab.mp4
+[92/220] Parallax/9: /home/megrad/Downloads/MotionStab/MotionStab/Parallax/9-unstab.mp4
+[93/220] QuickRotation/0: /home/megrad/Downloads/MotionStab/MotionStab/QuickRotation/0-unstab.mp4
+[94/220] QuickRotation/1: /home/megrad/Downloads/MotionStab/MotionStab/QuickRotation/1-unstab.mp4
+[95/220] QuickRotation/10: /home/megrad/Downloads/MotionStab/MotionStab/QuickRotation/10-unstab.mp4
+[96/220] QuickRotation/11: /home/megrad/Downloads/MotionStab/MotionStab/QuickRotation/11-unstab.mp4
+[97/220] QuickRotation/12: /home/megrad/Downloads/MotionStab/MotionStab/QuickRotation/12-unstab.mp4
+[98/220] QuickRotation/13: /home/megrad/Downloads/MotionStab/MotionStab/QuickRotation/13-unstab.mp4
+[99/220] QuickRotation/14: /home/megrad/Downloads/MotionStab/MotionStab/QuickRotation/14-unstab.mp4
+[100/220] QuickRotation/15: /home/megrad/Downloads/MotionStab/MotionStab/QuickRotation/15-unstab.mp4
+[101/220] QuickRotation/16: /home/megrad/Downloads/MotionStab/MotionStab/QuickRotation/16-unstab.mp4
+[102/220] QuickRotation/17: /home/megrad/Downloads/MotionStab/MotionStab/QuickRotation/17-unstab.mp4
+[103/220] QuickRotation/18: /home/megrad/Downloads/MotionStab/MotionStab/QuickRotation/18-unstab.mp4
+[104/220] QuickRotation/19: /home/megrad/Downloads/MotionStab/MotionStab/QuickRotation/19-unstab.mp4
+[105/220] QuickRotation/2: /home/megrad/Downloads/MotionStab/MotionStab/QuickRotation/2-unstab.mp4
+[106/220] QuickRotation/20: /home/megrad/Downloads/MotionStab/MotionStab/QuickRotation/20-unstab.mp4
+[107/220] QuickRotation/21: /home/megrad/Downloads/MotionStab/MotionStab/QuickRotation/21-unstab.mp4
+[108/220] QuickRotation/22: /home/megrad/Downloads/MotionStab/MotionStab/QuickRotation/22-unstab.mp4
+[109/220] QuickRotation/23: /home/megrad/Downloads/MotionStab/MotionStab/QuickRotation/23-unstab.mp4
+[110/220] QuickRotation/24: /home/megrad/Downloads/MotionStab/MotionStab/QuickRotation/24-unstab.mp4
+[111/220] QuickRotation/25: /home/megrad/Downloads/MotionStab/MotionStab/QuickRotation/25-unstab.mp4
+[112/220] QuickRotation/26: /home/megrad/Downloads/MotionStab/MotionStab/QuickRotation/26-unstab.mp4
+[113/220] QuickRotation/27: /home/megrad/Downloads/MotionStab/MotionStab/QuickRotation/27-unstab.mp4
+[114/220] QuickRotation/28: /home/megrad/Downloads/MotionStab/MotionStab/QuickRotation/28-unstab.mp4
+[115/220] QuickRotation/29: /home/megrad/Downloads/MotionStab/MotionStab/QuickRotation/29-unstab.mp4
+[116/220] QuickRotation/3: /home/megrad/Downloads/MotionStab/MotionStab/QuickRotation/3-unstab.mp4
+[117/220] QuickRotation/30: /home/megrad/Downloads/MotionStab/MotionStab/QuickRotation/30-unstab.mp4
+[118/220] QuickRotation/31: /home/megrad/Downloads/MotionStab/MotionStab/QuickRotation/31-unstab.mp4
+[119/220] QuickRotation/32: /home/megrad/Downloads/MotionStab/MotionStab/QuickRotation/32-unstab.mp4
+[120/220] QuickRotation/33: /home/megrad/Downloads/MotionStab/MotionStab/QuickRotation/33-unstab.mp4
+[121/220] QuickRotation/34: /home/megrad/Downloads/MotionStab/MotionStab/QuickRotation/34-unstab.mp4
+[122/220] QuickRotation/35: /home/megrad/Downloads/MotionStab/MotionStab/QuickRotation/35-unstab.mp4
+[123/220] QuickRotation/36: /home/megrad/Downloads/MotionStab/MotionStab/QuickRotation/36-unstab.mp4
+[124/220] QuickRotation/37: /home/megrad/Downloads/MotionStab/MotionStab/QuickRotation/37-unstab.mp4
+[125/220] QuickRotation/38: /home/megrad/Downloads/MotionStab/MotionStab/QuickRotation/38-unstab.mp4
+[126/220] QuickRotation/39: /home/megrad/Downloads/MotionStab/MotionStab/QuickRotation/39-unstab.mp4
+[127/220] QuickRotation/4: /home/megrad/Downloads/MotionStab/MotionStab/QuickRotation/4-unstab.mp4
+[128/220] QuickRotation/40: /home/megrad/Downloads/MotionStab/MotionStab/QuickRotation/40-unstab.mp4
+[129/220] QuickRotation/41: /home/megrad/Downloads/MotionStab/MotionStab/QuickRotation/41-unstab.mp4
+[130/220] QuickRotation/42: /home/megrad/Downloads/MotionStab/MotionStab/QuickRotation/42-unstab.mp4
+[131/220] QuickRotation/43: /home/megrad/Downloads/MotionStab/MotionStab/QuickRotation/43-unstab.mp4
+[132/220] QuickRotation/5: /home/megrad/Downloads/MotionStab/MotionStab/QuickRotation/5-unstab.mp4
+[133/220] QuickRotation/6: /home/megrad/Downloads/MotionStab/MotionStab/QuickRotation/6-unstab.mp4
+[134/220] QuickRotation/7: /home/megrad/Downloads/MotionStab/MotionStab/QuickRotation/7-unstab.mp4
+[135/220] QuickRotation/8: /home/megrad/Downloads/MotionStab/MotionStab/QuickRotation/8-unstab.mp4
+[136/220] QuickRotation/9: /home/megrad/Downloads/MotionStab/MotionStab/QuickRotation/9-unstab.mp4
+[137/220] Regular/0: /home/megrad/Downloads/MotionStab/MotionStab/Regular/0-unstab.mp4
+[138/220] Regular/1: /home/megrad/Downloads/MotionStab/MotionStab/Regular/1-unstab.mp4
+[139/220] Regular/10: /home/megrad/Downloads/MotionStab/MotionStab/Regular/10-unstab.mp4
+[140/220] Regular/11: /home/megrad/Downloads/MotionStab/MotionStab/Regular/11-unstab.mp4
+[141/220] Regular/12: /home/megrad/Downloads/MotionStab/MotionStab/Regular/12-unstab.mp4
+[142/220] Regular/13: /home/megrad/Downloads/MotionStab/MotionStab/Regular/13-unstab.mp4
+[143/220] Regular/14: /home/megrad/Downloads/MotionStab/MotionStab/Regular/14-unstab.mp4
+[144/220] Regular/15: /home/megrad/Downloads/MotionStab/MotionStab/Regular/15-unstab.mp4
+[145/220] Regular/16: /home/megrad/Downloads/MotionStab/MotionStab/Regular/16-unstab.mp4
+[146/220] Regular/17: /home/megrad/Downloads/MotionStab/MotionStab/Regular/17-unstab.mp4
+[147/220] Regular/18: /home/megrad/Downloads/MotionStab/MotionStab/Regular/18-unstab.mp4
+[148/220] Regular/19: /home/megrad/Downloads/MotionStab/MotionStab/Regular/19-unstab.mp4
+[149/220] Regular/2: /home/megrad/Downloads/MotionStab/MotionStab/Regular/2-unstab.mp4
+[150/220] Regular/20: /home/megrad/Downloads/MotionStab/MotionStab/Regular/20-unstab.mp4
+[151/220] Regular/21: /home/megrad/Downloads/MotionStab/MotionStab/Regular/21-unstab.mp4
+[152/220] Regular/22: /home/megrad/Downloads/MotionStab/MotionStab/Regular/22-unstab.mp4
+[153/220] Regular/23: /home/megrad/Downloads/MotionStab/MotionStab/Regular/23-unstab.mp4
+[154/220] Regular/24: /home/megrad/Downloads/MotionStab/MotionStab/Regular/24-unstab.mp4
+[155/220] Regular/25: /home/megrad/Downloads/MotionStab/MotionStab/Regular/25-unstab.mp4
+[156/220] Regular/26: /home/megrad/Downloads/MotionStab/MotionStab/Regular/26-unstab.mp4
+[157/220] Regular/27: /home/megrad/Downloads/MotionStab/MotionStab/Regular/27-unstab.mp4
+[158/220] Regular/28: /home/megrad/Downloads/MotionStab/MotionStab/Regular/28-unstab.mp4
+[159/220] Regular/29: /home/megrad/Downloads/MotionStab/MotionStab/Regular/29-unstab.mp4
+[160/220] Regular/3: /home/megrad/Downloads/MotionStab/MotionStab/Regular/3-unstab.mp4
+[161/220] Regular/30: /home/megrad/Downloads/MotionStab/MotionStab/Regular/30-unstab.mp4
+[162/220] Regular/31: /home/megrad/Downloads/MotionStab/MotionStab/Regular/31-unstab.mp4
+[163/220] Regular/32: /home/megrad/Downloads/MotionStab/MotionStab/Regular/32-unstab.mp4
+[164/220] Regular/33: /home/megrad/Downloads/MotionStab/MotionStab/Regular/33-unstab.mp4
+[165/220] Regular/34: /home/megrad/Downloads/MotionStab/MotionStab/Regular/34-unstab.mp4
+[166/220] Regular/35: /home/megrad/Downloads/MotionStab/MotionStab/Regular/35-unstab.mp4
+[167/220] Regular/36: /home/megrad/Downloads/MotionStab/MotionStab/Regular/36-unstab.mp4
+[168/220] Regular/37: /home/megrad/Downloads/MotionStab/MotionStab/Regular/37-unstab.mp4
+[169/220] Regular/38: /home/megrad/Downloads/MotionStab/MotionStab/Regular/38-unstab.mp4
+[170/220] Regular/39: /home/megrad/Downloads/MotionStab/MotionStab/Regular/39-unstab.mp4
+[171/220] Regular/4: /home/megrad/Downloads/MotionStab/MotionStab/Regular/4-unstab.mp4
+[172/220] Regular/40: /home/megrad/Downloads/MotionStab/MotionStab/Regular/40-unstab.mp4
+[173/220] Regular/41: /home/megrad/Downloads/MotionStab/MotionStab/Regular/41-unstab.mp4
+[174/220] Regular/42: /home/megrad/Downloads/MotionStab/MotionStab/Regular/42-unstab.mp4
+[175/220] Regular/43: /home/megrad/Downloads/MotionStab/MotionStab/Regular/43-unstab.mp4
+[176/220] Regular/44: /home/megrad/Downloads/MotionStab/MotionStab/Regular/44-unstab.mp4
+[177/220] Regular/45: /home/megrad/Downloads/MotionStab/MotionStab/Regular/45-unstab.mp4
+[178/220] Regular/46: /home/megrad/Downloads/MotionStab/MotionStab/Regular/46-unstab.mp4
+[179/220] Regular/47: /home/megrad/Downloads/MotionStab/MotionStab/Regular/47-unstab.mp4
+[180/220] Regular/48: /home/megrad/Downloads/MotionStab/MotionStab/Regular/48-unstab.mp4
+[181/220] Regular/49: /home/megrad/Downloads/MotionStab/MotionStab/Regular/49-unstab.mp4
+[182/220] Regular/5: /home/megrad/Downloads/MotionStab/MotionStab/Regular/5-unstab.mp4
+[183/220] Regular/50: /home/megrad/Downloads/MotionStab/MotionStab/Regular/50-unstab.mp4
+[184/220] Regular/51: /home/megrad/Downloads/MotionStab/MotionStab/Regular/51-unstab.mp4
+[185/220] Regular/6: /home/megrad/Downloads/MotionStab/MotionStab/Regular/6-unstab.mp4
+[186/220] Regular/7: /home/megrad/Downloads/MotionStab/MotionStab/Regular/7-unstab.mp4
+[187/220] Regular/8: /home/megrad/Downloads/MotionStab/MotionStab/Regular/8-unstab.mp4
+[188/220] Regular/9: /home/megrad/Downloads/MotionStab/MotionStab/Regular/9-unstab.mp4
+[189/220] Zooming/0: /home/megrad/Downloads/MotionStab/MotionStab/Zooming/0-unstab.mp4
+[190/220] Zooming/1: /home/megrad/Downloads/MotionStab/MotionStab/Zooming/1-unstab.mp4
+[191/220] Zooming/10: /home/megrad/Downloads/MotionStab/MotionStab/Zooming/10-unstab.mp4
+[192/220] Zooming/11: /home/megrad/Downloads/MotionStab/MotionStab/Zooming/11-unstab.mp4
+[193/220] Zooming/12: /home/megrad/Downloads/MotionStab/MotionStab/Zooming/12-unstab.mp4
+[194/220] Zooming/13: /home/megrad/Downloads/MotionStab/MotionStab/Zooming/13-unstab.mp4
+[195/220] Zooming/14: /home/megrad/Downloads/MotionStab/MotionStab/Zooming/14-unstab.mp4
+[196/220] Zooming/15: /home/megrad/Downloads/MotionStab/MotionStab/Zooming/15-unstab.mp4
+[197/220] Zooming/16: /home/megrad/Downloads/MotionStab/MotionStab/Zooming/16-unstab.mp4
+[198/220] Zooming/17: /home/megrad/Downloads/MotionStab/MotionStab/Zooming/17-unstab.mp4
+[199/220] Zooming/18: /home/megrad/Downloads/MotionStab/MotionStab/Zooming/18-unstab.mp4
+[200/220] Zooming/19: /home/megrad/Downloads/MotionStab/MotionStab/Zooming/19-unstab.mp4
+[201/220] Zooming/2: /home/megrad/Downloads/MotionStab/MotionStab/Zooming/2-unstab.mp4
+[202/220] Zooming/20: /home/megrad/Downloads/MotionStab/MotionStab/Zooming/20-unstab.mp4
+[203/220] Zooming/21: /home/megrad/Downloads/MotionStab/MotionStab/Zooming/21-unstab.mp4
+[204/220] Zooming/22: /home/megrad/Downloads/MotionStab/MotionStab/Zooming/22-unstab.mp4
+[205/220] Zooming/23: /home/megrad/Downloads/MotionStab/MotionStab/Zooming/23-unstab.mp4
+[206/220] Zooming/24: /home/megrad/Downloads/MotionStab/MotionStab/Zooming/24-unstab.mp4
+[207/220] Zooming/25: /home/megrad/Downloads/MotionStab/MotionStab/Zooming/25-unstab.mp4
+[208/220] Zooming/26: /home/megrad/Downloads/MotionStab/MotionStab/Zooming/26-unstab.mp4
+[209/220] Zooming/27: /home/megrad/Downloads/MotionStab/MotionStab/Zooming/27-unstab.mp4
+[210/220] Zooming/28: /home/megrad/Downloads/MotionStab/MotionStab/Zooming/28-unstab.mp4
+[211/220] Zooming/29: /home/megrad/Downloads/MotionStab/MotionStab/Zooming/29-unstab.mp4
+[212/220] Zooming/3: /home/megrad/Downloads/MotionStab/MotionStab/Zooming/3-unstab.mp4
+[213/220] Zooming/30: /home/megrad/Downloads/MotionStab/MotionStab/Zooming/30-unstab.mp4
+[214/220] Zooming/31: /home/megrad/Downloads/MotionStab/MotionStab/Zooming/31-unstab.mp4
+[215/220] Zooming/4: /home/megrad/Downloads/MotionStab/MotionStab/Zooming/4-unstab.mp4
+[216/220] Zooming/5: /home/megrad/Downloads/MotionStab/MotionStab/Zooming/5-unstab.mp4
+[217/220] Zooming/6: /home/megrad/Downloads/MotionStab/MotionStab/Zooming/6-unstab.mp4
+[218/220] Zooming/7: /home/megrad/Downloads/MotionStab/MotionStab/Zooming/7-unstab.mp4
+[219/220] Zooming/8: /home/megrad/Downloads/MotionStab/MotionStab/Zooming/8-unstab.mp4
+[220/220] Zooming/9: /home/megrad/Downloads/MotionStab/MotionStab/Zooming/9-unstab.mp4
+Per-video results: /home/megrad/Documents/GitHub/VideoStabilization/results/desktop_benchmark_20260731_151557/dataset/orin_quality/per_video.csv
+Aggregate summary: /home/megrad/Documents/GitHub/VideoStabilization/results/desktop_benchmark_20260731_151557/dataset/orin_quality/summary.json
+
+Benchmark suite finished.
+Results: /home/megrad/Documents/GitHub/VideoStabilization/results/desktop_benchmark_20260731_151557
+All steps completed successfully.

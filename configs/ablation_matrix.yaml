@@ -1,0 +1,33 @@
+# Every row changes exactly one design choice from the balanced configuration.
+base: configs/jetson_balanced.yaml
+
+ablations:
+  full: {}
+
+  no_fb_check:
+    motion:
+      fb_check: false
+
+  no_phase_fallback:
+    motion:
+      phase_fallback: false
+
+  fixed_cutoff:
+    smoothing:
+      responsiveness: 0.0
+
+  no_crop_projection:
+    crop:
+      constrain_correction: false
+
+  single_feature_bucket:
+    motion:
+      grid_rows: 1
+      grid_cols: 1
+      max_features_per_cell: 360
+      min_coverage: 1.0
+
+  estimator_256x144:
+    motion:
+      estimate_width: 256
+      estimate_height: 144

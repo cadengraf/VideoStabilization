@@ -7,7 +7,7 @@ source: "0"
 
 # Optional trained model checkpoint. Leave blank/null to use the default
 # untrained identity model.
-weights:
+weights: /home/megrad/Documents/GitHub/VideoStabilization/TinyStab/checkpoints/tinystab_real_motion_v6_mixed_data.pt
 
 # Optional output path. Leave blank/null to preview without saving.
 output:
