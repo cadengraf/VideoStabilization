@@ -23,11 +23,10 @@ CSV, and JSON summary.
 
 ```bash
 make setup
-python3 dataset.py
-python3 benchmark.py
+make benchmark
 ```
 
-`dataset.py` downloads and validates the official MotionStab dataset released
+`make benchmark` automatically downloads and validates the official MotionStab dataset released
 with the ICCV 2023 NNDVS paper. It contains paired stable/unstable videos across
 Regular, QuickRotation, Crowd, Parallax, and Zooming categories. The source is
 the [official NNDVS repository](https://github.com/liuzhen03/NNDVS), not a video
@@ -59,9 +58,9 @@ numbers from another paper as a head-to-head result.
 | Command | Result |
 |---|---|
 | `make setup` | Create/update the environment |
-| `python3 dataset.py` | Download and validate official MotionStab |
+| `make dataset` | Download or validate official MotionStab |
 | `python3 main.py` | Stabilize `videos/input.mp4` |
-| `python3 benchmark.py` | Full dataset-quality and Jetson-systems benchmark |
+| `make benchmark` | Download data and run the full paper benchmark |
 | `make benchmark-quick` | Short real-dataset systems check |
 | `make test` | Unit and deterministic synthetic regression tests |
 | `python3 webcam.py` | Explicitly open the default camera |

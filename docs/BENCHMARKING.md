@@ -4,8 +4,7 @@
 
 ```bash
 make setup
-python3 dataset.py
-python3 benchmark.py
+make benchmark
 ```
 
 MotionStab is downloaded from the official NNDVS release and validated for

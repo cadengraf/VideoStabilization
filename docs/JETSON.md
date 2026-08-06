@@ -3,8 +3,7 @@
 ```bash
 sudo apt-get install -y make python3-venv python3-numpy python3-yaml python3-opencv
 make setup
-python3 dataset.py
-python3 benchmark.py
+make benchmark
 ```
 
 Use JetPack's system OpenCV. `make setup` creates a virtual environment with

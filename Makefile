@@ -7,14 +7,14 @@ READY := $(VENV)/.ready
 
 setup: $(READY)
 
-$(READY): pyproject.toml requirements.txt
+$(READY): Makefile requirements.txt
 	$(PYTHON) -m venv --system-site-packages $(VENV)
-	$(VENV_PYTHON) -m pip install --no-build-isolation --editable .
+	$(VENV_PYTHON) -m pip install --requirement requirements.txt
 	@$(VENV_PYTHON) -c "import cv2" >/dev/null 2>&1 || \
 		$(VENV_PYTHON) -m pip install "opencv-python>=4.8"
 	@$(VENV_PYTHON) -c "import cv2, numpy, yaml; print('Ready: Python environment and OpenCV', cv2.__version__)"
 	@touch $(READY)
-	@echo "Next: copy a video to videos/input.mp4 and run 'python3 main.py'."
+	@echo "Setup complete. Run 'make demo' or 'make benchmark-quick'."
 
 demo: setup
 	$(VENV_PYTHON) main.py
@@ -22,10 +22,10 @@ demo: setup
 dataset: setup
 	$(VENV_PYTHON) dataset.py
 
-benchmark: setup
+benchmark: dataset
 	$(VENV_PYTHON) benchmark.py
 
-benchmark-quick: setup
+benchmark-quick: dataset
 	JETSONSTAB_QUICK=1 REPEATS=1 MAX_FRAMES=300 SYNTHETIC_FRAMES=240 SOAK_MINUTES=0 \
 		$(VENV_PYTHON) benchmark.py
 

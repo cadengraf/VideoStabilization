@@ -116,8 +116,7 @@ border content.
 Run the complete real-dataset experiment:
 
 ```bash
-python3 dataset.py
-python3 benchmark.py
+make benchmark
 ```
 
 For a short pipeline check before the full run:
@@ -177,8 +176,7 @@ Collect the repeated Jetson hardware, power, thermal, visual, and paired quality
 results:
 
 ```bash
-python3 dataset.py
-python3 benchmark.py
+make benchmark
 ```
 
 The timestamped result directory contains raw per-frame data, `tegrastats`,

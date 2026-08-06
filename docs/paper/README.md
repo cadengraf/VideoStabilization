@@ -7,8 +7,7 @@ stabilizer implementations.
 New complete results are generated with:
 
 ```bash
-python3 dataset.py
-python3 benchmark.py
+make benchmark
 ```
 
 The resulting directory contains the hardware table, complete MotionStab
