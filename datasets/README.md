@@ -8,7 +8,9 @@ python3 dataset.py
 
 It downloads the official MotionStab dataset released with the ICCV 2023 NNDVS
 paper. MotionStab contains paired stable and unstable videos in Regular,
-QuickRotation, Crowd, Parallax, and Zooming categories.
+QuickRotation, Crowd, Parallax, and Zooming categories. The command extracts the
+official ZIP automatically, verifies all 220 video pairs, and removes the ZIP
+only after validation succeeds.
 
 Official source: https://github.com/liuzhen03/NNDVS
 
