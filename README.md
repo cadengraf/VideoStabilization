@@ -1,103 +1,116 @@
-# JetsonStab video stabilization
+# JetsonStab
 
-JetsonStab is a causal, confidence-aware video stabilizer designed for reliable
-real-time deployment on NVIDIA Jetson. The current paper pipeline uses spatially
-distributed feature tracking, geometric quality gates, trajectory-aware
-smoothing, and a bounded adaptive crop. It does not require a neural model at
-runtime.
+[![Tests](https://github.com/cadengraf/VideoStabilization/actions/workflows/tests.yml/badge.svg)](https://github.com/cadengraf/VideoStabilization/actions/workflows/tests.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
-Start with prerecorded video. The offline command below never opens a webcam:
+JetsonStab is one causal, confidence-aware OpenCV video stabilizer designed for
+real-time NVIDIA Jetson deployment. The repository contains no alternative
+stabilizer implementation or runtime neural checkpoint.
 
-```bash
-python -m tools.render_demo \
-  --input /path/to/input.mp4 \
-  --config configs/jetson_nano.yaml \
-  --output-dir outputs/my-demo
-```
-
-It creates:
-
-- `stabilized.mp4`: full-resolution stabilized video.
-- `comparison.mp4`: compact input/stabilized view for inspection.
-- `contact-sheet.jpg`: six representative side-by-side frames.
-- `metrics.csv`: per-frame tracking, correction, crop, and timing data.
-- `summary.json`: throughput, acceptance, zoom, validity, and output paths.
-
-Use `--max-frames 300` for a quick check. The video exports do not copy source
-audio.
-
-## Install and verify
-
-Python 3.10+ with NumPy, PyYAML, and OpenCV is sufficient:
+## Stabilize a video
 
 ```bash
-python -m venv .venv
-source .venv/bin/activate
-python -m pip install -r requirements.txt
-python -m unittest discover -s tests -v
-python -m tools.benchmark_synthetic --frames 240 --moving-foreground --check
+make setup
+cp /path/to/video.mp4 videos/input.mp4
+python3 main.py
 ```
 
-The included profiles are:
+No flags and no webcam are used. Results appear in `outputs/demo/` as a
+full-resolution stabilized video, side-by-side video, contact sheet, per-frame
+CSV, and JSON summary.
 
-- `configs/jetson_nano.yaml`: lowest-cost 480p Jetson profile and offline default.
-- `configs/jetson_balanced.yaml`: default quality/speed tradeoff.
-- `configs/jetson_orin_quality.yaml`: larger estimator and correction budget.
-- `configs/jetson_csi.yaml`: live CSI capture through NVIDIA GStreamer.
-
-The first three can all be applied to prerecorded videos with
-`tools.render_demo`. Compare them on the same clip before choosing a deployment
-profile.
-
-## Paper evaluation
-
-The completed evaluation and manuscript scaffold are documented in
-[`paper/README.md`](paper/README.md), [`PAPER_PROTOCOL.md`](PAPER_PROTOCOL.md),
-and [`BENCHMARKING.md`](BENCHMARKING.md). Compact CSV/JSON results are retained
-under `results/`; rendered benchmark videos are reproducible intermediates and
-are not required to build the paper.
-
-On a Jetson, run the complete prerecorded-video hardware benchmark with:
+## Run the real-dataset benchmark
 
 ```bash
-bash scripts/run_jetson_paper_benchmark.sh /path/to/benchmark.mp4
+make setup
+python3 dataset.py
+python3 benchmark.py
 ```
 
-This performs five repeated measurements per profile, records `tegrastats` and
-process resource use, creates visual outputs, runs correctness checks, performs
-a 30-minute thermal soak, and writes paper-ready CSV, JSON, and Markdown tables.
+`dataset.py` downloads and validates the official MotionStab dataset released
+with the ICCV 2023 NNDVS paper. It contains paired stable/unstable videos across
+Regular, QuickRotation, Crowd, Parallax, and Zooming categories. The source is
+the [official NNDVS repository](https://github.com/liuzhen03/NNDVS), not a video
+invented by this project.
 
-The legacy OpenCV implementation and TinyStab v6 checkpoint are retained only
-as paper baselines. New deployment work should use `jetson_stabilizer`.
+`benchmark.py` automatically:
 
-## Jetson deployment
+1. validates every stable/unstable pair and builds a deterministic manifest;
+2. selects `Regular/0-unstab.mp4` as the identical hardware workload;
+3. measures Nano, balanced, and Orin-quality profiles with repeated runs;
+4. records Jetson power, temperature, memory, latency, throughput, and metadata;
+5. performs a 30-minute thermal soak;
+6. evaluates JetsonStab over the complete paired dataset with independent
+   output-based stability, FOV, distortion, correlation, and coverage metrics;
+7. writes raw results and paper-ready CSV, JSON, Markdown, LaTeX, and plots.
 
-Follow [`JETSON.md`](JETSON.md). The paper runner above uses only its video-file
-argument and never opens a camera. Diagnose the Jetson installation with:
+Everything goes into one `results/benchmark_YYYYMMDD_HHMMSS/` directory. A short
+installation check is available as `make benchmark-quick`; it uses the real
+dataset but skips the full quality evaluation and thermal soak.
+
+Published numbers from another paper are directly comparable only when the
+same dataset split, official method outputs, and identical evaluator are used.
+JetsonStab therefore reports its own MotionStab results against the unchanged
+input and paired stable reference; it does not relabel differently computed
+numbers from another paper as a head-to-head result.
+
+## Commands
+
+| Command | Result |
+|---|---|
+| `make setup` | Create/update the environment |
+| `python3 dataset.py` | Download and validate official MotionStab |
+| `python3 main.py` | Stabilize `videos/input.mp4` |
+| `python3 benchmark.py` | Full dataset-quality and Jetson-systems benchmark |
+| `make benchmark-quick` | Short real-dataset systems check |
+| `make test` | Unit and deterministic synthetic regression tests |
+| `python3 webcam.py` | Explicitly open the default camera |
+
+The offline commands never open a camera. Each launcher automatically uses the
+project virtual environment created by `make setup`.
+
+## Method
+
+JetsonStab uses spatially distributed Shi–Tomasi features, pyramidal optical
+flow, forward/backward consistency, RANSAC, spatial-coverage and residual gates,
+a phase-correlation fallback, composed similarity transforms, timestamp-aware
+causal trajectory filtering, and crop-feasible correction. The crop constraint
+reduces correction when the declared zoom cannot cover the requested warp,
+rather than hiding invalid output with reflected borders.
+
+The implementation is CPU/OpenCV and requires no PyTorch model. Strong
+parallax, rolling shutter, extreme rotation, and dominant independently moving
+foregrounds remain explicit limitations.
+
+## Profiles
+
+- `nano`: lowest compute cost and default deployment profile;
+- `balanced`: stronger estimator for Orin Nano/NX;
+- `orin_quality`: largest estimator and adaptive crop budget;
+- `jetson_csi.yaml`: explicit CSI live-capture configuration.
+
+The benchmark measures all three algorithm profiles. Advanced demo users can
+select one without editing code:
 
 ```bash
-python -m jetson_stabilizer --diagnose
+JETSONSTAB_PROFILE=balanced python3 main.py
 ```
-
-Live capture is intentionally a later deployment step. The production entry
-point supports file, V4L2, USB GStreamer, and CSI GStreamer sources, while the
-offline renderer above accepts regular files only.
 
 ## Repository layout
 
 ```text
-jetson_stabilizer/   production causal stabilizer
-configs/             Nano, balanced, Orin, and CSI profiles
-tools/               offline rendering and evaluation tools
-scripts/             reproducible benchmark runners
-tests/               geometry, tracking, smoothing, crop, and capture tests
-paper/               manuscript, tables, figures, and artifact notes
-results/             ignored benchmark artifacts and compact measurements
-opencv_methods/      retained legacy paper baseline
-TinyStab/            retained neural paper baseline
+jetson_stabilizer/   stabilizer plus internal evaluation code
+configs/             deployment and ablation profiles
+datasets/            ignored public datasets and download instructions
+docs/                benchmark protocol and manuscript artifacts
+tests/               unit and regression tests
+videos/              ignored user input videos
+main.py               zero-argument video demo
+dataset.py            zero-argument official dataset setup
+benchmark.py          zero-argument paper benchmark
+webcam.py             explicit camera launcher
 ```
 
-The global similarity model is fast and robust on edge hardware. Strong
-parallax, rolling shutter, and large independently moving foregrounds remain
-explicit limitations; see the paper protocol for evaluation and proposed
-extensions.
+See [Jetson setup](docs/JETSON.md), [benchmark protocol](docs/BENCHMARKING.md),
+and [contribution guidance](CONTRIBUTING.md). JetsonStab is research-alpha
+software released under the [MIT License](LICENSE).

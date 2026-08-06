@@ -3,7 +3,7 @@ import unittest
 import cv2
 import numpy as np
 
-from tools.paper_metrics import (
+from jetson_stabilizer.benchmarking.paper_metrics import (
     EvaluatorConfig,
     IndependentHomographyEstimator,
     fov_and_distortion,

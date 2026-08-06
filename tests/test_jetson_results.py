@@ -2,7 +2,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from tools.aggregate_jetson_results import parse_max_rss_mb, parse_telemetry
+from jetson_stabilizer.benchmarking.aggregate_jetson_results import parse_max_rss_mb, parse_telemetry
 
 
 class JetsonTelemetryTests(unittest.TestCase):

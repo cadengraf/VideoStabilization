@@ -10,7 +10,7 @@ from pathlib import Path
 
 import numpy as np
 
-from tools.compare_paper_results import (
+from jetson_stabilizer.benchmarking.compare_paper_results import (
     bootstrap_mean_ci,
     holm_adjust,
     paired_randomization_p,

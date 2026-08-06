@@ -25,7 +25,7 @@ def parse_args():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
         "--result", action="append", required=True, metavar="METHOD=CSV",
-        help="method label and tools.paper_metrics per_video.csv (repeatable)",
+        help="method label and jetson_stabilizer.benchmarking.paper_metrics per_video.csv (repeatable)",
     )
     parser.add_argument("--baseline", default="identity")
     parser.add_argument("--output-dir", default="results/paper-comparison")
@@ -69,7 +69,9 @@ def paired_randomization_p(differences, rng, samples):
     differences = np.asarray(differences, dtype=np.float64)
     observed = abs(float(np.mean(differences)))
     if len(differences) <= 20:
-        signs = np.asarray(list(itertools.product((-1.0, 1.0), repeat=len(differences))))
+        signs = np.asarray(
+            list(itertools.product((-1.0, 1.0), repeat=len(differences)))
+        )
     else:
         signs = rng.choice((-1.0, 1.0), size=(samples, len(differences)))
     null = np.abs(np.mean(signs * differences, axis=1))

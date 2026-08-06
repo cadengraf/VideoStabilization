@@ -11,7 +11,7 @@ from pathlib import Path
 import cv2
 import numpy as np
 
-from tools.paper_metrics import (
+from jetson_stabilizer.benchmarking.paper_metrics import (
     EvaluatorConfig,
     IndependentHomographyEstimator,
     geometric_coverage,

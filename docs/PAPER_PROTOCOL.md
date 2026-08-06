@@ -65,11 +65,7 @@ one source video must remain in the same split.
 ## Baselines
 
 - Identity/raw input.
-- The repository's legacy `jetson_stabilization.py`.
-- TinyStab v3 or v6 with corrected inference geometry.
-- OpenCV/FFmpeg two-pass stabilization.
-- Partial-block phase correlation using the authors' stated settings.
-- Representative mesh and learned methods when official code/checkpoints run.
+- Official outputs from representative classical, mesh, and learned methods.
 - A noncausal offline method as a quality upper bound, clearly separated from
   real-time methods.
 
@@ -102,7 +98,7 @@ Systems:
 - CPU/GPU/RAM utilization, temperature, throttling, and power;
 - incremental joules/output-frame over a capture-only baseline.
 
-The trajectory reduction in `tools/summarize_metrics.py` is a regression
+The trajectory reduction in `jetson_stabilizer/benchmarking/summarize_metrics.py` is a regression
 diagnostic derived from the method's own estimator. It must not be presented as
 an independent headline quality metric.
 
@@ -117,22 +113,21 @@ must additionally report polygon-based valid-output and retained-source ratios;
 the conventional scale-only FOV score does not penalize reflected or replicated
 border content.
 
-Run the complete resumable experiment:
+Run the complete real-dataset experiment:
 
 ```bash
-bash scripts/run_paper_evaluation.sh
+python3 dataset.py
+python3 benchmark.py
 ```
 
 For a short pipeline check before the full run:
 
 ```bash
-LIMIT=2 MAX_FRAMES=180 SPATIAL_STRIDE=5 \
-  RESULT_DIR=results/paper_smoke \
-  bash scripts/run_paper_evaluation.sh
+make benchmark-quick
 ```
 
 The publication run must retain the defaults `LIMIT=0`, `MAX_FRAMES=0`, and
-`SPATIAL_STRIDE=1`. `tools/compare_paper_results.py` joins methods by video,
+`SPATIAL_STRIDE=1`. The internal comparison utility joins methods by video,
 computes video-level bootstrap intervals, paired sign-randomization tests,
 paired Cohen's dz, Holm-adjusted p-values, and generates LaTeX/Markdown tables
 plus a stability--FOV plot.
@@ -174,15 +169,16 @@ Run deterministic unit and synthetic regression tests:
 
 ```bash
 python -m unittest discover -s tests -v
-python -m tools.benchmark_synthetic --frames 240
-python -m tools.benchmark_synthetic --frames 240 --moving-foreground --check
+python -m jetson_stabilizer.benchmarking.benchmark_synthetic --frames 240
+python -m jetson_stabilizer.benchmarking.benchmark_synthetic --frames 240 --moving-foreground --check
 ```
 
-Collect the repeated Jetson hardware, power, thermal, and visual run from a
-prerecorded file:
+Collect the repeated Jetson hardware, power, thermal, visual, and paired quality
+results:
 
 ```bash
-bash scripts/run_jetson_paper_benchmark.sh /path/to/benchmark.mp4
+python3 dataset.py
+python3 benchmark.py
 ```
 
 The timestamped result directory contains raw per-frame data, `tegrastats`,
@@ -191,16 +187,10 @@ paper tables. For an individual raw run, regenerate its internal diagnostic
 with:
 
 ```bash
-python -m tools.summarize_metrics results/run.csv \
+python -m jetson_stabilizer.benchmarking.summarize_metrics results/run.csv \
   --input-video /path/to/benchmark.mp4 \
   --output-json results/run-summary.json
 ```
 
-Run independent output-based evaluation on a video-disjoint manifest:
-
-```bash
-MANIFEST=manifests/test.csv bash scripts/run_paper_evaluation.sh
-```
-
-The paper runner records method outputs, independent per-video results,
+The benchmark records method outputs, independent per-video results,
 registration coverage, environment versions, hashes, and paired statistics.

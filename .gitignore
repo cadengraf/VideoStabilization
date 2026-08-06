@@ -1,4 +1,7 @@
 videos/*
+!videos/README.md
+datasets/*
+!datasets/README.md
 .venv/
 __pycache__/
 *.pyc
@@ -10,3 +13,6 @@ outputs/
 *.log
 *.engine
 *.onnx
+*.egg-info/
+build/
+dist/

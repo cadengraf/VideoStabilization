@@ -17,11 +17,16 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           python -m pip install -r requirements.txt opencv-python-headless
+          python -m pip install --no-deps --editable .
+      - name: Static checks
+        run: |
+          shellcheck jetson_stabilizer/benchmarking/*.sh
+          python -m compileall -q main.py benchmark.py webcam.py dataset.py jetson_stabilizer
       - name: Unit tests
         run: python -m unittest discover -s tests -v
       - name: Deterministic synthetic regression
         run: |
-          python -m tools.benchmark_synthetic \
+          python -m jetson_stabilizer.benchmarking.benchmark_synthetic \
             --frames 120 \
             --moving-foreground \
             --check \
