@@ -6,5 +6,7 @@ __pycache__/
 *_metrics.csv
 metrics_*.csv
 results/
+outputs/
+*.log
 *.engine
 *.onnx

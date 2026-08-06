@@ -178,32 +178,29 @@ python -m tools.benchmark_synthetic --frames 240
 python -m tools.benchmark_synthetic --frames 240 --moving-foreground --check
 ```
 
-Collect a real run:
+Collect the repeated Jetson hardware, power, thermal, and visual run from a
+prerecorded file:
 
 ```bash
-python -m jetson_stabilizer \
-  --config configs/jetson_balanced.yaml \
-  --metrics results/run.csv \
-  --output results/run.mp4
+bash scripts/run_jetson_paper_benchmark.sh /path/to/benchmark.mp4
 ```
 
-Summarize its systems and internal trajectory diagnostics:
+The timestamped result directory contains raw per-frame data, `tegrastats`,
+resource measurements, per-repeat summaries, visual outputs, and aggregate
+paper tables. For an individual raw run, regenerate its internal diagnostic
+with:
 
 ```bash
 python -m tools.summarize_metrics results/run.csv \
-  --width 1280 --height 720 \
+  --input-video /path/to/benchmark.mp4 \
   --output-json results/run-summary.json
 ```
 
-Run a video-disjoint manifest. The CSV must contain `id,input,split,category`;
-relative inputs are resolved from the manifest directory.
+Run independent output-based evaluation on a video-disjoint manifest:
 
 ```bash
-python -m tools.evaluate_manifest manifests/test.csv \
-  --config configs/jetson_balanced.yaml \
-  --split test \
-  --output-dir results/test-balanced
+MANIFEST=manifests/test.csv bash scripts/run_paper_evaluation.sh
 ```
 
-The runner records config and manifest hashes, environment versions, per-video
-results, completion rate, and video-level bootstrap confidence intervals.
+The paper runner records method outputs, independent per-video results,
+registration coverage, environment versions, hashes, and paired statistics.

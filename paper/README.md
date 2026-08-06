@@ -22,6 +22,18 @@ the legacy causal baseline, TinyStab v6, and all three JetsonStab profiles. Set
 After the run, link or copy only generated table/figure artifacts into
 `paper/generated/` and preserve the complete timestamped result directory.
 
+## Jetson systems table
+
+On the Jetson, use one prerecorded input and run:
+
+```bash
+bash scripts/run_jetson_paper_benchmark.sh /path/to/benchmark.mp4
+```
+
+Copy the complete timestamped directory back. `paper-summary.md` is the systems
+table; `paper-runs.csv`, raw frame CSVs, `tegrastats`, and resource logs are its
+audit trail.
+
 ## Before submission
 
 - Freeze a commit, environment, manifests, configs, and checksums.

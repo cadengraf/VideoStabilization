@@ -1,0 +1,173 @@
+"""Aggregate repeated Jetson benchmark runs into paper-ready tables."""
+
+from __future__ import annotations
+
+import argparse
+import csv
+import json
+import re
+import statistics
+from pathlib import Path
+
+
+POWER_PATTERN = re.compile(r"(?:VDD_IN|POM_5V_IN)\s+(\d+)(?:mW)?/")
+TEMPERATURE_PATTERN = re.compile(r"[A-Za-z0-9_]+@([0-9.]+)C")
+RSS_PATTERN = re.compile(r"Maximum resident set size \(kbytes\):\s*(\d+)")
+
+
+def parse_args() -> argparse.Namespace:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("result_dir", type=Path)
+    return parser.parse_args()
+
+
+def parse_telemetry(path: Path) -> tuple[list[float], list[float]]:
+    if not path.is_file():
+        return [], []
+    text = path.read_text(encoding="utf-8", errors="replace")
+    power_w = [float(value) / 1000.0 for value in POWER_PATTERN.findall(text)]
+    temperatures_c = [float(value) for value in TEMPERATURE_PATTERN.findall(text)]
+    return power_w, temperatures_c
+
+
+def parse_max_rss_mb(path: Path) -> float | None:
+    if not path.is_file():
+        return None
+    match = RSS_PATTERN.search(path.read_text(encoding="utf-8", errors="replace"))
+    return float(match.group(1)) / 1024.0 if match else None
+
+
+def mean(values: list[float]) -> float | None:
+    return statistics.fmean(values) if values else None
+
+
+def standard_deviation(values: list[float]) -> float:
+    return statistics.stdev(values) if len(values) > 1 else 0.0
+
+
+def fmt(value: float | None, digits: int = 2) -> str:
+    return "" if value is None else f"{value:.{digits}f}"
+
+
+def load_runs(result_dir: Path) -> list[dict[str, object]]:
+    runs: list[dict[str, object]] = []
+    runtime_dir = result_dir / "runtime"
+    for summary_path in sorted(runtime_dir.glob("*/run-*.json")):
+        profile = summary_path.parent.name
+        run_id = summary_path.stem.removeprefix("run-")
+        summary = json.loads(summary_path.read_text(encoding="utf-8"))
+        power, temperatures = parse_telemetry(
+            summary_path.with_name(f"run-{run_id}-tegrastats.log")
+        )
+        max_rss = parse_max_rss_mb(summary_path.with_name(f"run-{run_id}-time.txt"))
+        runs.append(
+            {
+                "profile": profile,
+                "run": int(run_id),
+                "frames": summary["frames"],
+                "throughput_fps": summary["throughput_fps"],
+                "acceptance_percent": 100.0 * summary["acceptance_fraction"],
+                "phase_fallback_percent": 100.0 * summary["phase_fallback_fraction"],
+                "compute_mean_ms": summary["timing_ms"]["compute_mean"],
+                "compute_p95_ms": summary["timing_ms"]["compute_p95"],
+                "motion_p95_ms": summary["timing_ms"]["motion_p95"],
+                "warp_p95_ms": summary["timing_ms"]["warp_p95"],
+                "mean_zoom": summary["crop"]["mean_zoom"],
+                "minimum_valid_pixel_ratio": summary["crop"]["minimum_valid_pixel_ratio"],
+                "mean_power_w": mean(power),
+                "peak_temperature_c": max(temperatures) if temperatures else None,
+                "max_rss_mb": max_rss,
+            }
+        )
+    return runs
+
+
+def aggregate(runs: list[dict[str, object]]) -> list[dict[str, object]]:
+    profiles = sorted({str(run["profile"]) for run in runs})
+    rows: list[dict[str, object]] = []
+    for profile in profiles:
+        selected = [run for run in runs if run["profile"] == profile]
+
+        def values(key: str) -> list[float]:
+            return [float(run[key]) for run in selected if run[key] is not None]
+
+        throughput = values("throughput_fps")
+        temperatures = values("peak_temperature_c")
+        rss = values("max_rss_mb")
+        rows.append(
+            {
+                "profile": profile,
+                "runs": len(selected),
+                "throughput_fps_mean": mean(throughput),
+                "throughput_fps_sd": standard_deviation(throughput),
+                "compute_mean_ms": mean(values("compute_mean_ms")),
+                "compute_p95_ms": mean(values("compute_p95_ms")),
+                "acceptance_percent": mean(values("acceptance_percent")),
+                "mean_zoom": mean(values("mean_zoom")),
+                "minimum_valid_pixel_ratio": min(values("minimum_valid_pixel_ratio")),
+                "mean_power_w": mean(values("mean_power_w")),
+                "peak_temperature_c": max(temperatures) if temperatures else None,
+                "max_rss_mb": max(rss) if rss else None,
+            }
+        )
+    return rows
+
+
+def write_csv(path: Path, rows: list[dict[str, object]]) -> None:
+    if not rows:
+        return
+    with path.open("w", newline="", encoding="utf-8") as output_file:
+        writer = csv.DictWriter(output_file, fieldnames=list(rows[0]))
+        writer.writeheader()
+        writer.writerows(rows)
+
+
+def write_markdown(path: Path, rows: list[dict[str, object]]) -> None:
+    lines = [
+        "| Profile | Runs | FPS (mean ± SD) | Compute mean/p95 (ms) | Accepted | Zoom | Valid pixels | Power (W) | Peak temp (°C) | Max RSS (MB) |",
+        "|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|",
+    ]
+    for row in rows:
+        lines.append(
+            "| {profile} | {runs} | {fps} ± {fps_sd} | {compute}/{compute_p95} | "
+            "{accepted}% | {zoom}× | {valid}% | {power} | {temperature} | {rss} |".format(
+                profile=row["profile"],
+                runs=row["runs"],
+                fps=fmt(row["throughput_fps_mean"]),
+                fps_sd=fmt(row["throughput_fps_sd"]),
+                compute=fmt(row["compute_mean_ms"]),
+                compute_p95=fmt(row["compute_p95_ms"]),
+                accepted=fmt(row["acceptance_percent"], 1),
+                zoom=fmt(row["mean_zoom"], 3),
+                valid=fmt(
+                    None if row["minimum_valid_pixel_ratio"] is None
+                    else 100.0 * float(row["minimum_valid_pixel_ratio"]),
+                    1,
+                ),
+                power=fmt(row["mean_power_w"]),
+                temperature=fmt(row["peak_temperature_c"], 1),
+                rss=fmt(row["max_rss_mb"], 1),
+            )
+        )
+    path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+
+def main() -> int:
+    args = parse_args()
+    result_dir = args.result_dir.resolve()
+    runs = load_runs(result_dir)
+    if not runs:
+        raise SystemExit(f"No runtime summaries found under {result_dir / 'runtime'}")
+    summary = aggregate(runs)
+    write_csv(result_dir / "paper-runs.csv", runs)
+    write_csv(result_dir / "paper-summary.csv", summary)
+    write_markdown(result_dir / "paper-summary.md", summary)
+    (result_dir / "paper-summary.json").write_text(
+        json.dumps(summary, indent=2) + "\n", encoding="utf-8"
+    )
+    print((result_dir / "paper-summary.md").read_text(encoding="utf-8"))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

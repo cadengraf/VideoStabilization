@@ -1,207 +1,69 @@
-# Desktop benchmarking
+# Reproducible benchmarking
 
-Benchmark three different things separately. A webcam run combines all three
-and is not a repeatable algorithm benchmark.
+Quality and hardware measurements answer different questions. The completed
+output-based dataset evaluation supplies quality, crop, and distortion results.
+The Jetson run supplies throughput, compute latency, memory, power, and thermal
+results. Do not substitute desktop FPS for Jetson measurements.
 
-## Run everything unattended
+## Jetson paper run
 
-The repository includes a resumable suite that runs diagnostics, unit tests,
-clean and moving-foreground synthetic tests, three repeated file-throughput
-runs, encode-inclusive runs, and the complete MotionStab manifest for the Nano,
-balanced, and Orin-quality profiles:
-
-```bash
-bash scripts/run_desktop_benchmarks.sh
-```
-
-To leave it running after closing the terminal:
+Use one representative prerecorded input for every profile and run:
 
 ```bash
-nohup bash scripts/run_desktop_benchmarks.sh \
-  > desktop-benchmark.log 2>&1 &
-
-tail -f desktop-benchmark.log
+bash scripts/run_jetson_paper_benchmark.sh /path/to/benchmark.mp4
 ```
 
-The first log line gives the timestamped result directory. To resume an
-interrupted run, reuse it:
+Defaults are five measured repeats, 1,800 frames per repeat, three profiles,
+500 synthetic correctness frames, 300 visual-output frames, 1-second telemetry,
+and a 30-minute Nano-profile thermal soak. Override them without editing code:
 
 ```bash
-RESULT_DIR=results/desktop_benchmark_YYYYMMDD_HHMMSS \
-  bash scripts/run_desktop_benchmarks.sh
+REPEATS=5 MAX_FRAMES=1800 SOAK_MINUTES=30 SOAK_PROFILE=balanced \
+  bash scripts/run_jetson_paper_benchmark.sh /path/to/benchmark.mp4
 ```
 
-Completed steps have `.done` markers and are skipped. Raw logs, system metadata,
-per-frame CSVs, encoded examples, per-video dataset results, bootstrap
-summaries, manifest/config hashes, and a final `status.txt` remain in that
-directory. Override workload size with `SYNTHETIC_FRAMES`, `RUNTIME_REPEATS`,
-`RUNTIME_MAX_FRAMES`, or `DATASET_MAX_FRAMES`; set `RUN_ENCODE=0` to omit the
-encode-inclusive pass.
-
-## 1. Correctness with known motion
-
-Run the deterministic synthetic test in the same environment used for the
-application:
+For a fast installation check:
 
 ```bash
-source .venv/bin/activate
-python -m unittest discover -s tests -v
-python -m tools.benchmark_synthetic \
-  --config configs/jetson_balanced.yaml \
-  --frames 1000 --moving-foreground --check \
-  --output-json results/synthetic-balanced.json
+REPEATS=1 MAX_FRAMES=300 SYNTHETIC_FRAMES=240 SOAK_MINUTES=0 \
+  bash scripts/run_jetson_paper_benchmark.sh /path/to/benchmark.mp4
 ```
 
-This reports transform error, estimator coverage, high-frequency reduction,
-deliberate-pan gain, endpoint lag, valid-pixel ratio, and algorithm throughput.
-The `--check` thresholds make it suitable for regression testing.
+The timestamped result directory contains:
 
-Synthetic performance is not a public-dataset result. Its purpose is to catch
-sign, coordinate, smoothing, crop, and correspondence regressions with exact
-ground truth.
+- exact Git, input, configuration, JetPack/L4T, power-mode, CPU, and software metadata;
+- raw per-frame CSVs and unabridged command logs;
+- `tegrastats` and `/usr/bin/time -v` output for every measured repeat;
+- per-run JSON summaries and synthetic correctness results;
+- stabilized videos, side-by-side videos, contact sheets, and visual-run metrics;
+- `paper-runs.csv` with every repeat;
+- `paper-summary.csv`, `.json`, and `.md` with mean, standard deviation, power,
+  temperature, validity, acceptance, and maximum memory.
 
-## 2. Controlled algorithm throughput
+`tegrastats` power is reported only when the platform exposes `VDD_IN` or
+`POM_5V_IN`. Missing readings remain blank rather than being invented.
 
-Use the same prerecorded input for every method. Disable preview and output
-encoding when measuring the stabilizer itself:
+## Quality evaluation
+
+The public-dataset runner is separate because it renders method outputs and
+applies independent registration-based paper metrics:
 
 ```bash
-python -m jetson_stabilizer \
-  --config configs/jetson_balanced.yaml \
-  --source benchmark-input.mp4 --backend file \
-  --no-preview --max-frames 1800 \
-  --metrics results/desktop-algorithm.csv
-
-python -m tools.summarize_metrics results/desktop-algorithm.csv \
-  --width 640 --height 480 \
-  --output-json results/desktop-algorithm.json
+MANIFEST=/path/to/motionstab-test.csv \
+  bash scripts/run_paper_evaluation.sh
 ```
 
-File input uses the video's nominal frame interval for smoothing, while the
-application processes frames as quickly as possible. The final console FPS is
-decode plus stabilization throughput. The JSON separates read/decode, motion,
-warp, preview, and processing latency.
+Use `scripts/run_ablation_evaluation.sh` for the declared component ablations
+and `scripts/run_crop_coverage_evaluation.sh` for independent border/crop
+coverage. See [`paper/README.md`](paper/README.md) for artifact requirements.
 
-Run at least one warm-up followed by three measured repetitions:
+## Reporting rules
 
-```bash
-python -m jetson_stabilizer \
-  --config configs/jetson_balanced.yaml \
-  --source benchmark-input.mp4 --backend file \
-  --no-preview --max-frames 300
-
-for run in 1 2 3; do
-  python -m jetson_stabilizer \
-    --config configs/jetson_balanced.yaml \
-    --source benchmark-input.mp4 --backend file \
-    --no-preview --max-frames 1800 \
-    --metrics "results/desktop-run-${run}.csv"
-done
-```
-
-Do not compare one configuration with preview enabled against another with it
-disabled. Also keep resolution, codec, OpenCV thread count, power mode, and
-background workload fixed.
-
-To measure the complete software path, repeat with output encoding:
-
-```bash
-python -m jetson_stabilizer \
-  --config configs/jetson_balanced.yaml \
-  --source benchmark-input.mp4 --backend file --no-preview \
-  --output results/encoded-output.mp4 \
-  --metrics results/desktop-with-encode.csv
-```
-
-Report algorithm-only and decode/stabilize/encode throughput separately.
-
-## 3. Video-disjoint dataset evaluation
-
-Build a manifest for MotionStab-style `*-unstab.mp4`/`*-stab.mp4` pairs:
-
-```bash
-python -m tools.build_manifest \
-  /home/megrad/Downloads/MotionStab/MotionStab \
-  --pattern '*-unstab.mp4' \
-  --split test \
-  --output manifests/motionstab-test.csv
-```
-
-Evaluate every video:
-
-```bash
-python -m tools.evaluate_manifest manifests/motionstab-test.csv \
-  --config configs/jetson_balanced.yaml \
-  --split test \
-  --output-dir results/motionstab-balanced
-```
-
-The output contains:
-
-- `per_video.csv`, where each video is one statistical unit;
-- `summary.json`, with completion rate, mean, median, and video-level bootstrap
-  confidence intervals;
-- manifest and config SHA-256 hashes plus Python/OpenCV/platform metadata.
-
-Run each configuration against the identical manifest:
-
-```bash
-python -m tools.evaluate_manifest manifests/motionstab-test.csv \
-  --config configs/jetson_nano.yaml \
-  --output-dir results/motionstab-nano
-
-python -m tools.evaluate_manifest manifests/motionstab-test.csv \
-  --config configs/jetson_orin_quality.yaml \
-  --output-dir results/motionstab-orin-quality
-```
-
-The included trajectory reduction is derived from JetsonStab's own motion
-estimator. It is useful for regressions and ablations but is not an independent
-paper-quality metric. For a paper, add a pinned standard evaluator for
-stability, distortion, and cropping, and use the paired reference videos only
-according to that evaluator's protocol.
-
-## 4. Live capture-to-output behavior
-
-Use webcam runs only for latency, capture negotiation, drops, and subjective
-inspection:
-
-```bash
-python -m jetson_stabilizer \
-  --config configs/jetson_balanced.yaml \
-  --source /dev/video0 --backend v4l2 \
-  --width 640 --height 480 --fps 30 --fourcc MJPG \
-  --no-adaptive-crop --zoom 1.04 \
-  --metrics results/desktop-live.csv
-```
-
-Interpret the status fields as follows:
-
-- `source`: measured camera delivery rate;
-- `compute`: motion, warp, and preview time;
-- `dropped`: frames overwritten by the latest-frame queue;
-- `latency`: capture timestamp to completed output;
-- `camera-limited`: source delivery is below the requested FPS;
-- `processing`: processing or preview is setting the observed rate.
-
-The running FPS is a cumulative average, while `source` is measured over a
-recent window. Startup therefore can temporarily make source FPS appear higher
-or lower than the final output rate.
-
-## Desktop report checklist
-
-Record:
-
-- CPU, GPU, RAM, OS, Python, OpenCV, and input codec;
-- config file and Git commit/dirty state;
-- input resolution, frame rate, and number of frames;
-- preview and encoder state;
-- mean and p95 decode, motion, warp, and total processing time;
-- throughput FPS and estimator rejection/fallback rate;
-- mean/max zoom, zoom velocity, and minimum valid-pixel ratio;
-- at least three repeated runs with mean and variation.
-
-Use `python -m jetson_stabilizer --diagnose` to capture the OpenCV capabilities.
-For CPU memory and utilization, `/usr/bin/time -v` can wrap the controlled file
-run. If an NVIDIA desktop GPU is involved, capture `nvidia-smi` telemetry even
-though the current OpenCV reference path is normally CPU-based.
+- Keep input, resolution, codec, frame count, profile, OpenCV threads, and power
+  mode identical across compared methods.
+- Report all repeats, not only the fastest one.
+- Separate algorithm-only file throughput from camera delivery and encode cost.
+- Report missing telemetry as missing.
+- Preserve raw CSVs, telemetry, hashes, failures, and the dirty-tree flag.
+- Treat the estimator-derived trajectory diagnostic as a regression measure,
+  not an independent quality metric.

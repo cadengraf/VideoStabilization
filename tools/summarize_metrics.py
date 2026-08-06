@@ -14,8 +14,12 @@ import numpy as np
 def parse_args():
     parser = argparse.ArgumentParser()
     parser.add_argument("metrics_csv")
-    parser.add_argument("--width", type=int, required=True)
-    parser.add_argument("--height", type=int, required=True)
+    parser.add_argument("--width", type=int)
+    parser.add_argument("--height", type=int)
+    parser.add_argument(
+        "--input-video",
+        help="infer width and height from this prerecorded video",
+    )
     parser.add_argument("--output-json", default="")
     return parser.parse_args()
 
@@ -65,9 +69,11 @@ def summarize(path: Path, width: int, height: int):
     preview_ms = numeric("preview_ms")
     confidence = numeric("confidence")[attempted]
     dropped = numeric("dropped_since_previous")
+    fps = numeric("fps")
 
     return {
         "frames": len(rows),
+        "throughput_fps": float(fps[-1]),
         "acceptance_fraction": float(np.mean(accepted)) if len(accepted) else 0.0,
         "rejection_fraction": float(1.0 - np.mean(accepted))
         if len(accepted)
@@ -118,7 +124,19 @@ def summarize(path: Path, width: int, height: int):
 
 def main():
     args = parse_args()
-    result = summarize(Path(args.metrics_csv), args.width, args.height)
+    width, height = args.width, args.height
+    if args.input_video:
+        import cv2
+
+        capture = cv2.VideoCapture(args.input_video)
+        if not capture.isOpened():
+            raise SystemExit(f"Could not open input video: {args.input_video}")
+        width = round(capture.get(cv2.CAP_PROP_FRAME_WIDTH))
+        height = round(capture.get(cv2.CAP_PROP_FRAME_HEIGHT))
+        capture.release()
+    if not width or not height:
+        raise SystemExit("Provide --input-video or both --width and --height")
+    result = summarize(Path(args.metrics_csv), width, height)
     output = json.dumps(result, indent=2)
     print(output)
     if args.output_json:
