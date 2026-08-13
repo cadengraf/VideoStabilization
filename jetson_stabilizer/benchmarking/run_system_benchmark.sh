@@ -112,19 +112,12 @@ for index in "${!PROFILE_NAMES[@]}"; do
     for ((run = 1; run <= REPEATS; run++)); do
         prefix="$runtime_dir/run-$run"
         start_telemetry "$prefix-tegrastats.log"
-        if command -v /usr/bin/time >/dev/null 2>&1; then
-            /usr/bin/time -v -o "$prefix-time.txt" \
-                "$PYTHON_BIN" -m jetson_stabilizer \
-                --config "$config" --source "$INPUT_VIDEO" --backend file \
-                --no-preview --max-frames "$MAX_FRAMES" --metrics "$prefix.csv" \
-                2>&1 | tee "$prefix.log"
-        else
+        "$PYTHON_BIN" -m jetson_stabilizer.benchmarking.measure_process \
+            --output "$prefix-time.txt" -- \
             "$PYTHON_BIN" -m jetson_stabilizer \
                 --config "$config" --source "$INPUT_VIDEO" --backend file \
                 --no-preview --max-frames "$MAX_FRAMES" --metrics "$prefix.csv" \
                 2>&1 | tee "$prefix.log"
-            echo "/usr/bin/time unavailable" >"$prefix-time.txt"
-        fi
         stop_telemetry
         "$PYTHON_BIN" -m jetson_stabilizer.benchmarking.summarize_metrics "$prefix.csv" \
             --input-video "$INPUT_VIDEO" --output-json "$prefix.json" \

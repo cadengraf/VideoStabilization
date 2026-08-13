@@ -425,6 +425,7 @@ class OneEuroTrajectory:
         self.filtered_pose = np.zeros(4, dtype=np.float64)
         self.previous_pose = np.zeros(4, dtype=np.float64)
         self.filtered_derivative = np.zeros(4, dtype=np.float64)
+        self.rotation_intent = 0.0
         self.initialized = False
 
     @staticmethod
@@ -469,6 +470,59 @@ class OneEuroTrajectory:
                 * np.abs(self.filtered_derivative)
                 * effective_confidence
             )
+            if self.config.rotation_intent_enabled:
+                # Use the low-pass angular derivative, not the instantaneous
+                # frame step: alternating shake can have high per-frame speed
+                # but near-zero directional intent.
+                angular_rate_dps = abs(
+                    np.degrees(self.filtered_derivative[2] * pi)
+                )
+                span = (
+                    self.config.rotation_intent_full_dps
+                    - self.config.rotation_intent_start_dps
+                )
+                rotation_target = float(
+                    np.clip(
+                        (angular_rate_dps - self.config.rotation_intent_start_dps)
+                        / span,
+                        0.0,
+                        1.0,
+                    )
+                )
+                # During a fast turn, a similarity fit can express much of the
+                # image motion as center translation. The normalized persistent
+                # translation rate is therefore supporting turn evidence.
+                translation_rate = float(np.linalg.norm(self.filtered_derivative[:2]))
+                translation_span = (
+                    self.config.rotation_intent_translation_full_per_s
+                    - self.config.rotation_intent_translation_start_per_s
+                )
+                translation_target = float(
+                    np.clip(
+                        (
+                            translation_rate
+                            - self.config.rotation_intent_translation_start_per_s
+                        )
+                        / translation_span,
+                        0.0,
+                        1.0,
+                    )
+                )
+                target_intent = max(rotation_target, translation_target)
+                gate_cutoff = (
+                    self.config.rotation_intent_cutoff_hz
+                    if target_intent > self.rotation_intent
+                    else self.config.derivative_cutoff_hz
+                )
+                gate_alpha = float(self._alpha(gate_cutoff, dt))
+                self.rotation_intent += gate_alpha * (
+                    target_intent - self.rotation_intent
+                )
+                intent_cutoff = self.config.min_cutoff_hz + self.rotation_intent * (
+                    self.config.rotation_intent_cutoff_hz
+                    - self.config.min_cutoff_hz
+                )
+                cutoff = np.maximum(cutoff, intent_cutoff)
             pose_alpha = self._alpha(cutoff, dt)
             self.filtered_pose = (
                 pose_alpha * pose + (1.0 - pose_alpha) * self.filtered_pose
@@ -501,9 +555,11 @@ class AdaptiveCrop:
         self.config = config.crop
         self.frame_size = frame_size
         self.zoom = self.config.min_zoom
+        self.correction_fraction = 1.0
 
     def reset(self) -> None:
         self.zoom = self.config.min_zoom
+        self.correction_fraction = 1.0
 
     def update(
         self,
@@ -548,21 +604,29 @@ class AdaptiveCrop:
     ) -> np.ndarray:
         max_warp = self._zoom_matrix(available_zoom) @ correction
         if self._is_feasible(max_warp):
-            return correction
+            feasible_fraction = 1.0
+        else:
+            params = centered_params(correction, self.frame_size)
+            low = 0.0
+            high = 1.0
+            for _ in range(14):
+                middle = 0.5 * (low + high)
+                candidate = matrix_from_centered_params(
+                    params * middle,
+                    self.frame_size,
+                )
+                if self._is_feasible(self._zoom_matrix(available_zoom) @ candidate):
+                    low = middle
+                else:
+                    high = middle
+            feasible_fraction = low
+
+        self.correction_fraction = feasible_fraction
         params = centered_params(correction, self.frame_size)
-        low = 0.0
-        high = 1.0
-        for _ in range(14):
-            middle = 0.5 * (low + high)
-            candidate = matrix_from_centered_params(
-                params * middle,
-                self.frame_size,
-            )
-            if self._is_feasible(self._zoom_matrix(available_zoom) @ candidate):
-                low = middle
-            else:
-                high = middle
-        return matrix_from_centered_params(params * low, self.frame_size)
+        return matrix_from_centered_params(
+            params * self.correction_fraction,
+            self.frame_size,
+        )
 
     def _zoom_matrix(self, zoom: float) -> np.ndarray:
         params = np.array([0.0, 0.0, 0.0, log(zoom)], dtype=np.float64)
@@ -621,6 +685,8 @@ class StabilizationResult:
     valid_ratio: float
     motion_ms: float
     warp_ms: float
+    rotation_intent: float
+    correction_fraction: float
     reset: bool = False
 
 
@@ -728,6 +794,8 @@ class VideoStabilizer:
             valid_ratio=valid_ratio,
             motion_ms=motion_ms,
             warp_ms=warp_ms,
+            rotation_intent=self.trajectory.rotation_intent,
+            correction_fraction=self.crop.correction_fraction,
             reset=reset,
         )
 
@@ -752,6 +820,8 @@ class VideoStabilizer:
             valid_ratio=valid_ratio,
             motion_ms=0.0,
             warp_ms=0.0,
+            rotation_intent=0.0,
+            correction_fraction=self.crop.correction_fraction,
             reset=reset,
         )
 

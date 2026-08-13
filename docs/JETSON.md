@@ -19,3 +19,24 @@ For a short end-to-end check after downloading MotionStab:
 ```bash
 make benchmark-quick
 ```
+
+After quality is frozen, run the supplemental prerecorded systems matrix:
+
+```bash
+make benchmark-system
+```
+
+This does not open a camera. It creates controlled 480p, 720p, and 1080p
+variants of one real MotionStab clip, then measures the preferred Nano profile
+with and without output encoding. It includes a one-minute idle-power baseline,
+five repeats, portable peak-memory measurement, and a 30-minute 720p encoded
+thermal soak. The scaled clips are systems workloads only and must not be used
+as native-resolution quality evidence.
+
+For a separately reported locked-clock condition, enable clocks before a second
+run; the command records but never changes clock state itself:
+
+```bash
+sudo jetson_clocks
+make benchmark-system
+```

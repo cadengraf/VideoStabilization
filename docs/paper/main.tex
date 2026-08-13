@@ -181,25 +181,31 @@ are frozen before the final test split.
 \label{fig:pareto}
 \end{figure}
 
-All seven evaluated methods completed all 220 MotionStab videos. The fixed-crop
-Nano configuration achieves 31.9\% independently measured high-frequency path
-reduction at 0.943 mean FOV, compared with 12.7\% at 0.962 FOV for the legacy
-causal implementation. The paired HF-reduction improvement over legacy is 19.2
-percentage points (95\% CI [12.5, 26.6], Holm-adjusted $p=0.0003$), although the
-difference in the conventional FFT stability score is not significant. Balanced
-is statistically indistinguishable from Nano on conventional stability and is
-0.52 points worse on paired HF reduction, so we retain Nano as the fixed-crop
-operating point.
+All seven initial methods and the subsequently frozen low-jitter Nano profile
+completed all 220 MotionStab videos. The original fixed-crop Nano configuration
+achieves 31.9\% independently measured high-frequency path reduction at 0.943
+mean FOV. Increasing its constant crop from 1.06 to 1.08, together with the
+frozen sustained-turn intent update, raises HF reduction to 38.4\% at 0.926 FOV
+and raises conventional stability from 0.431 to 0.437. Relative to the original
+Nano profile, the paired HF improvement is 6.54 percentage points (95\% CI
+[5.70, 7.36], Holm-adjusted $p<0.0001$); the paired stability improvement is
+0.00616 (95\% CI [0.00192, 0.01034]). This is an explicit stability--FOV
+exchange, not a free improvement: mean FOV falls by 0.01740, distortion by
+0.00154, and tile correlation by 0.00174. Balanced is statistically
+indistinguishable from the original Nano profile on conventional stability and
+is 0.52 points worse on paired HF reduction.
 
 The aggressive Orin-quality profile reaches 41.9\% HF reduction and improves
 the conventional stability score over legacy by 0.0118 (95\% CI [0.0066,
 0.0172]). Its mean FOV falls to 0.879, however, with significantly worse global
 distortion and tile correlation. This trade-off is particularly unfavorable on
-QuickRotation: Nano averages $-2.6$\% HF reduction and Orin-quality $-23.9$\%,
-while the paired stable reference remains positive at 10.5\%. Conversely, the
-legacy method fails all 32 Zooming videos and averages $-93.2$\% in that
-category. These results identify rotation-aware correction as the principal
-remaining quality limitation.
+QuickRotation: original Nano averages $-2.6$\%, low-jitter Nano $-4.0$\%, and
+Orin-quality $-23.9$\% HF reduction, while the paired stable reference remains
+positive at 10.5\%. The low-jitter profile remains positive on every Crowd,
+Parallax, Regular, and Zooming video but negative on 42 of 44 QuickRotation
+videos. Conversely, the legacy method fails all 32 Zooming videos and averages
+$-93.2$\% in that category. These results identify rotation-aware correction as
+the principal remaining quality limitation.
 
 TinyStab v6 produces $-3.4$\% mean HF reduction, with negative reduction on all
 220 videos. We therefore retain it as a documented failed learned baseline and

@@ -62,6 +62,8 @@ METRIC_FIELDS = [
     "correction_x",
     "correction_y",
     "correction_angle_rad",
+    "rotation_intent",
+    "correction_fraction",
     "zoom",
     "valid_pixel_ratio",
 ]
@@ -255,6 +257,8 @@ def metric_row(
         "correction_x": f"{correction[0]:.5f}",
         "correction_y": f"{correction[1]:.5f}",
         "correction_angle_rad": f"{correction[2]:.7f}",
+        "rotation_intent": f"{result.rotation_intent:.5f}",
+        "correction_fraction": f"{result.correction_fraction:.5f}",
         "zoom": f"{result.zoom:.6f}",
         "valid_pixel_ratio": f"{result.valid_ratio:.6f}",
     }

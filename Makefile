@@ -3,7 +3,7 @@ VENV := .venv
 VENV_PYTHON := $(VENV)/bin/python
 READY := $(VENV)/.ready
 
-.PHONY: setup dataset demo benchmark benchmark-quick webcam test check clean
+.PHONY: setup dataset demo views benchmark benchmark-quick benchmark-system webcam test check clean
 
 setup: $(READY)
 
@@ -19,6 +19,9 @@ $(READY): Makefile requirements.txt
 demo: setup
 	$(VENV_PYTHON) main.py
 
+views: dataset
+	$(VENV_PYTHON) views.py
+
 dataset: setup
 	$(VENV_PYTHON) dataset.py
 
@@ -28,6 +31,9 @@ benchmark: dataset
 benchmark-quick: dataset
 	JETSONSTAB_QUICK=1 REPEATS=1 MAX_FRAMES=300 SYNTHETIC_FRAMES=240 SOAK_MINUTES=0 \
 		$(VENV_PYTHON) benchmark.py
+
+benchmark-system: dataset
+	$(VENV_PYTHON) system_benchmark.py
 
 webcam: setup
 	$(VENV_PYTHON) webcam.py

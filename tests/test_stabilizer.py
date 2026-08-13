@@ -119,6 +119,42 @@ class SmoothingTests(unittest.TestCase):
         filtered_rms = float(np.sqrt(np.mean(filtered_acceleration**2)))
         self.assertLess(filtered_rms, raw_rms * 0.20)
 
+    def test_rotation_intent_follows_sustained_turn_without_chasing_shake(self):
+        config = StabilizerConfig()
+        frame_size = (640, 360)
+
+        def run(poses):
+            smoother = OneEuroTrajectory(config, frame_size)
+            previous = np.eye(3)
+            raw = []
+            filtered = []
+            intent = []
+            for pose in poses:
+                path = matrix_from_centered_params(pose, frame_size)
+                step = path @ np.linalg.inv(previous)
+                _, raw_pose, smooth_pose = smoother.update(step, 1.0 / 30.0, 0.9)
+                raw.append(raw_pose)
+                filtered.append(smooth_pose)
+                intent.append(smoother.rotation_intent)
+                previous = path
+            return np.asarray(raw), np.asarray(filtered), np.asarray(intent)
+
+        turn = [
+            np.array([0.0, 0.0, np.radians(0.4 * index), 0.0])
+            for index in range(90)
+        ]
+        raw, filtered, intent = run(turn)
+        lag_degrees = abs(np.degrees(raw[-1, 2] - filtered[-1, 2]))
+        self.assertGreater(intent[-1], 0.95)
+        self.assertLess(lag_degrees, 0.5)
+
+        shake = [
+            np.array([0.0, 0.0, np.radians(0.35 if index % 2 else -0.35), 0.0])
+            for index in range(90)
+        ]
+        _, _, intent = run(shake)
+        self.assertLess(float(np.max(intent)), 0.10)
+
 
 class CropTests(unittest.TestCase):
     def test_crop_constrains_correction_to_valid_region(self):
@@ -163,6 +199,25 @@ class CropTests(unittest.TestCase):
         _, _, applied, valid_ratio = crop.update(correction)
         self.assertAlmostEqual(centered_params(applied, (640, 360))[0], 80.0)
         self.assertLess(valid_ratio, 1.0)
+
+    def test_crop_projection_restores_full_correction_when_feasible(self):
+        config = StabilizerConfig()
+        config.crop.adaptive = False
+        config.crop.min_zoom = 1.04
+        crop = AdaptiveCrop(config, (640, 360))
+        excessive = matrix_from_centered_params(
+            np.array([90.0, 0.0, 0.0, 0.0]), (640, 360)
+        )
+        crop.update(excessive)
+        saturated_fraction = crop.correction_fraction
+        self.assertLess(saturated_fraction, 0.5)
+
+        moderate = matrix_from_centered_params(
+            np.array([5.0, 0.0, 0.0, 0.0]), (640, 360)
+        )
+        _, _, _, valid_ratio = crop.update(moderate)
+        self.assertAlmostEqual(crop.correction_fraction, 1.0)
+        self.assertAlmostEqual(valid_ratio, 1.0, places=6)
 
 
 if __name__ == "__main__":

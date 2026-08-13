@@ -32,6 +32,8 @@ METRIC_FIELDS = (
     "correction_x",
     "correction_y",
     "correction_angle_deg",
+    "rotation_intent",
+    "correction_fraction",
     "zoom",
     "valid_pixel_ratio",
     "motion_ms",
@@ -99,7 +101,8 @@ def comparison_frame(
     left = annotate(raw, "INPUT")
     detail = (
         f"zoom {result.zoom:.3f}x | {result.motion.method} | "
-        f"confidence {result.motion.confidence:.2f}"
+        f"confidence {result.motion.confidence:.2f} | turn {result.rotation_intent:.2f} | "
+        f"crop {result.correction_fraction:.2f}"
     )
     right = annotate(stabilized, "JETSONSTAB", detail)
     divider = np.full((size[1], 4, 3), 235, dtype=np.uint8)
@@ -234,6 +237,8 @@ def main() -> int:
                     "correction_x": correction[0],
                     "correction_y": correction[1],
                     "correction_angle_deg": np.degrees(correction[2]),
+                    "rotation_intent": result.rotation_intent,
+                    "correction_fraction": result.correction_fraction,
                     "zoom": result.zoom,
                     "valid_pixel_ratio": result.valid_ratio,
                     "motion_ms": result.motion_ms,

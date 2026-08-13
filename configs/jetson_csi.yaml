@@ -49,10 +49,17 @@ smoothing:
   max_correction_scale: 0.08
   reset_after_failures: 8
   prediction_decay: 0.65
+  rotation_intent_enabled: true
+  rotation_intent_start_dps: 3.0
+  rotation_intent_full_dps: 10.0
+  rotation_intent_translation_start_per_s: 0.45
+  rotation_intent_translation_full_per_s: 1.0
+  rotation_intent_cutoff_hz: 8.0
 
 crop:
-  min_zoom: 1.06
-  adaptive: true
+  # Keep the live profile visually steady instead of varying zoom over time.
+  min_zoom: 1.08
+  adaptive: false
   max_zoom: 1.22
   padding_pixels: 4
   release_rate: 0.025

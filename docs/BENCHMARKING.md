@@ -31,3 +31,15 @@ the identical manifest and passing those outputs through this evaluator.
 Report all repetitions, failures, registration coverage, input/config hashes,
 and the dirty-tree flag. Keep system throughput separate from decode/encode and
 camera delivery.
+
+## Supplemental resolution and encoding study
+
+```bash
+make benchmark-system
+```
+
+This systems-only run uses controlled 480p, 720p, and 1080p scales of the same
+prerecorded real clip. For each resolution it reports an algorithm-only path and
+a path that writes the stabilized output. It also records an idle-power baseline
+so incremental watts and joules per processed frame are not confused with total
+board power. Report the controlled-upscale limitation explicitly.

@@ -13,6 +13,7 @@ from pathlib import Path
 POWER_PATTERN = re.compile(r"(?:VDD_IN|POM_5V_IN)\s+(\d+)(?:mW)?/")
 TEMPERATURE_PATTERN = re.compile(r"[A-Za-z0-9_]+@([0-9.]+)C")
 RSS_PATTERN = re.compile(r"Maximum resident set size \(kbytes\):\s*(\d+)")
+OUTPUT_BACKEND_PATTERN = re.compile(r"^Output .+ via ([^\s]+)$", re.MULTILINE)
 
 
 def parse_args() -> argparse.Namespace:
@@ -35,6 +36,15 @@ def parse_max_rss_mb(path: Path) -> float | None:
         return None
     match = RSS_PATTERN.search(path.read_text(encoding="utf-8", errors="replace"))
     return float(match.group(1)) / 1024.0 if match else None
+
+
+def parse_output_backend(path: Path) -> str:
+    if not path.is_file():
+        return ""
+    match = OUTPUT_BACKEND_PATTERN.search(
+        path.read_text(encoding="utf-8", errors="replace")
+    )
+    return match.group(1) if match else ""
 
 
 def mean(values: list[float]) -> float | None:
@@ -64,6 +74,11 @@ def load_runs(result_dir: Path) -> list[dict[str, object]]:
             {
                 "profile": profile,
                 "run": int(run_id),
+                "resolution": "x".join(str(value) for value in summary.get("resolution", [])),
+                "execution_mode": "encoded" if profile.endswith("-encoded") else "algorithm",
+                "output_backend": parse_output_backend(
+                    summary_path.with_name(f"run-{run_id}.log")
+                ),
                 "frames": summary["frames"],
                 "throughput_fps": summary["throughput_fps"],
                 "acceptance_percent": 100.0 * summary["acceptance_fraction"],
@@ -82,7 +97,9 @@ def load_runs(result_dir: Path) -> list[dict[str, object]]:
     return runs
 
 
-def aggregate(runs: list[dict[str, object]]) -> list[dict[str, object]]:
+def aggregate(
+    runs: list[dict[str, object]], idle_power_w: float | None = None
+) -> list[dict[str, object]]:
     profiles = sorted({str(run["profile"]) for run in runs})
     rows: list[dict[str, object]] = []
     for profile in profiles:
@@ -94,18 +111,40 @@ def aggregate(runs: list[dict[str, object]]) -> list[dict[str, object]]:
         throughput = values("throughput_fps")
         temperatures = values("peak_temperature_c")
         rss = values("max_rss_mb")
+        throughput_mean = mean(throughput)
+        power_mean = mean(values("mean_power_w"))
+        incremental_power = (
+            max(0.0, power_mean - idle_power_w)
+            if power_mean is not None and idle_power_w is not None
+            else None
+        )
         rows.append(
             {
                 "profile": profile,
+                "resolution": selected[0].get("resolution", ""),
+                "execution_mode": selected[0].get("execution_mode", "algorithm"),
+                "output_backend": selected[0].get("output_backend", ""),
                 "runs": len(selected),
-                "throughput_fps_mean": mean(throughput),
+                "throughput_fps_mean": throughput_mean,
                 "throughput_fps_sd": standard_deviation(throughput),
                 "compute_mean_ms": mean(values("compute_mean_ms")),
                 "compute_p95_ms": mean(values("compute_p95_ms")),
                 "acceptance_percent": mean(values("acceptance_percent")),
                 "mean_zoom": mean(values("mean_zoom")),
                 "minimum_valid_pixel_ratio": min(values("minimum_valid_pixel_ratio")),
-                "mean_power_w": mean(values("mean_power_w")),
+                "mean_power_w": power_mean,
+                "idle_power_w": idle_power_w,
+                "incremental_power_w": incremental_power,
+                "board_energy_j_per_frame": (
+                    power_mean / throughput_mean
+                    if power_mean is not None and throughput_mean
+                    else None
+                ),
+                "incremental_energy_j_per_frame": (
+                    incremental_power / throughput_mean
+                    if incremental_power is not None and throughput_mean
+                    else None
+                ),
                 "peak_temperature_c": max(temperatures) if temperatures else None,
                 "max_rss_mb": max(rss) if rss else None,
             }
@@ -124,14 +163,20 @@ def write_csv(path: Path, rows: list[dict[str, object]]) -> None:
 
 def write_markdown(path: Path, rows: list[dict[str, object]]) -> None:
     lines = [
-        "| Profile | Runs | FPS (mean ± SD) | Compute mean/p95 (ms) | Accepted | Zoom | Valid pixels | Power (W) | Peak temp (°C) | Max RSS (MB) |",
-        "|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|",
+        "| Profile | Resolution | Path | Runs | FPS (mean ± SD) | Compute mean/p95 (ms) | Accepted | Zoom | Valid pixels | Power total/incremental (W) | Energy incremental (J/frame) | Peak temp (°C) | Max RSS (MB) |",
+        "|---|---:|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|",
     ]
     for row in rows:
         lines.append(
-            "| {profile} | {runs} | {fps} ± {fps_sd} | {compute}/{compute_p95} | "
-            "{accepted}% | {zoom}× | {valid}% | {power} | {temperature} | {rss} |".format(
+            "| {profile} | {resolution} | {mode} | {runs} | {fps} ± {fps_sd} | {compute}/{compute_p95} | "
+            "{accepted}% | {zoom}× | {valid}% | {power}/{incremental_power} | {energy} | {temperature} | {rss} |".format(
                 profile=row["profile"],
+                resolution=row["resolution"],
+                mode=(
+                    f"{row['execution_mode']} ({row['output_backend']})"
+                    if row["output_backend"]
+                    else row["execution_mode"]
+                ),
                 runs=row["runs"],
                 fps=fmt(row["throughput_fps_mean"]),
                 fps_sd=fmt(row["throughput_fps_sd"]),
@@ -145,6 +190,8 @@ def write_markdown(path: Path, rows: list[dict[str, object]]) -> None:
                     1,
                 ),
                 power=fmt(row["mean_power_w"]),
+                incremental_power=fmt(row["incremental_power_w"]),
+                energy=fmt(row["incremental_energy_j_per_frame"], 4),
                 temperature=fmt(row["peak_temperature_c"], 1),
                 rss=fmt(row["max_rss_mb"], 1),
             )
@@ -158,7 +205,8 @@ def main() -> int:
     runs = load_runs(result_dir)
     if not runs:
         raise SystemExit(f"No runtime summaries found under {result_dir / 'runtime'}")
-    summary = aggregate(runs)
+    idle_power, _ = parse_telemetry(result_dir / "idle-tegrastats.log")
+    summary = aggregate(runs, mean(idle_power))
     write_csv(result_dir / "paper-runs.csv", runs)
     write_csv(result_dir / "paper-summary.csv", summary)
     write_markdown(result_dir / "paper-summary.md", summary)

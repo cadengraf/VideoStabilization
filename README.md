@@ -19,6 +19,15 @@ No flags and no webcam are used. Results appear in `outputs/demo/` as a
 full-resolution stabilized video, side-by-side video, contact sheet, per-frame
 CSV, and JSON summary.
 
+To render representative side-by-side videos from every MotionStab category:
+
+```bash
+make views
+```
+
+Open `outputs/views/CATEGORY/comparison.mp4`. These category views make failure
+cases such as QuickRotation visible instead of hiding them in aggregate scores.
+
 ## Run the real-dataset benchmark
 
 ```bash
@@ -60,8 +69,10 @@ numbers from another paper as a head-to-head result.
 | `make setup` | Create/update the environment |
 | `make dataset` | Download or validate official MotionStab |
 | `python3 main.py` | Stabilize `videos/input.mp4` |
+| `make views` | Render five prerecorded category comparison videos |
 | `make benchmark` | Download data and run the full paper benchmark |
 | `make benchmark-quick` | Short real-dataset systems check |
+| `make benchmark-system` | Prerecorded 480p/720p/1080p Jetson systems study |
 | `make test` | Unit and deterministic synthetic regression tests |
 | `python3 webcam.py` | Explicitly open the default camera |
 
@@ -73,9 +84,20 @@ project virtual environment created by `make setup`.
 JetsonStab uses spatially distributed Shi–Tomasi features, pyramidal optical
 flow, forward/backward consistency, RANSAC, spatial-coverage and residual gates,
 a phase-correlation fallback, composed similarity transforms, timestamp-aware
-causal trajectory filtering, and crop-feasible correction. The crop constraint
+causal trajectory filtering, sustained-rotation intent handling, and
+crop-feasible correction. The crop constraint
 reduces correction when the declared zoom cannot cover the requested warp,
 rather than hiding invalid output with reflected borders.
+
+Deployment profiles use a constant `1.08` crop. This costs about 8% in linear
+field of view, but avoids adaptive-zoom breathing and gives the stabilizer enough
+border budget to remove substantially more ordinary hand-held jitter. Fast,
+deliberate rotations remain a documented failure case rather than being hidden
+by a larger crop.
+
+The complete 220-video result, paired confidence intervals, and category failure
+analysis are recorded in
+[`docs/paper/LOW_JITTER_RESULTS_20260807.md`](docs/paper/LOW_JITTER_RESULTS_20260807.md).
 
 The implementation is CPU/OpenCV and requires no PyTorch model. Strong
 parallax, rolling shutter, extreme rotation, and dominant independently moving
@@ -107,6 +129,8 @@ videos/              ignored user input videos
 main.py               zero-argument video demo
 dataset.py            zero-argument official dataset setup
 benchmark.py          zero-argument paper benchmark
+system_benchmark.py   zero-argument multi-resolution systems benchmark
+views.py              zero-argument category comparison renderer
 webcam.py             explicit camera launcher
 ```
 

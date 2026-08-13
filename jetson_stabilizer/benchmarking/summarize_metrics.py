@@ -70,9 +70,18 @@ def summarize(path: Path, width: int, height: int):
     confidence = numeric("confidence")[attempted]
     dropped = numeric("dropped_since_previous")
     fps = numeric("fps")
+    rotation_intent = (
+        numeric("rotation_intent") if "rotation_intent" in rows[0] else np.zeros(len(rows))
+    )
+    correction_fraction = (
+        numeric("correction_fraction")
+        if "correction_fraction" in rows[0]
+        else np.ones(len(rows))
+    )
 
     return {
         "frames": len(rows),
+        "resolution": [width, height],
         "throughput_fps": float(fps[-1]),
         "acceptance_fraction": float(np.mean(accepted)) if len(accepted) else 0.0,
         "rejection_fraction": float(1.0 - np.mean(accepted))
@@ -83,6 +92,10 @@ def summarize(path: Path, width: int, height: int):
             np.mean(confidence[accepted > 0]) if np.any(accepted > 0) else 0.0
         ),
         "total_capture_drops": int(np.sum(dropped)),
+        "rotation_intent": {
+            "mean": float(np.mean(rotation_intent)),
+            "active_fraction": float(np.mean(rotation_intent >= 0.5)),
+        },
         "trajectory_diagnostic": {
             "raw_hf_pixel_equivalent": raw_equivalent,
             "output_hf_pixel_equivalent": output_equivalent,
@@ -103,6 +116,8 @@ def summarize(path: Path, width: int, height: int):
             else 0.0,
             "mean_valid_pixel_ratio": float(np.mean(valid)),
             "minimum_valid_pixel_ratio": float(np.min(valid)),
+            "mean_correction_fraction": float(np.mean(correction_fraction)),
+            "p05_correction_fraction": percentile(correction_fraction, 5),
         },
         "timing_ms": {
             "latency_p50": percentile(latency, 50),

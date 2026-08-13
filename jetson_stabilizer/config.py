@@ -62,11 +62,17 @@ class SmoothingConfig:
     max_correction_scale: float = 0.08
     reset_after_failures: int = 8
     prediction_decay: float = 0.65
+    rotation_intent_enabled: bool = True
+    rotation_intent_start_dps: float = 3.0
+    rotation_intent_full_dps: float = 10.0
+    rotation_intent_translation_start_per_s: float = 0.45
+    rotation_intent_translation_full_per_s: float = 1.0
+    rotation_intent_cutoff_hz: float = 8.0
 
 
 @dataclass
 class CropConfig:
-    min_zoom: float = 1.06
+    min_zoom: float = 1.08
     adaptive: bool = True
     max_zoom: float = 1.22
     padding_pixels: float = 4.0
@@ -155,6 +161,25 @@ def validate_config(config: StabilizerConfig) -> None:
         raise ValueError("smoothing.confidence_floor must be in [0, 1]")
     if not 0.0 <= smoothing.prediction_decay <= 1.0:
         raise ValueError("smoothing.prediction_decay must be in [0, 1]")
+    if smoothing.rotation_intent_start_dps < 0:
+        raise ValueError("smoothing.rotation_intent_start_dps must be nonnegative")
+    if smoothing.rotation_intent_full_dps <= smoothing.rotation_intent_start_dps:
+        raise ValueError(
+            "smoothing.rotation_intent_full_dps must exceed rotation_intent_start_dps"
+        )
+    if smoothing.rotation_intent_translation_start_per_s < 0:
+        raise ValueError(
+            "smoothing.rotation_intent_translation_start_per_s must be nonnegative"
+        )
+    if (
+        smoothing.rotation_intent_translation_full_per_s
+        <= smoothing.rotation_intent_translation_start_per_s
+    ):
+        raise ValueError(
+            "smoothing.rotation_intent_translation_full_per_s must exceed its start"
+        )
+    if smoothing.rotation_intent_cutoff_hz <= 0:
+        raise ValueError("smoothing.rotation_intent_cutoff_hz must be positive")
 
     if crop.min_zoom < 1.0 or crop.max_zoom < crop.min_zoom:
         raise ValueError("Crop zoom must satisfy 1 <= min_zoom <= max_zoom")

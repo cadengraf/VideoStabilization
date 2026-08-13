@@ -16,6 +16,10 @@ ablations:
     smoothing:
       responsiveness: 0.0
 
+  no_rotation_intent:
+    smoothing:
+      rotation_intent_enabled: false
+
   no_crop_projection:
     crop:
       constrain_correction: false
