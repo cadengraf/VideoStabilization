@@ -82,6 +82,26 @@ class CropConfig:
 
 
 @dataclass
+class RiskConfig:
+    """Causal safeguard for globally coherent correction attenuation."""
+
+    enabled: bool = False
+    minimum_turn_intent: float = 0.30
+    acceleration_floor_px: float = 0.35
+    excess_acceleration_scale: float = 1.0
+    projection_pressure_weight: float = 0.75
+    full_strength_score: float = 0.15
+    score_attack_rate: float = 0.15
+    score_release_rate: float = 0.03
+    velocity_weight: float = 0.30
+    retention_weight: float = 0.04
+    minimum_retention: float = 0.0
+    attack_rate: float = 0.03
+    release_rate: float = 0.015
+    grid_steps: int = 11
+
+
+@dataclass
 class RuntimeConfig:
     preview: bool = True
     side_by_side: bool = True
@@ -102,6 +122,7 @@ class StabilizerConfig:
     motion: MotionConfig = field(default_factory=MotionConfig)
     smoothing: SmoothingConfig = field(default_factory=SmoothingConfig)
     crop: CropConfig = field(default_factory=CropConfig)
+    risk: RiskConfig = field(default_factory=RiskConfig)
     runtime: RuntimeConfig = field(default_factory=RuntimeConfig)
 
 
@@ -110,6 +131,7 @@ _SECTIONS = {
     "motion": MotionConfig,
     "smoothing": SmoothingConfig,
     "crop": CropConfig,
+    "risk": RiskConfig,
     "runtime": RuntimeConfig,
 }
 
@@ -128,6 +150,7 @@ def validate_config(config: StabilizerConfig) -> None:
     motion = config.motion
     smoothing = config.smoothing
     crop = config.crop
+    risk = config.risk
     runtime = config.runtime
 
     if capture.backend not in {
@@ -187,6 +210,26 @@ def validate_config(config: StabilizerConfig) -> None:
         raise ValueError("crop.release_rate must be in (0, 1]")
     if crop.border_mode not in {"reflect", "replicate", "constant"}:
         raise ValueError("crop.border_mode must be reflect, replicate, or constant")
+    if not 0.0 <= risk.minimum_turn_intent < 1.0:
+        raise ValueError("risk.minimum_turn_intent must be in [0, 1)")
+    if risk.acceleration_floor_px <= 0 or risk.excess_acceleration_scale <= 0:
+        raise ValueError("risk acceleration parameters must be positive")
+    if risk.projection_pressure_weight < 0:
+        raise ValueError("risk.projection_pressure_weight must be nonnegative")
+    if risk.full_strength_score <= 0:
+        raise ValueError("risk.full_strength_score must be positive")
+    if not 0.0 < risk.score_attack_rate <= 1.0:
+        raise ValueError("risk.score_attack_rate must be in (0, 1]")
+    if not 0.0 < risk.score_release_rate <= 1.0:
+        raise ValueError("risk.score_release_rate must be in (0, 1]")
+    if risk.velocity_weight < 0 or risk.retention_weight < 0:
+        raise ValueError("risk objective weights must be nonnegative")
+    if not 0.0 <= risk.minimum_retention <= 1.0:
+        raise ValueError("risk.minimum_retention must be in [0, 1]")
+    if not 0.0 < risk.attack_rate <= 1.0 or not 0.0 < risk.release_rate <= 1.0:
+        raise ValueError("risk attack/release rates must be in (0, 1]")
+    if risk.grid_steps < 3:
+        raise ValueError("risk.grid_steps must be at least 3")
     if runtime.interpolation not in {"linear", "lanczos"}:
         raise ValueError("runtime.interpolation must be linear or lanczos")
     if runtime.output_backend not in {"auto", "opencv", "gstreamer"}:
@@ -221,3 +264,25 @@ def load_config(path: str | Path | None = None) -> StabilizerConfig:
 
 def config_dict(config: StabilizerConfig) -> Dict[str, Any]:
     return asdict(config)
+
+
+def apply_overrides(
+    config: StabilizerConfig, overrides: list[str] | tuple[str, ...]
+) -> StabilizerConfig:
+    """Apply typed ``section.key=value`` research overrides and revalidate."""
+    for specification in overrides:
+        if "=" not in specification or "." not in specification.split("=", 1)[0]:
+            raise ValueError(
+                f"Expected section.key=value override, got {specification!r}"
+            )
+        target, raw_value = specification.split("=", 1)
+        section_name, key = target.split(".", 1)
+        if section_name not in _SECTIONS:
+            raise ValueError(f"Unknown config section in override: {section_name!r}")
+        section = getattr(config, section_name)
+        if key not in section.__dataclass_fields__:
+            raise ValueError(f"Unknown config override: {target!r}")
+        value = yaml.safe_load(raw_value)
+        setattr(section, key, value)
+    validate_config(config)
+    return config

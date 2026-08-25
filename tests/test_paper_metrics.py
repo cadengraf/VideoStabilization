@@ -8,11 +8,30 @@ from jetson_stabilizer.benchmarking.paper_metrics import (
     IndependentHomographyEstimator,
     fov_and_distortion,
     geometric_coverage,
+    high_frequency_path_components,
     stability_score,
 )
 
 
 class PaperMetricGeometryTests(unittest.TestCase):
+    def test_frequency_components_separate_translation_and_rotation(self):
+        samples = np.arange(120, dtype=np.float64)
+        translation = np.column_stack(
+            [np.sin(samples), np.zeros_like(samples), np.zeros_like(samples)]
+        )
+        translation_rms, rotation_rms = high_frequency_path_components(
+            translation, 30.0
+        )
+        self.assertGreater(translation_rms, 0.1)
+        self.assertAlmostEqual(rotation_rms, 0.0)
+
+        rotation = np.column_stack(
+            [np.zeros_like(samples), np.zeros_like(samples), np.sin(samples)]
+        )
+        translation_rms, rotation_rms = high_frequency_path_components(rotation, 30.0)
+        self.assertAlmostEqual(translation_rms, 0.0)
+        self.assertGreater(rotation_rms, 0.01)
+
     def test_similarity_fov_and_distortion(self):
         angle = np.radians(7.0)
         zoom = 1.10

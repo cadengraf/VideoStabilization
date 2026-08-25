@@ -30,6 +30,18 @@ def parse_args():
     parser.add_argument("--output-json", default="")
     parser.add_argument("--moving-foreground", action="store_true")
     parser.add_argument(
+        "--stress-profile",
+        choices=("none", "blur", "parallax", "rolling-shutter", "feature-loss", "crop-saturation", "combined"),
+        default="none",
+        help="deterministic image-formation stress applied after camera motion",
+    )
+    parser.add_argument(
+        "--motion-profile",
+        choices=("handheld", "quick-rotation"),
+        default="handheld",
+        help="deterministic camera-intent trajectory",
+    )
+    parser.add_argument(
         "--check",
         action="store_true",
         help="fail if deterministic regression thresholds are not met",
@@ -61,7 +73,21 @@ def make_texture(width: int, height: int, rng: np.random.Generator) -> np.ndarra
     return frame
 
 
-def intended_pose(index: int) -> np.ndarray:
+def intended_pose(index: int, motion_profile: str = "handheld") -> np.ndarray:
+    if motion_profile == "quick-rotation":
+        # Two deliberate 15 degree/s turns with stationary intervals. Abrupt
+        # starts and stops expose angular lag and crop-projection chatter.
+        if index < 30:
+            angle_degrees = 0.0
+        elif index < 90:
+            angle_degrees = 0.5 * (index - 30)
+        elif index < 120:
+            angle_degrees = 30.0
+        elif index < 180:
+            angle_degrees = 30.0 - 0.5 * (index - 120)
+        else:
+            angle_degrees = 0.0
+        return np.array([0.0, 0.0, np.radians(angle_degrees), 0.0])
     return np.array(
         [
             0.32 * index + 4.0 * np.sin(index / 43.0),
@@ -72,8 +98,12 @@ def intended_pose(index: int) -> np.ndarray:
     )
 
 
-def camera_pose(index: int, rng: np.random.Generator) -> np.ndarray:
-    intended = intended_pose(index)
+def camera_pose(
+    index: int,
+    rng: np.random.Generator,
+    motion_profile: str = "handheld",
+) -> np.ndarray:
+    intended = intended_pose(index, motion_profile)
     if index == 0:
         return intended
     shake = np.array(
@@ -109,12 +139,98 @@ def add_foreground(frame: np.ndarray, index: int) -> None:
     )
 
 
+def apply_stress(
+    frame: np.ndarray,
+    texture: np.ndarray,
+    path: np.ndarray,
+    index: int,
+    stress_profile: str,
+) -> np.ndarray:
+    """Apply deterministic non-global effects without changing camera truth."""
+    if stress_profile == "none":
+        return frame
+    result = frame.copy()
+    profiles = (
+        ("blur", "parallax", "rolling-shutter", "feature-loss")
+        if stress_profile == "combined"
+        else (stress_profile,)
+    )
+    height, width = result.shape[:2]
+
+    if "parallax" in profiles:
+        local = path.copy()
+        local[0, 2] += 9.0 * np.sin(index / 5.0)
+        local[1, 2] += 4.0 * np.cos(index / 8.0)
+        layer = cv2.warpAffine(
+            texture,
+            local[:2].astype(np.float32),
+            (width, height),
+            flags=cv2.INTER_LINEAR,
+            borderMode=cv2.BORDER_REFLECT_101,
+        )
+        mask = np.zeros((height, width), dtype=np.uint8)
+        cv2.ellipse(
+            mask,
+            (width // 2, height // 2),
+            (width // 4, height // 3),
+            0,
+            0,
+            360,
+            255,
+            -1,
+        )
+        mask = cv2.GaussianBlur(mask, (21, 21), 0).astype(np.float32) / 255.0
+        result = (
+            result.astype(np.float32) * (1.0 - mask[..., None])
+            + layer.astype(np.float32) * mask[..., None]
+        ).astype(np.uint8)
+
+    if "rolling-shutter" in profiles:
+        y, x = np.indices((height, width), dtype=np.float32)
+        row = y / max(height - 1, 1) - 0.5
+        amplitude = 7.0 * np.sin(index / 4.5)
+        map_x = x + amplitude * row
+        map_y = y + 1.5 * np.cos(index / 6.0) * row
+        result = cv2.remap(
+            result,
+            map_x,
+            map_y,
+            cv2.INTER_LINEAR,
+            borderMode=cv2.BORDER_REFLECT_101,
+        )
+
+    if "feature-loss" in profiles:
+        left = int(width * (0.05 + 0.12 * (1.0 + np.sin(index / 13.0))))
+        right = min(width, left + int(width * 0.48))
+        region = result[:, left:right]
+        if region.size:
+            region = cv2.GaussianBlur(region, (31, 31), 9.0)
+            flat = np.full_like(region, int(80 + 20 * np.sin(index / 17.0)))
+            result[:, left:right] = cv2.addWeighted(region, 0.25, flat, 0.75, 0.0)
+
+    if "blur" in profiles:
+        length = 7 + 2 * (index % 4)
+        kernel = np.zeros((length, length), dtype=np.float32)
+        kernel[length // 2, :] = 1.0 / length
+        result = cv2.filter2D(result, -1, kernel)
+    return result
+
+
 def high_frequency_rms(poses: np.ndarray) -> np.ndarray:
     acceleration = np.diff(poses, n=2, axis=0)
     return np.sqrt(np.mean(acceleration * acceleration, axis=0))
 
 
-def run_benchmark(config, frame_count, width, height, seed, moving_foreground):
+def run_benchmark(
+    config,
+    frame_count,
+    width,
+    height,
+    seed,
+    moving_foreground,
+    motion_profile="handheld",
+    stress_profile="none",
+):
     config = deepcopy(config)
     cv2.setNumThreads(config.runtime.cv_threads)
     config.capture.width = width
@@ -131,12 +247,26 @@ def run_benchmark(config, frame_count, width, height, seed, moving_foreground):
     accepted = 0
     fallback = 0
     valid_ratios = []
+    rotation_intents = []
+    correction_fractions = []
+    risk_active = []
+    risk_scores = []
+    risk_retentions = []
     previous_path = np.eye(3)
     start = perf_counter()
 
     for index in range(frame_count):
-        pose = camera_pose(index, rng)
-        intended_poses.append(intended_pose(index))
+        pose = camera_pose(index, rng, motion_profile)
+        if stress_profile == "crop-saturation":
+            pose = pose + np.array(
+                [
+                    17.0 * np.sin(index * 1.31),
+                    11.0 * np.sin(index * 1.73),
+                    np.radians(0.9 * np.sin(index * 1.17)),
+                    0.0,
+                ]
+            )
+        intended_poses.append(intended_pose(index, motion_profile))
         path = matrix_from_centered_params(pose, frame_size)
         frame = cv2.warpAffine(
             texture,
@@ -145,13 +275,20 @@ def run_benchmark(config, frame_count, width, height, seed, moving_foreground):
             flags=cv2.INTER_LINEAR,
             borderMode=cv2.BORDER_REFLECT_101,
         )
+        frame = apply_stress(frame, texture, path, index, stress_profile)
         if moving_foreground:
             add_foreground(frame, index)
         result = stabilizer.process(frame, 1.0 / config.capture.fps)
         effective_path = result.correction @ path
+        effective_pose = centered_params(effective_path, frame_size)
         raw_poses.append(pose)
-        stabilized_poses.append(centered_params(effective_path, frame_size))
+        stabilized_poses.append(effective_pose)
         valid_ratios.append(result.valid_ratio)
+        rotation_intents.append(result.rotation_intent)
+        correction_fractions.append(result.correction_fraction)
+        risk_active.append(result.risk_active)
+        risk_scores.append(result.risk_score)
+        risk_retentions.append(result.risk_retention)
 
         if index > 0:
             true_step = path @ np.linalg.inv(previous_path)
@@ -184,10 +321,37 @@ def run_benchmark(config, frame_count, width, height, seed, moving_foreground):
     endpoint_pan_lag = float(
         np.linalg.norm(stabilized_poses[-1, :2] - intended_poses[-1, :2])
     )
+    intended_rotation_steps = np.diff(intended_poses[:, 2])
+    output_rotation_steps = np.diff(stabilized_poses[:, 2])
+    active_rotation = np.abs(intended_rotation_steps) >= np.radians(0.1)
+    rotation_denominator = float(
+        np.dot(intended_rotation_steps[active_rotation], intended_rotation_steps[active_rotation])
+    )
+    deliberate_rotation_gain = (
+        float(
+            np.dot(
+                output_rotation_steps[active_rotation],
+                intended_rotation_steps[active_rotation],
+            )
+            / rotation_denominator
+        )
+        if rotation_denominator > 1e-12
+        else 1.0
+    )
+    rotation_lag_degrees = np.degrees(
+        np.abs(stabilized_poses[:, 2] - intended_poses[:, 2])
+    )
+    deliberate_pan_velocity_gain = (
+        float(output_velocity / intended_velocity)
+        if abs(intended_velocity) > 1e-6
+        else 1.0
+    )
     return {
         "frames": frame_count,
         "resolution": [width, height],
         "moving_foreground": moving_foreground,
+        "motion_profile": motion_profile,
+        "stress_profile": stress_profile,
         "processing_fps": frame_count / max(elapsed, 1e-9),
         "accepted_fraction": accepted / max(frame_count - 1, 1),
         "phase_fallback_fraction": fallback / max(frame_count - 1, 1),
@@ -201,10 +365,20 @@ def run_benchmark(config, frame_count, width, height, seed, moving_foreground):
             100.0
             * (1.0 - stabilized_pixel_equivalent / max(raw_pixel_equivalent, 1e-9))
         ),
-        "deliberate_pan_velocity_gain": float(
-            output_velocity / max(abs(intended_velocity), 1e-9)
-        ),
+        "deliberate_pan_velocity_gain": deliberate_pan_velocity_gain,
         "endpoint_pan_lag_px": endpoint_pan_lag,
+        "deliberate_rotation_gain": deliberate_rotation_gain,
+        "rotation_lag_p95_deg": float(np.percentile(rotation_lag_degrees, 95)),
+        "rotation_lag_max_deg": float(np.max(rotation_lag_degrees)),
+        "rotation_intent_active_fraction": float(
+            np.mean(np.asarray(rotation_intents) >= 0.5)
+        ),
+        "crop_projection_active_fraction": float(
+            np.mean(np.asarray(correction_fractions) < 0.999)
+        ),
+        "risk_activation_fraction": float(np.mean(risk_active)),
+        "risk_score_p95": float(np.percentile(risk_scores, 95)),
+        "risk_retention_p05": float(np.percentile(risk_retentions, 5)),
         "raw_translation_acceleration_rms_px": float(np.hypot(raw_hf[0], raw_hf[1])),
         "stabilized_translation_acceleration_rms_px": float(
             np.hypot(stabilized_hf[0], stabilized_hf[1])
@@ -226,6 +400,8 @@ def main():
         args.height,
         args.seed,
         args.moving_foreground,
+        args.motion_profile,
+        args.stress_profile,
     )
     output = json.dumps(result, indent=2)
     print(output)
@@ -235,29 +411,59 @@ def main():
         path.write_text(output + "\n", encoding="utf-8")
     if args.check:
         failures = []
+        minimum_acceptance = 0.65 if args.stress_profile != "none" else 0.90
         checks = [
-            (result["accepted_fraction"] >= 0.90, "accepted_fraction < 0.90"),
             (
-                result["motion_translation_mae_px"] <= 1.0,
-                "motion_translation_mae_px > 1.0",
+                result["accepted_fraction"] >= minimum_acceptance,
+                f"accepted_fraction < {minimum_acceptance:.2f}",
             ),
             (
-                result["motion_rotation_mae_deg"] <= 0.20,
-                "motion_rotation_mae_deg > 0.20",
+                result["motion_translation_mae_px"] <= (
+                    4.0 if args.stress_profile != "none" else 1.0
+                ),
+                "motion_translation_mae_px exceeds profile limit",
             ),
             (
-                result["shake_reduction_percent"] >= 70.0,
-                "shake_reduction_percent < 70",
+                result["motion_rotation_mae_deg"] <= (
+                    0.8 if args.stress_profile != "none" else 0.20
+                ),
+                "motion_rotation_mae_deg exceeds profile limit",
             ),
             (
                 result["minimum_valid_pixel_ratio"] >= 0.999,
                 "minimum_valid_pixel_ratio < 0.999",
             ),
-            (
-                0.75 <= result["deliberate_pan_velocity_gain"] <= 1.25,
-                "deliberate_pan_velocity_gain outside [0.75, 1.25]",
-            ),
         ]
+        if args.motion_profile == "quick-rotation":
+            checks.extend(
+                [
+                    (
+                        result["shake_reduction_percent"] >= 50.0,
+                        "shake_reduction_percent < 50",
+                    ),
+                    (
+                        0.70 <= result["deliberate_rotation_gain"] <= 1.30,
+                        "deliberate_rotation_gain outside [0.70, 1.30]",
+                    ),
+                    (
+                        result["rotation_lag_p95_deg"] <= 5.0,
+                        "rotation_lag_p95_deg > 5.0",
+                    ),
+                ]
+            )
+        else:
+            checks.extend(
+                [
+                    (
+                        result["shake_reduction_percent"] >= 70.0,
+                        "shake_reduction_percent < 70",
+                    ),
+                    (
+                        0.75 <= result["deliberate_pan_velocity_gain"] <= 1.25,
+                        "deliberate_pan_velocity_gain outside [0.75, 1.25]",
+                    ),
+                ]
+            )
         failures.extend(message for passed, message in checks if not passed)
         if failures:
             raise SystemExit("synthetic regression failed: " + "; ".join(failures))

@@ -34,6 +34,9 @@ METRIC_FIELDS = (
     "correction_angle_deg",
     "rotation_intent",
     "correction_fraction",
+    "risk_active",
+    "risk_score",
+    "risk_retention",
     "zoom",
     "valid_pixel_ratio",
     "motion_ms",
@@ -102,7 +105,8 @@ def comparison_frame(
     detail = (
         f"zoom {result.zoom:.3f}x | {result.motion.method} | "
         f"confidence {result.motion.confidence:.2f} | turn {result.rotation_intent:.2f} | "
-        f"crop {result.correction_fraction:.2f}"
+        f"crop {result.correction_fraction:.2f} | "
+        f"risk {result.risk_retention:.2f}"
     )
     right = annotate(stabilized, "JETSONSTAB", detail)
     divider = np.full((size[1], 4, 3), 235, dtype=np.uint8)
@@ -199,6 +203,9 @@ def main() -> int:
     motion_times: list[float] = []
     warp_times: list[float] = []
     processing_times: list[float] = []
+    risk_active: list[bool] = []
+    risk_scores: list[float] = []
+    risk_retentions: list[float] = []
     frame_index = 0
     run_start = perf_counter()
     metrics_file = metrics_path.open("w", newline="", encoding="utf-8")
@@ -239,6 +246,9 @@ def main() -> int:
                     "correction_angle_deg": np.degrees(correction[2]),
                     "rotation_intent": result.rotation_intent,
                     "correction_fraction": result.correction_fraction,
+                    "risk_active": int(result.risk_active),
+                    "risk_score": result.risk_score,
+                    "risk_retention": result.risk_retention,
                     "zoom": result.zoom,
                     "valid_pixel_ratio": result.valid_ratio,
                     "motion_ms": result.motion_ms,
@@ -251,6 +261,9 @@ def main() -> int:
             motion_times.append(result.motion_ms)
             warp_times.append(result.warp_ms)
             processing_times.append(processing_ms)
+            risk_active.append(result.risk_active)
+            risk_scores.append(result.risk_score)
+            risk_retentions.append(result.risk_retention)
             frame_index += 1
             if frame_index % 100 == 0:
                 print(f"Rendered {frame_index} frames...", flush=True)
@@ -282,6 +295,9 @@ def main() -> int:
             "motion_ms_p95": percentile(motion_times, 95),
             "warp_ms_p50": percentile(warp_times, 50),
             "warp_ms_p95": percentile(warp_times, 95),
+            "risk_activation_percent": 100.0 * float(np.mean(risk_active)),
+            "risk_score_p95": percentile(risk_scores, 95),
+            "risk_retention_p05": percentile(risk_retentions, 5),
         },
         "outputs": {
             "stabilized_video": str(stabilized_path),

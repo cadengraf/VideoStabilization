@@ -14,6 +14,7 @@ from __future__ import annotations
 import argparse
 import csv
 import json
+from concurrent.futures import ProcessPoolExecutor, as_completed
 from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Optional
@@ -41,6 +42,8 @@ RESULT_FIELDS = [
     "input_stability_score",
     "reference_stability_score",
     "independent_hf_reduction_percent",
+    "translation_hf_reduction_percent",
+    "rotation_hf_reduction_percent",
     "fov_ratio_mean",
     "fov_ratio_p05",
     "distortion_score_min",
@@ -56,6 +59,8 @@ SUMMARY_METRICS = [
     "input_stability_score",
     "reference_stability_score",
     "independent_hf_reduction_percent",
+    "translation_hf_reduction_percent",
+    "rotation_hf_reduction_percent",
     "fov_ratio_mean",
     "fov_ratio_p05",
     "distortion_score_min",
@@ -235,10 +240,12 @@ def stability_score(path: Optional[np.ndarray]) -> float:
     )
 
 
-def high_frequency_path_rms(path: Optional[np.ndarray], fps: float) -> float:
-    """High-pass path RMS used only as a clearly named secondary diagnostic."""
+def high_frequency_residual(
+    path: Optional[np.ndarray], fps: float
+) -> Optional[np.ndarray]:
+    """Return the high-pass path residual used by diagnostic metrics."""
     if path is None or len(path) < 12:
-        return float("nan")
+        return None
     radius = max(2, round(max(fps, 1.0) * 0.5))
     x = np.arange(-radius, radius + 1, dtype=np.float64)
     sigma = max(radius / 2.5, 1.0)
@@ -248,7 +255,26 @@ def high_frequency_path_rms(path: Optional[np.ndarray], fps: float) -> float:
     for axis in range(path.shape[1]):
         padded = np.pad(path[:, axis], radius, mode="reflect")
         smooth[:, axis] = np.convolve(padded, kernel, mode="valid")
-    residual = path - smooth
+    return path - smooth
+
+
+def high_frequency_path_components(
+    path: Optional[np.ndarray], fps: float
+) -> tuple[float, float]:
+    """Return translation and edge-equivalent rotation RMS separately."""
+    residual = high_frequency_residual(path, fps)
+    if residual is None:
+        return float("nan"), float("nan")
+    translation = float(np.sqrt(np.mean(np.sum(residual[:, :2] ** 2, axis=1))))
+    rotation = float(np.sqrt(np.mean((residual[:, 2] * 0.5) ** 2)))
+    return translation, rotation
+
+
+def high_frequency_path_rms(path: Optional[np.ndarray], fps: float) -> float:
+    """High-pass path RMS used only as a clearly named secondary diagnostic."""
+    residual = high_frequency_residual(path, fps)
+    if residual is None:
+        return float("nan")
     # Rotation is converted to an approximate normalized edge displacement.
     equivalent = np.column_stack([residual[:, :2], residual[:, 2] * 0.5])
     return float(np.sqrt(np.mean(np.sum(equivalent * equivalent, axis=1))))
@@ -421,6 +447,12 @@ def evaluate_triplet(
     reference_path_values = camera_path(temporal_reference, input_size)
     input_hf = high_frequency_path_rms(input_path_values, fps)
     output_hf = high_frequency_path_rms(output_path_values, fps)
+    input_translation_hf, input_rotation_hf = high_frequency_path_components(
+        input_path_values, fps
+    )
+    output_translation_hf, output_rotation_hf = high_frequency_path_components(
+        output_path_values, fps
+    )
     reduction = (
         100.0 * (1.0 - output_hf / max(input_hf, 1e-12))
         if np.isfinite(input_hf) and np.isfinite(output_hf)
@@ -439,6 +471,12 @@ def evaluate_triplet(
         "input_stability_score": stability_score(input_path_values),
         "reference_stability_score": stability_score(reference_path_values),
         "independent_hf_reduction_percent": float(reduction),
+        "translation_hf_reduction_percent": float(
+            100.0 * (1.0 - output_translation_hf / max(input_translation_hf, 1e-12))
+        ),
+        "rotation_hf_reduction_percent": float(
+            100.0 * (1.0 - output_rotation_hf / max(input_rotation_hf, 1e-12))
+        ),
         "fov_ratio_mean": float(np.nanmean(fov_values)) if fov_values else float("nan"),
         "fov_ratio_p05": float(np.nanpercentile(fov_values, 5)) if fov_values else float("nan"),
         "distortion_score_min": float(np.nanmin(distortion_values)) if distortion_values else float("nan"),
@@ -464,6 +502,17 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--limit", type=int, default=0, help="evaluate only the first N rows")
     parser.add_argument("--spatial-stride", type=int, default=1)
     parser.add_argument("--estimate-width", type=int, default=640)
+    parser.add_argument(
+        "--workers",
+        type=int,
+        default=1,
+        help="independent video-evaluation processes (default: 1)",
+    )
+    parser.add_argument(
+        "--skip-reference",
+        action="store_true",
+        help="skip paired-reference temporal registration for diagnostic runs",
+    )
     parser.add_argument(
         "--resume", action=argparse.BooleanOptionalAction, default=True,
         help="checkpoint each video and reuse successful rows (default: true)",
@@ -524,6 +573,47 @@ def write_per_video(path: Path, rows: list[dict]) -> None:
     temporary.replace(path)
 
 
+def evaluate_entry(
+    entry: dict[str, str],
+    method: str,
+    manifest_parent: Path,
+    config: EvaluatorConfig,
+    max_frames: int,
+    skip_reference: bool,
+    fail_fast: bool,
+) -> dict:
+    cv2.setNumThreads(1)
+    row = {
+        "id": entry["id"],
+        "split": entry["split"],
+        "category": entry["category"],
+        "method": method or entry.get("method", "unknown"),
+        "input": entry["input"],
+        "output": entry["output"],
+        "reference": entry.get("reference", ""),
+        "status": "ok",
+        "error": "",
+    }
+    try:
+        row.update(
+            evaluate_triplet(
+                _resolve(entry["input"], manifest_parent),
+                _resolve(entry["output"], manifest_parent),
+                None
+                if skip_reference
+                else _resolve(entry.get("reference", ""), manifest_parent),
+                config,
+                max_frames,
+            )
+        )
+    except Exception as error:
+        if fail_fast:
+            raise
+        row["status"] = "failed"
+        row["error"] = str(error)
+    return row
+
+
 def main() -> None:
     args = parse_args()
     manifest = Path(args.manifest).resolve()
@@ -538,6 +628,8 @@ def main() -> None:
         entries = [row for row in entries if row["split"] == args.split]
     if args.limit:
         entries = entries[: args.limit]
+    if args.workers < 1:
+        raise ValueError("--workers must be positive")
     config = EvaluatorConfig(
         estimate_width=args.estimate_width,
         spatial_stride=max(args.spatial_stride, 1),
@@ -553,43 +645,44 @@ def main() -> None:
         if existing:
             print(f"Resuming with {len(existing)} successful videos", flush=True)
     results_by_id = dict(existing)
+    pending = [
+        (index, entry)
+        for index, entry in enumerate(entries, start=1)
+        if entry["id"] not in existing
+    ]
     for index, entry in enumerate(entries, start=1):
         if entry["id"] in existing:
             print(f"[{index}/{len(entries)}] {entry['id']} (cached)", flush=True)
-            continue
-        print(f"[{index}/{len(entries)}] {entry['id']}", flush=True)
-        row = {
-            "id": entry["id"],
-            "split": entry["split"],
-            "category": entry["category"],
-            "method": args.method or entry.get("method", "unknown"),
-            "input": entry["input"],
-            "output": entry["output"],
-            "reference": entry.get("reference", ""),
-            "status": "ok",
-            "error": "",
-        }
-        try:
-            row.update(
-                evaluate_triplet(
-                    _resolve(entry["input"], manifest.parent),
-                    _resolve(entry["output"], manifest.parent),
-                    _resolve(entry.get("reference", ""), manifest.parent),
-                    config,
-                    args.max_frames,
-                )
-            )
-        except Exception as error:
-            row["status"] = "failed"
-            row["error"] = str(error)
-            if args.fail_fast:
-                raise
-        results_by_id[entry["id"]] = row
+
+    def checkpoint(row: dict, index: int) -> None:
+        print(f"[{index}/{len(entries)}] {row['id']}", flush=True)
+        results_by_id[row["id"]] = row
         checkpoint_rows = [
             results_by_id[candidate["id"]]
-            for candidate in entries if candidate["id"] in results_by_id
+            for candidate in entries
+            if candidate["id"] in results_by_id
         ]
         write_per_video(per_video, checkpoint_rows)
+
+    arguments = (
+        args.method,
+        manifest.parent,
+        config,
+        args.max_frames,
+        args.skip_reference,
+        args.fail_fast,
+    )
+    if args.workers == 1:
+        for index, entry in pending:
+            checkpoint(evaluate_entry(entry, *arguments), index)
+    else:
+        with ProcessPoolExecutor(max_workers=args.workers) as executor:
+            futures = {
+                executor.submit(evaluate_entry, entry, *arguments): index
+                for index, entry in pending
+            }
+            for future in as_completed(futures):
+                checkpoint(future.result(), futures[future])
     rows = [results_by_id[entry["id"]] for entry in entries if entry["id"] in results_by_id]
     write_per_video(per_video, rows)
     summary = summarize(rows)
@@ -598,6 +691,8 @@ def main() -> None:
         "evaluator": asdict(config),
         "opencv": cv2.__version__,
         "max_frames": args.max_frames,
+        "skip_reference": args.skip_reference,
+        "workers": args.workers,
     }
     (output_dir / "summary.json").write_text(
         json.dumps(summary, indent=2, allow_nan=False) + "\n", encoding="utf-8"

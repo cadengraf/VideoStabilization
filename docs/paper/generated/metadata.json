@@ -1,0 +1,20 @@
+{
+  "baseline": "identity",
+  "methods": [
+    "identity",
+    "reference",
+    "legacy",
+    "tinystab_v6",
+    "nano_106",
+    "nano_108",
+    "balanced_106",
+    "orin_quality",
+    "nndvs"
+  ],
+  "bootstrap_samples": 10000,
+  "permutation_samples": 100000,
+  "seed": 2026,
+  "category_filter": [],
+  "statistical_unit": "video",
+  "multiple_comparison_correction": "Holm family-wise error rate"
+}

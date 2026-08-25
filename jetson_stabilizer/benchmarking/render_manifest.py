@@ -12,14 +12,16 @@ from pathlib import Path
 from time import perf_counter
 
 import cv2
+import numpy as np
 
-from jetson_stabilizer.config import load_config
-from jetson_stabilizer.core import VideoStabilizer
+from jetson_stabilizer.config import apply_overrides, config_dict, load_config
+from jetson_stabilizer.core import VideoStabilizer, matrix_from_centered_params
 
 
 FIELDS = [
     "id", "input", "output", "reference", "split", "category", "method",
-    "status", "error", "frames", "processing_fps",
+    "status", "error", "frames", "processing_fps", "minimum_valid_pixel_ratio",
+    "risk_activation_fraction", "risk_retention_p05", "risk_score_p95",
 ]
 
 
@@ -28,12 +30,20 @@ def parse_args():
     parser.add_argument("manifest")
     parser.add_argument(
         "--method",
-        choices=["identity", "reference", "jetsonstab"],
+        choices=["identity", "reference", "reencode", "fixed-zoom", "jetsonstab"],
         required=True,
     )
     parser.add_argument("--config", default="configs/jetson_nano.yaml")
     parser.add_argument("--output-dir", required=True)
     parser.add_argument("--split", default="")
+    parser.add_argument("--category", default="")
+    parser.add_argument(
+        "--set",
+        action="append",
+        default=[],
+        metavar="SECTION.KEY=VALUE",
+        help="typed research override; repeatable and recorded in metadata",
+    )
     parser.add_argument("--max-frames", type=int, default=0)
     parser.add_argument("--limit", type=int, default=0, help="process only the first N rows")
     parser.add_argument("--codec", default="mp4v")
@@ -68,6 +78,10 @@ def render_jetsonstab(input_path, output_path, config, max_frames, codec):
         capture.release()
         raise RuntimeError(f"could not create output with codec {codec!r}")
     frames = 0
+    valid_ratios = []
+    risk_active = 0
+    risk_retentions = []
+    risk_scores = []
     started = perf_counter()
     try:
         while True:
@@ -76,12 +90,67 @@ def render_jetsonstab(input_path, output_path, config, max_frames, codec):
                 break
             result = stabilizer.process(frame, 1.0 / max(fps, 1.0))
             writer.write(result.frame)
+            valid_ratios.append(result.valid_ratio)
+            risk_active += int(result.risk_active)
+            risk_retentions.append(result.risk_retention)
+            risk_scores.append(result.risk_score)
             frames += 1
             if max_frames and frames >= max_frames:
                 break
     finally:
         writer.release()
         capture.release()
+    if not frames:
+        raise RuntimeError("input contained no readable frames")
+    return (
+        frames,
+        frames / max(perf_counter() - started, 1e-9),
+        float(np.min(valid_ratios)),
+        risk_active / max(frames, 1),
+        float(np.percentile(risk_retentions, 5)),
+        float(np.percentile(risk_scores, 95)),
+    )
+
+
+def render_control(input_path, output_path, max_frames, codec, zoom=1.0):
+    """Render codec and static-zoom controls through the identical warp path."""
+    capture = cv2.VideoCapture(str(input_path))
+    if not capture.isOpened():
+        raise RuntimeError("could not open input")
+    fps = capture.get(cv2.CAP_PROP_FPS) or 30.0
+    width = int(capture.get(cv2.CAP_PROP_FRAME_WIDTH))
+    height = int(capture.get(cv2.CAP_PROP_FRAME_HEIGHT))
+    output_path.parent.mkdir(parents=True, exist_ok=True)
+    writer = cv2.VideoWriter(
+        str(output_path), cv2.VideoWriter_fourcc(*codec), fps, (width, height)
+    )
+    if not writer.isOpened():
+        capture.release()
+        raise RuntimeError(f"could not create output with codec {codec!r}")
+    warp = matrix_from_centered_params(
+        np.array([0.0, 0.0, 0.0, np.log(zoom)], dtype=np.float64),
+        (width, height),
+    )
+    frames = 0
+    started = perf_counter()
+    try:
+        while not max_frames or frames < max_frames:
+            ok, frame = capture.read()
+            if not ok or frame is None:
+                break
+            if zoom != 1.0:
+                frame = cv2.warpAffine(
+                    frame,
+                    warp[:2].astype(np.float32),
+                    (width, height),
+                    flags=cv2.INTER_LINEAR,
+                    borderMode=cv2.BORDER_REFLECT_101,
+                )
+            writer.write(frame)
+            frames += 1
+    finally:
+        capture.release()
+        writer.release()
     if not frames:
         raise RuntimeError("input contained no readable frames")
     return frames, frames / max(perf_counter() - started, 1e-9)
@@ -99,9 +168,15 @@ def main():
         raise ValueError(f"manifest must contain {sorted(required)}")
     if args.split:
         entries = [row for row in entries if row["split"] == args.split]
+    if args.category:
+        entries = [row for row in entries if row["category"] == args.category]
     if args.limit:
         entries = entries[: args.limit]
-    config = load_config(args.config) if args.method == "jetsonstab" else None
+    config = (
+        apply_overrides(load_config(args.config), args.set)
+        if args.method in {"jetsonstab", "fixed-zoom"}
+        else None
+    )
     cv2.setNumThreads(config.runtime.cv_threads if config else 1)
     rows = []
     for index, entry in enumerate(entries, start=1):
@@ -138,8 +213,32 @@ def main():
                         raise RuntimeError("existing output is unreadable; use --overwrite")
                     row.update(frames=frames, processing_fps="")
                 elif args.method == "jetsonstab":
-                    frames, processing_fps = render_jetsonstab(
+                    (
+                        frames,
+                        processing_fps,
+                        minimum_valid,
+                        risk_activation,
+                        risk_retention_p05,
+                        risk_score_p95,
+                    ) = render_jetsonstab(
                         input_path, output_path, config, args.max_frames, args.codec
+                    )
+                    row.update(
+                        frames=frames,
+                        processing_fps=processing_fps,
+                        minimum_valid_pixel_ratio=minimum_valid,
+                        risk_activation_fraction=risk_activation,
+                        risk_retention_p05=risk_retention_p05,
+                        risk_score_p95=risk_score_p95,
+                    )
+                elif args.method in {"reencode", "fixed-zoom"}:
+                    zoom = config.crop.min_zoom if args.method == "fixed-zoom" else 1.0
+                    frames, processing_fps = render_control(
+                        input_path,
+                        output_path,
+                        args.max_frames,
+                        args.codec,
+                        zoom,
                     )
                     row.update(frames=frames, processing_fps=processing_fps)
             row["output"] = str(output_path)
@@ -160,6 +259,13 @@ def main():
         "config": str(Path(args.config).resolve()) if config else None,
         "config_sha256": hashlib.sha256(Path(args.config).read_bytes()).hexdigest()
         if config else None,
+        "overrides": args.set,
+        "effective_config": config_dict(config) if config else None,
+        "effective_config_sha256": hashlib.sha256(
+            json.dumps(config_dict(config), sort_keys=True).encode("utf-8")
+        ).hexdigest()
+        if config
+        else None,
         "max_frames": args.max_frames,
         "codec": args.codec,
     }

@@ -89,6 +89,8 @@ def load_runs(result_dir: Path) -> list[dict[str, object]]:
                 "warp_p95_ms": summary["timing_ms"]["warp_p95"],
                 "mean_zoom": summary["crop"]["mean_zoom"],
                 "minimum_valid_pixel_ratio": summary["crop"]["minimum_valid_pixel_ratio"],
+                "risk_activation_percent": 100.0
+                * summary.get("risk", {}).get("activation_fraction", 0.0),
                 "mean_power_w": mean(power),
                 "peak_temperature_c": max(temperatures) if temperatures else None,
                 "max_rss_mb": max_rss,
@@ -132,6 +134,7 @@ def aggregate(
                 "acceptance_percent": mean(values("acceptance_percent")),
                 "mean_zoom": mean(values("mean_zoom")),
                 "minimum_valid_pixel_ratio": min(values("minimum_valid_pixel_ratio")),
+                "risk_activation_percent": mean(values("risk_activation_percent")),
                 "mean_power_w": power_mean,
                 "idle_power_w": idle_power_w,
                 "incremental_power_w": incremental_power,
@@ -149,7 +152,16 @@ def aggregate(
                 "max_rss_mb": max(rss) if rss else None,
             }
         )
-    return rows
+    def sort_key(row: dict[str, object]) -> tuple[int, int]:
+        resolution = str(row.get("resolution", "0x0"))
+        try:
+            width = int(resolution.split("x", 1)[0])
+        except ValueError:
+            width = 0
+        mode = 1 if row.get("execution_mode") == "encoded" else 0
+        return width, mode
+
+    return sorted(rows, key=sort_key)
 
 
 def write_csv(path: Path, rows: list[dict[str, object]]) -> None:
@@ -163,13 +175,13 @@ def write_csv(path: Path, rows: list[dict[str, object]]) -> None:
 
 def write_markdown(path: Path, rows: list[dict[str, object]]) -> None:
     lines = [
-        "| Profile | Resolution | Path | Runs | FPS (mean ± SD) | Compute mean/p95 (ms) | Accepted | Zoom | Valid pixels | Power total/incremental (W) | Energy incremental (J/frame) | Peak temp (°C) | Max RSS (MB) |",
-        "|---|---:|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|",
+        "| Profile | Resolution | Path | Runs | FPS (mean ± SD) | Compute mean/p95 (ms) | Risk active | Accepted | Zoom | Valid pixels | Power total/incremental (W) | Energy incremental (J/frame) | Peak temp (°C) | Max RSS (MB) |",
+        "|---|---:|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|",
     ]
     for row in rows:
         lines.append(
             "| {profile} | {resolution} | {mode} | {runs} | {fps} ± {fps_sd} | {compute}/{compute_p95} | "
-            "{accepted}% | {zoom}× | {valid}% | {power}/{incremental_power} | {energy} | {temperature} | {rss} |".format(
+            "{risk_active}% | {accepted}% | {zoom}× | {valid}% | {power}/{incremental_power} | {energy} | {temperature} | {rss} |".format(
                 profile=row["profile"],
                 resolution=row["resolution"],
                 mode=(
@@ -182,6 +194,7 @@ def write_markdown(path: Path, rows: list[dict[str, object]]) -> None:
                 fps_sd=fmt(row["throughput_fps_sd"]),
                 compute=fmt(row["compute_mean_ms"]),
                 compute_p95=fmt(row["compute_p95_ms"]),
+                risk_active=fmt(row["risk_activation_percent"], 1),
                 accepted=fmt(row["acceptance_percent"], 1),
                 zoom=fmt(row["mean_zoom"], 3),
                 valid=fmt(
@@ -199,6 +212,36 @@ def write_markdown(path: Path, rows: list[dict[str, object]]) -> None:
     path.write_text("\n".join(lines) + "\n", encoding="utf-8")
 
 
+def write_latex(path: Path, rows: list[dict[str, object]]) -> None:
+    """Write the compact systems table consumed by the manuscript."""
+    lines = [
+        r"\begin{tabular}{llrrrrr}",
+        r"\toprule",
+        r"Resolution & Path & FPS & p95 (ms) & Power (W) & mJ/frame & Peak $^\circ$C \\",
+        r"\midrule",
+    ]
+    for row in rows:
+        mode = str(row["execution_mode"])
+        if row.get("output_backend"):
+            mode += f" ({row['output_backend']})"
+        mode = mode.replace("_", r"\_")
+        energy = row.get("incremental_energy_j_per_frame")
+        energy_mj = None if energy is None else 1000.0 * float(energy)
+        lines.append(
+            "{resolution} & {mode} & {fps} & {p95} & {power} & {energy} & {temperature} \\\\".format(
+                resolution=str(row["resolution"]).replace("x", r"$\times$"),
+                mode=mode,
+                fps=fmt(row.get("throughput_fps_mean")),
+                p95=fmt(row.get("compute_p95_ms")),
+                power=fmt(row.get("mean_power_w")),
+                energy=fmt(energy_mj, 1),
+                temperature=fmt(row.get("peak_temperature_c"), 1),
+            )
+        )
+    lines.extend([r"\bottomrule", r"\end{tabular}"])
+    path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+
 def main() -> int:
     args = parse_args()
     result_dir = args.result_dir.resolve()
@@ -210,6 +253,7 @@ def main() -> int:
     write_csv(result_dir / "paper-runs.csv", runs)
     write_csv(result_dir / "paper-summary.csv", summary)
     write_markdown(result_dir / "paper-summary.md", summary)
+    write_latex(result_dir / "paper-summary.tex", summary)
     (result_dir / "paper-summary.json").write_text(
         json.dumps(summary, indent=2) + "\n", encoding="utf-8"
     )

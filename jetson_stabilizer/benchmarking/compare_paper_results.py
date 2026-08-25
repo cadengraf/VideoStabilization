@@ -13,7 +13,7 @@ import numpy as np
 
 
 METRICS = {
-    "stability_score": ("Stability", 1),
+    "stability_score": ("LF path ratio", 1),
     "independent_hf_reduction_percent": ("HF reduction (\\%)", 1),
     "fov_ratio_mean": ("FOV ratio", 1),
     "distortion_score_min": ("Distortion", 1),
@@ -28,6 +28,12 @@ def parse_args():
         help="method label and jetson_stabilizer.benchmarking.paper_metrics per_video.csv (repeatable)",
     )
     parser.add_argument("--baseline", default="identity")
+    parser.add_argument(
+        "--category",
+        action="append",
+        default=[],
+        help="restrict every method to this category (repeatable)",
+    )
     parser.add_argument("--output-dir", default="results/paper-comparison")
     parser.add_argument("--bootstrap-samples", type=int, default=10000)
     parser.add_argument("--permutation-samples", type=int, default=100000)
@@ -35,7 +41,9 @@ def parse_args():
     return parser.parse_args()
 
 
-def load_result(specification: str) -> tuple[str, dict[str, dict]]:
+def load_result(
+    specification: str, categories: tuple[str, ...] = ()
+) -> tuple[str, dict[str, dict]]:
     if "=" not in specification:
         raise ValueError(f"expected METHOD=CSV, got {specification!r}")
     method, filename = specification.split("=", 1)
@@ -44,6 +52,8 @@ def load_result(specification: str) -> tuple[str, dict[str, dict]]:
     usable = {}
     for row in rows:
         if row.get("status") != "ok":
+            continue
+        if categories and row.get("category") not in categories:
             continue
         usable[row["id"]] = row
     if not usable:
@@ -90,7 +100,7 @@ def holm_adjust(records):
 
 def markdown_table(summary, methods):
     lines = [
-        "| Method | Stability ↑ | HF reduction ↑ | FOV ↑ | Distortion ↑ | Correlation ↑ |",
+        "| Method | LF path ratio ↑ | HF reduction ↑ | FOV ↑ | Distortion ↑ | Correlation ↑ |",
         "|---|---:|---:|---:|---:|---:|",
     ]
     keys = list(METRICS)
@@ -110,7 +120,7 @@ def latex_table(summary, methods):
     lines = [
         r"\begin{tabular}{lccccc}",
         r"\toprule",
-        r"Method & Stability $\uparrow$ & HF red. $\uparrow$ & FOV $\uparrow$ & Dist. $\uparrow$ & Corr. $\uparrow$ \\",
+        r"Method & LF ratio $\uparrow$ & HF red. $\uparrow$ & FOV $\uparrow$ & Dist. $\uparrow$ & Corr. $\uparrow$ \\",
         r"\midrule",
     ]
     for method in methods:
@@ -156,7 +166,7 @@ def make_pareto_plot(summary, methods, output_dir):
             marker="o", capsize=2, label=method,
         )
     axis.set_xlabel("FOV ratio (higher is better)")
-    axis.set_ylabel("Stability score (higher is better)")
+    axis.set_ylabel("Low-frequency path ratio (higher is better)")
     axis.grid(alpha=0.25)
     axis.legend(frameon=False)
     for suffix in ("pdf", "png"):
@@ -166,7 +176,11 @@ def make_pareto_plot(summary, methods, output_dir):
 
 def main():
     args = parse_args()
-    loaded = dict(load_result(specification) for specification in args.result)
+    selected_categories = tuple(args.category)
+    loaded = dict(
+        load_result(specification, selected_categories)
+        for specification in args.result
+    )
     if args.baseline not in loaded:
         raise ValueError(f"baseline {args.baseline!r} is not one of {sorted(loaded)}")
     output_dir = Path(args.output_dir)
@@ -230,6 +244,7 @@ def main():
         "baseline": args.baseline, "methods": methods,
         "bootstrap_samples": args.bootstrap_samples,
         "permutation_samples": args.permutation_samples, "seed": args.seed,
+        "category_filter": list(selected_categories),
         "statistical_unit": "video",
         "multiple_comparison_correction": "Holm family-wise error rate",
     }

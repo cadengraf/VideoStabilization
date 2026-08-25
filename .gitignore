@@ -16,3 +16,5 @@ outputs/
 *.egg-info/
 build/
 dist/
+.matplotlib/
+.baseline_sources/

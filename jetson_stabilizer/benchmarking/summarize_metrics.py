@@ -78,6 +78,17 @@ def summarize(path: Path, width: int, height: int):
         if "correction_fraction" in rows[0]
         else np.ones(len(rows))
     )
+    risk_active = (
+        numeric("risk_active") if "risk_active" in rows[0] else np.zeros(len(rows))
+    )
+    risk_score = (
+        numeric("risk_score") if "risk_score" in rows[0] else np.zeros(len(rows))
+    )
+    risk_retention = (
+        numeric("risk_retention")
+        if "risk_retention" in rows[0]
+        else np.ones(len(rows))
+    )
 
     return {
         "frames": len(rows),
@@ -118,6 +129,13 @@ def summarize(path: Path, width: int, height: int):
             "minimum_valid_pixel_ratio": float(np.min(valid)),
             "mean_correction_fraction": float(np.mean(correction_fraction)),
             "p05_correction_fraction": percentile(correction_fraction, 5),
+        },
+        "risk": {
+            "activation_fraction": float(np.mean(risk_active >= 0.5)),
+            "score_mean": float(np.mean(risk_score)),
+            "score_p95": percentile(risk_score, 95),
+            "retention_mean": float(np.mean(risk_retention)),
+            "retention_p05": percentile(risk_retention, 5),
         },
         "timing_ms": {
             "latency_p50": percentile(latency, 50),

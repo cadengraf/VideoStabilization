@@ -64,6 +64,11 @@ METRIC_FIELDS = [
     "correction_angle_rad",
     "rotation_intent",
     "correction_fraction",
+    "risk_active",
+    "risk_score",
+    "risk_retention",
+    "risk_raw_acceleration_px",
+    "risk_corrected_acceleration_px",
     "zoom",
     "valid_pixel_ratio",
 ]
@@ -259,6 +264,11 @@ def metric_row(
         "correction_angle_rad": f"{correction[2]:.7f}",
         "rotation_intent": f"{result.rotation_intent:.5f}",
         "correction_fraction": f"{result.correction_fraction:.5f}",
+        "risk_active": int(result.risk_active),
+        "risk_score": f"{result.risk_score:.5f}",
+        "risk_retention": f"{result.risk_retention:.5f}",
+        "risk_raw_acceleration_px": f"{result.risk_raw_acceleration_px:.5f}",
+        "risk_corrected_acceleration_px": f"{result.risk_corrected_acceleration_px:.5f}",
         "zoom": f"{result.zoom:.6f}",
         "valid_pixel_ratio": f"{result.valid_ratio:.6f}",
     }

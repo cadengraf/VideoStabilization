@@ -1,94 +1,56 @@
 import tempfile
 import unittest
-import zipfile
-from types import SimpleNamespace
 from pathlib import Path
-from unittest.mock import Mock, patch
 
-from jetson_stabilizer import datasets
-from jetson_stabilizer.datasets import inspect_motionstab
+from jetson_stabilizer.datasets import inspect_deepstab
 
 
-class MotionStabDatasetTests(unittest.TestCase):
-    def test_accepts_paired_dataset_and_selects_canonical_workload(self):
+class DeepStabDatasetTests(unittest.TestCase):
+    def test_discovers_sixty_synchronized_pairs_without_using_extra_videos(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
-            regular = root / "Regular"
-            regular.mkdir()
-            (regular / "0-unstab.mp4").touch()
-            (regular / "0-stab.mp4").touch()
-            dataset = inspect_motionstab(root)
-        self.assertIsNotNone(dataset)
-        self.assertEqual(dataset.workload_video.name, "0-unstab.mp4")
+            unstable = root / "DeepStab" / "unstable"
+            stable = root / "DeepStab" / "stable_60"
+            unstable.mkdir(parents=True)
+            stable.mkdir(parents=True)
+            for index in range(60):
+                (unstable / f"{index:02d}.avi").touch()
+                (stable / f"{index:02d}.avi").touch()
+            (stable / "unpaired.avi").touch()
 
-    def test_rejects_missing_reference_video(self):
+            dataset = inspect_deepstab(root)
+
+            self.assertIsNotNone(dataset)
+            self.assertEqual(len(dataset.pairs), 60)
+            self.assertEqual(dataset.pairs[0][0].stem, dataset.pairs[0][1].stem)
+            self.assertTrue(all("stable_60" in str(pair[1]) for pair in dataset.pairs))
+
+    def test_rejects_layout_without_matching_stems(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
-            category = root / "Crowd"
-            category.mkdir()
-            (category / "0-unstab.mp4").touch()
-            self.assertIsNone(inspect_motionstab(root))
+            (root / "unstable").mkdir()
+            (root / "stable").mkdir()
+            (root / "unstable" / "a.avi").touch()
+            (root / "stable" / "b.avi").touch()
+            self.assertIsNone(inspect_deepstab(root))
 
-    def test_download_supports_gdown_without_remaining_ok(self):
-        downloaded_dataset = Mock(
-            categories=tuple(datasets.EXPECTED_CATEGORIES),
-            unstable_videos=tuple(range(datasets.EXPECTED_PAIR_COUNT)),
-        )
-        download_folder = Mock(
-            side_effect=[
-                TypeError("download_folder() got an unexpected keyword argument 'remaining_ok'"),
-                [],
-            ]
-        )
-        fake_gdown = SimpleNamespace(download_folder=download_folder)
-        with tempfile.TemporaryDirectory() as directory, patch.dict(
-            "sys.modules", {"gdown": fake_gdown}
-        ), patch.object(
-            datasets, "DATASET_DIRECTORY", Path(directory)
-        ), patch.object(
-            datasets,
-            "find_motionstab",
-            side_effect=[None, downloaded_dataset],
-        ):
-            result = datasets.download_motionstab()
-
-        self.assertIs(result, downloaded_dataset)
-        self.assertEqual(download_folder.call_count, 2)
-        self.assertIn("remaining_ok", download_folder.call_args_list[0].kwargs)
-        self.assertNotIn("remaining_ok", download_folder.call_args_list[1].kwargs)
-
-    def test_existing_official_archive_is_extracted_validated_and_removed(self):
-        with tempfile.TemporaryDirectory() as directory:
-            dataset_directory = Path(directory)
-            download_directory = dataset_directory / "MotionStab"
-            download_directory.mkdir()
-            archive = download_directory / "MotionStab.zip"
-            with zipfile.ZipFile(archive, "w") as compressed:
-                for category in datasets.EXPECTED_CATEGORIES:
-                    for video_index in range(44):
-                        compressed.writestr(
-                            f"MotionStab/{category}/{video_index}-unstab.mp4", b""
-                        )
-                        compressed.writestr(
-                            f"MotionStab/{category}/{video_index}-stab.mp4", b""
-                        )
-
-            with patch.object(datasets, "DATASET_DIRECTORY", dataset_directory):
-                result = datasets.download_motionstab()
-
-            self.assertEqual(set(result.categories), datasets.EXPECTED_CATEGORIES)
-            self.assertFalse(archive.exists())
-
-    def test_archive_cannot_extract_outside_dataset_directory(self):
+    def test_uses_published_pairs_one_through_sixty_when_archive_has_sixty_one(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
-            archive = root / "unsafe.zip"
-            with zipfile.ZipFile(archive, "w") as compressed:
-                compressed.writestr("../outside.txt", b"unsafe")
+            unstable = root / "unstable"
+            stable = root / "stable"
+            unstable.mkdir()
+            stable.mkdir()
+            for index in range(1, 62):
+                (unstable / f"{index}.avi").touch()
+                (stable / f"{index}.avi").touch()
 
-            with self.assertRaisesRegex(SystemExit, "Unsafe path"):
-                datasets._extract_archive(archive, root / "dataset")
-            self.assertFalse((root / "outside.txt").exists())
+            dataset = inspect_deepstab(root)
+
+            self.assertIsNotNone(dataset)
+            self.assertEqual(len(dataset.pairs), 60)
+            self.assertEqual(dataset.pairs[0][0].stem, "1")
+            self.assertEqual(dataset.pairs[-1][0].stem, "60")
 
 
 if __name__ == "__main__":

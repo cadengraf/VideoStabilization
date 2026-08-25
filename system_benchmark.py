@@ -17,6 +17,10 @@ def main() -> int:
     result_dir = REPO_ROOT / "results" / f"system_{stamp}"
     environment = os.environ.copy()
     environment["RESULT_DIR"] = str(result_dir)
+    environment["CONFIG"] = str(
+        REPO_ROOT / "configs" / "jetson_risk_aware.yaml"
+    )
+    environment["PROFILE_LABEL"] = "risk"
     completed = subprocess.run(
         [
             "bash",

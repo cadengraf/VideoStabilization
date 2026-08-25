@@ -20,7 +20,8 @@ WARMUP_FRAMES="${WARMUP_FRAMES:-120}"
 IDLE_SECONDS="${IDLE_SECONDS:-60}"
 SOAK_MINUTES="${SOAK_MINUTES:-30}"
 TEGRA_INTERVAL_MS="${TEGRA_INTERVAL_MS:-1000}"
-CONFIG="configs/jetson_nano.yaml"
+CONFIG="${CONFIG:-configs/jetson_risk_aware.yaml}"
+PROFILE_LABEL="${PROFILE_LABEL:-risk}"
 
 if ! [[ "$REPEATS" =~ ^[1-9][0-9]*$ && "$MAX_FRAMES" =~ ^[0-9]+$ && \
         "$WARMUP_FRAMES" =~ ^[1-9][0-9]*$ && "$IDLE_SECONDS" =~ ^[0-9]+$ && \
@@ -93,7 +94,7 @@ fi
 for workload in "$RESULT_DIR"/workloads/{480p,720p,1080p}.mp4; do
     label="$(basename "$workload" .mp4)"
     for mode in algorithm encoded; do
-        profile="nano-${label}-${mode}"
+        profile="${PROFILE_LABEL}-${label}-${mode}"
         runtime_dir="$RESULT_DIR/runtime/$profile"
         mkdir -p "$runtime_dir"
         output_args=()
@@ -135,8 +136,9 @@ if ((SOAK_MINUTES > 0)); then
         ((soak_runs += 1))
     done
     stop_telemetry
-    printf 'profile=nano-720p-encoded\nminutes=%s\ncompleted_video_runs=%s\n' \
-        "$SOAK_MINUTES" "$soak_runs" >"$RESULT_DIR/soak/summary.txt"
+    printf 'profile=%s-720p-encoded\nminutes=%s\ncompleted_video_runs=%s\n' \
+        "$PROFILE_LABEL" "$SOAK_MINUTES" "$soak_runs" \
+        >"$RESULT_DIR/soak/summary.txt"
 fi
 
 "$PYTHON_BIN" -m jetson_stabilizer.benchmarking.aggregate_jetson_results "$RESULT_DIR" \

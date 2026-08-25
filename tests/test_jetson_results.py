@@ -8,6 +8,7 @@ from jetson_stabilizer.benchmarking.aggregate_jetson_results import (
     parse_max_rss_mb,
     parse_output_backend,
     parse_telemetry,
+    write_latex,
 )
 
 
@@ -69,6 +70,26 @@ class JetsonTelemetryTests(unittest.TestCase):
             )
             backend = parse_output_backend(path)
         self.assertEqual(backend, "opencv-mp4v")
+
+    def test_writes_paper_latex_table(self):
+        row = {
+            "resolution": "1280x720",
+            "execution_mode": "encoded",
+            "output_backend": "opencv-mp4v",
+            "throughput_fps_mean": 33.53,
+            "compute_p95_ms": 20.10,
+            "mean_power_w": 7.85,
+            "incremental_energy_j_per_frame": 0.0319,
+            "peak_temperature_c": 54.8,
+        }
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "table.tex"
+            write_latex(path, [row])
+            latex = path.read_text(encoding="utf-8")
+        self.assertIn(r"1280$\times$720", latex)
+        self.assertIn("33.53", latex)
+        self.assertIn("31.9", latex)
+        self.assertIn("opencv-mp4v", latex)
 
 
 if __name__ == "__main__":

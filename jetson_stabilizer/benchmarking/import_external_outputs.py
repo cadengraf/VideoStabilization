@@ -15,7 +15,15 @@ from .render_manifest import FIELDS, resolve
 
 
 METHOD_PATTERN = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]*$")
-PROVENANCE_FIELDS = {"paper", "source", "version"}
+PROVENANCE_FIELDS = {"paper", "source", "version", "runner", "parameters"}
+
+
+def file_sha256(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as handle:
+        for block in iter(lambda: handle.read(1024 * 1024), b""):
+            digest.update(block)
+    return digest.hexdigest()
 
 
 def parse_args() -> argparse.Namespace:
@@ -40,6 +48,21 @@ def validate_method_directory(method_dir: Path) -> tuple[str, dict[str, object]]
     return method, provenance
 
 
+def video_signature(path: Path) -> dict[str, object] | None:
+    capture = cv2.VideoCapture(str(path))
+    if not capture.isOpened():
+        capture.release()
+        return None
+    signature = {
+        "frames": int(round(capture.get(cv2.CAP_PROP_FRAME_COUNT))),
+        "width": int(round(capture.get(cv2.CAP_PROP_FRAME_WIDTH))),
+        "height": int(round(capture.get(cv2.CAP_PROP_FRAME_HEIGHT))),
+        "fps": float(capture.get(cv2.CAP_PROP_FPS)),
+    }
+    capture.release()
+    return signature if signature["frames"] else None
+
+
 def import_outputs(manifest: Path, method_dir: Path, output_dir: Path) -> Path:
     manifest = manifest.resolve()
     method_dir = method_dir.resolve()
@@ -51,18 +74,40 @@ def import_outputs(manifest: Path, method_dir: Path, output_dir: Path) -> Path:
         raise ValueError(f"Manifest has no rows: {manifest}")
 
     rows: list[dict[str, object]] = []
+    artifacts: list[dict[str, object]] = []
     failures = 0
     for entry in entries:
         output = method_dir / Path(entry["id"]).with_suffix(".mp4")
-        capture = cv2.VideoCapture(str(output))
-        frames = round(capture.get(cv2.CAP_PROP_FRAME_COUNT)) if capture.isOpened() else 0
-        capture.release()
-        status = "ok" if frames > 0 else "failed"
+        source = resolve(entry["input"], manifest.parent)
+        source_signature = video_signature(source)
+        output_signature = video_signature(output)
+        error = ""
+        if source_signature is None:
+            error = "missing or unreadable source video"
+        elif output_signature is None:
+            error = "missing or unreadable official output"
+        elif any(
+            output_signature[key] != source_signature[key]
+            for key in ("frames", "width", "height")
+        ):
+            error = (
+                "output geometry/frame count differs from source: "
+                f"source={source_signature}, output={output_signature}"
+            )
+        elif abs(float(output_signature["fps"]) - float(source_signature["fps"])) > max(
+            0.05, 0.005 * float(source_signature["fps"])
+        ):
+            error = (
+                "output frame rate differs from source: "
+                f"{output_signature['fps']} versus {source_signature['fps']}"
+            )
+        status = "failed" if error else "ok"
         failures += int(status == "failed")
+        frames = int(output_signature["frames"]) if output_signature else 0
         rows.append(
             {
                 "id": entry["id"],
-                "input": str(resolve(entry["input"], manifest.parent)),
+                "input": str(source),
                 "output": str(output),
                 "reference": str(resolve(entry["reference"], manifest.parent))
                 if entry.get("reference") else "",
@@ -70,11 +115,20 @@ def import_outputs(manifest: Path, method_dir: Path, output_dir: Path) -> Path:
                 "category": entry["category"],
                 "method": method,
                 "status": status,
-                "error": "" if status == "ok" else "missing or unreadable official output",
+                "error": error,
                 "frames": frames,
                 "processing_fps": "",
             }
         )
+        if status == "ok":
+            artifacts.append(
+                {
+                    "id": entry["id"],
+                    "path": str(output),
+                    "sha256": file_sha256(output),
+                    **(output_signature or {}),
+                }
+            )
 
     output_dir.mkdir(parents=True, exist_ok=True)
     output_manifest = output_dir / "manifest.csv"
@@ -90,6 +144,7 @@ def import_outputs(manifest: Path, method_dir: Path, output_dir: Path) -> Path:
         "method_directory": str(method_dir),
         "videos": len(rows),
         "failures": failures,
+        "artifacts": artifacts,
     }
     (output_dir / "metadata.json").write_text(
         json.dumps(metadata, indent=2) + "\n", encoding="utf-8"

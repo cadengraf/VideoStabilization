@@ -3,14 +3,22 @@ import unittest
 import cv2
 import numpy as np
 
-from jetson_stabilizer.config import StabilizerConfig
+from jetson_stabilizer.config import (
+    StabilizerConfig,
+    apply_overrides,
+    config_dict,
+    load_config,
+)
 from jetson_stabilizer.core import (
     AdaptiveCrop,
     GridMotionEstimator,
     OneEuroTrajectory,
+    RiskAwareCorrection,
     centered_params,
     matrix_from_centered_params,
 )
+
+from jetson_stabilizer.benchmarking.benchmark_synthetic import intended_pose
 
 
 class GeometryTests(unittest.TestCase):
@@ -94,8 +102,43 @@ class MotionEstimatorTests(unittest.TestCase):
         predicted = centered_params(estimate.matrix, frame_size)
         np.testing.assert_allclose(predicted[:2], truth[:2], atol=0.8)
 
-
 class SmoothingTests(unittest.TestCase):
+    def test_risk_candidate_changes_only_risk_enabled(self):
+        baseline = config_dict(load_config("configs/jetson_nano.yaml"))
+        candidate = config_dict(load_config("configs/jetson_risk_aware.yaml"))
+        differences = {
+            f"{section}.{key}"
+            for section in baseline
+            for key in baseline[section]
+            if baseline[section][key] != candidate[section][key]
+        }
+        self.assertEqual(differences, {"risk.enabled"})
+
+    def test_typed_research_overrides_are_validated(self):
+        config = apply_overrides(
+            StabilizerConfig(),
+            [
+                "smoothing.min_cutoff_hz=0.75",
+                "crop.adaptive=false",
+                "crop.min_zoom=1.04",
+            ],
+        )
+        self.assertAlmostEqual(config.smoothing.min_cutoff_hz, 0.75)
+        self.assertFalse(config.crop.adaptive)
+        self.assertAlmostEqual(config.crop.min_zoom, 1.04)
+        with self.assertRaises(ValueError):
+            apply_overrides(config, ["crop.min_zoom=1.30"])
+
+    def test_quick_rotation_profile_has_two_deliberate_turns(self):
+        angles = np.degrees(
+            [intended_pose(index, "quick-rotation")[2] for index in range(210)]
+        )
+        self.assertAlmostEqual(float(angles[29]), 0.0)
+        self.assertAlmostEqual(float(angles[90]), 30.0)
+        self.assertAlmostEqual(float(angles[180]), 0.0)
+        self.assertGreater(float(np.max(np.diff(angles))), 0.49)
+        self.assertLess(float(np.min(np.diff(angles))), -0.49)
+
     def test_reduces_high_frequency_camera_path(self):
         config = StabilizerConfig()
         frame_size = (640, 360)
@@ -218,6 +261,79 @@ class CropTests(unittest.TestCase):
         _, _, _, valid_ratio = crop.update(moderate)
         self.assertAlmostEqual(crop.correction_fraction, 1.0)
         self.assertAlmostEqual(valid_ratio, 1.0, places=6)
+
+
+class RiskControllerTests(unittest.TestCase):
+    def test_disabled_controller_is_bit_exact(self):
+        config = StabilizerConfig()
+        controller = RiskAwareCorrection(config, (640, 360))
+        correction = matrix_from_centered_params(
+            np.array([12.0, -4.0, np.radians(2.0), 0.0]), (640, 360)
+        )
+        output = controller.update(
+            correction, np.array([10.0, 2.0, 0.1, 0.0]), 1.0, 0.5
+        )
+        np.testing.assert_array_equal(output, correction)
+        self.assertEqual(controller.retention, 1.0)
+
+    def test_harmful_turn_correction_is_globally_attenuated(self):
+        config = StabilizerConfig()
+        config.risk.enabled = True
+        config.risk.attack_rate = 1.0
+        controller = RiskAwareCorrection(config, (640, 360))
+        identity = np.eye(3)
+        controller.update(identity, np.zeros(4), 1.0, 1.0)
+        controller.update(identity, np.array([1.0, 0.0, 0.0, 0.0]), 1.0, 1.0)
+        requested = matrix_from_centered_params(
+            np.array([24.0, 0.0, np.radians(5.0), np.log(1.08)]), (640, 360)
+        )
+        output = controller.update(
+            requested, np.array([2.0, 0.0, 0.0, 0.0]), 1.0, 0.4
+        )
+        requested_params = centered_params(requested, (640, 360))
+        retained = centered_params(output, (640, 360))
+        self.assertTrue(controller.active)
+        self.assertLess(controller.retention, 1.0)
+        np.testing.assert_allclose(
+            retained,
+            requested_params * controller.retention,
+            atol=1e-9,
+        )
+        self.assertLessEqual(np.exp(retained[3]), np.exp(requested_params[3]))
+
+    def test_non_turn_correction_is_preserved(self):
+        config = StabilizerConfig()
+        config.risk.enabled = True
+        controller = RiskAwareCorrection(config, (640, 360))
+        correction = matrix_from_centered_params(
+            np.array([20.0, 0.0, np.radians(3.0), 0.0]), (640, 360)
+        )
+        for index in range(4):
+            output = controller.update(
+                correction, np.array([float(index), 0.0, 0.0, 0.0]), 0.0, 0.4
+            )
+        np.testing.assert_allclose(output, correction, atol=1e-12)
+        self.assertFalse(controller.active)
+
+    def test_retention_obeys_attack_and_release_limits(self):
+        config = StabilizerConfig()
+        config.risk.enabled = True
+        controller = RiskAwareCorrection(config, (640, 360))
+        correction = matrix_from_centered_params(
+            np.array([30.0, 0.0, np.radians(4.0), 0.0]), (640, 360)
+        )
+        previous = controller.retention
+        for index in range(20):
+            controller.update(
+                correction,
+                np.array([float(index), 0.0, 0.04 * index, 0.0]),
+                1.0,
+                0.3,
+            )
+            delta = controller.retention - previous
+            self.assertGreaterEqual(delta, -config.risk.attack_rate - 1e-12)
+            self.assertLessEqual(delta, config.risk.release_rate + 1e-12)
+            previous = controller.retention
 
 
 if __name__ == "__main__":

@@ -272,7 +272,6 @@ class GridMotionEstimator:
         ).reshape(-1, 2)
         errors = np.linalg.norm(predicted - destination[inlier_good], axis=1)
         reprojection = float(np.median(errors)) if len(errors) else float("inf")
-
         small_h = as_homogeneous(small_matrix)
         small_height, small_width = previous.shape
         full_width, full_height = frame_size
@@ -549,7 +548,6 @@ class OneEuroTrajectory:
         )
         return matrix_from_centered_params(params, self.frame_size)
 
-
 class AdaptiveCrop:
     def __init__(self, config: StabilizerConfig, frame_size: Tuple[int, int]):
         self.config = config.crop
@@ -569,7 +567,14 @@ class AdaptiveCrop:
             self.config.max_zoom if self.config.adaptive else self.config.min_zoom
         )
         if self.config.constrain_correction:
-            correction = self._constrain_correction(correction, available_zoom)
+            params = centered_params(correction, self.frame_size)
+            fraction = self._maximum_scalar_fraction(params, available_zoom)
+            correction = matrix_from_centered_params(
+                params * fraction, self.frame_size
+            )
+            self.correction_fraction = fraction
+        else:
+            self.correction_fraction = 1.0
         target = self.config.min_zoom
         if self.config.adaptive:
             target = self._required_zoom(correction)
@@ -597,36 +602,24 @@ class AdaptiveCrop:
                 low = middle
         return high
 
-    def _constrain_correction(
+    def _maximum_scalar_fraction(
         self,
-        correction: np.ndarray,
+        params: np.ndarray,
         available_zoom: float,
-    ) -> np.ndarray:
-        max_warp = self._zoom_matrix(available_zoom) @ correction
-        if self._is_feasible(max_warp):
-            feasible_fraction = 1.0
-        else:
-            params = centered_params(correction, self.frame_size)
-            low = 0.0
-            high = 1.0
-            for _ in range(14):
-                middle = 0.5 * (low + high)
-                candidate = matrix_from_centered_params(
-                    params * middle,
-                    self.frame_size,
-                )
-                if self._is_feasible(self._zoom_matrix(available_zoom) @ candidate):
-                    low = middle
-                else:
-                    high = middle
-            feasible_fraction = low
-
-        self.correction_fraction = feasible_fraction
-        params = centered_params(correction, self.frame_size)
-        return matrix_from_centered_params(
-            params * self.correction_fraction,
-            self.frame_size,
-        )
+    ) -> float:
+        full = matrix_from_centered_params(params, self.frame_size)
+        if self._is_feasible(self._zoom_matrix(available_zoom) @ full):
+            return 1.0
+        low = 0.0
+        high = 1.0
+        for _ in range(14):
+            middle = 0.5 * (low + high)
+            candidate = matrix_from_centered_params(params * middle, self.frame_size)
+            if self._is_feasible(self._zoom_matrix(available_zoom) @ candidate):
+                low = middle
+            else:
+                high = middle
+        return low
 
     def _zoom_matrix(self, zoom: float) -> np.ndarray:
         params = np.array([0.0, 0.0, 0.0, log(zoom)], dtype=np.float64)
@@ -673,6 +666,194 @@ class AdaptiveCrop:
         return float(np.clip(area / max(width * height, 1), 0.0, 1.0))
 
 
+class RiskAwareCorrection:
+    """Attenuate a Sim(2) correction when it increases causal path shock.
+
+    Every candidate is a scalar point on the requested global similarity warp;
+    this controller cannot introduce local shear, perspective, or extra zoom.
+    """
+
+    def __init__(self, config: StabilizerConfig, frame_size: Tuple[int, int]):
+        self.config = config.risk
+        self.frame_size = frame_size
+        self.diagonal = max(float(np.hypot(*frame_size)), 1.0)
+        self.reset()
+
+    def reset(self) -> None:
+        self.raw_history: list[np.ndarray] = []
+        self.output_history: list[np.ndarray] = []
+        self.retention = 1.0
+        self.score = 0.0
+        self.raw_score = 0.0
+        self.active = False
+        self.raw_acceleration_px = 0.0
+        self.corrected_acceleration_px = 0.0
+
+    def _pixel_pose(self, pose: np.ndarray, reference: Optional[np.ndarray] = None) -> np.ndarray:
+        value = np.asarray(pose, dtype=np.float64).copy()
+        if reference is not None:
+            value[2] = unwrap_near(value[2], reference[2] / (0.5 * self.diagonal))
+        return np.array(
+            [
+                value[0],
+                value[1],
+                value[2] * 0.5 * self.diagonal,
+                value[3] * 0.5 * self.diagonal,
+            ],
+            dtype=np.float64,
+        )
+
+    @staticmethod
+    def _acceleration(current: np.ndarray, history: list[np.ndarray]) -> float:
+        if len(history) < 2:
+            return 0.0
+        return float(np.linalg.norm(current - 2.0 * history[-1] + history[-2]))
+
+    def _candidate_pose(
+        self,
+        raw_matrix: np.ndarray,
+        warp_params: np.ndarray,
+        retention: float,
+    ) -> np.ndarray:
+        warp = matrix_from_centered_params(
+            warp_params * retention,
+            self.frame_size,
+        )
+        pose = centered_params(warp @ raw_matrix, self.frame_size)
+        reference = self.output_history[-1] if self.output_history else None
+        return self._pixel_pose(pose, reference)
+
+    def update(
+        self,
+        requested_warp: np.ndarray,
+        raw_pose: np.ndarray,
+        turn_intent: float,
+        projection_fraction: float,
+    ) -> np.ndarray:
+        if not self.config.enabled:
+            self.active = False
+            self.retention = 1.0
+            self.score = 0.0
+            self.raw_score = 0.0
+            self.raw_acceleration_px = 0.0
+            self.corrected_acceleration_px = 0.0
+            return requested_warp
+
+        raw_reference = self.raw_history[-1] if self.raw_history else None
+        raw_value = self._pixel_pose(raw_pose, raw_reference)
+        raw_matrix = matrix_from_centered_params(raw_pose, self.frame_size)
+        warp_params = centered_params(requested_warp, self.frame_size)
+        full_value = self._candidate_pose(raw_matrix, warp_params, 1.0)
+        raw_acceleration = self._acceleration(raw_value, self.raw_history)
+        full_acceleration = self._acceleration(full_value, self.output_history)
+        self.raw_acceleration_px = raw_acceleration
+        self.corrected_acceleration_px = full_acceleration
+
+        intent = float(
+            np.clip(
+                (turn_intent - self.config.minimum_turn_intent)
+                / max(1.0 - self.config.minimum_turn_intent, 1e-6),
+                0.0,
+                1.0,
+            )
+        )
+        excess = max(
+            0.0,
+            full_acceleration - raw_acceleration - self.config.acceleration_floor_px,
+        )
+        acceleration_risk = float(
+            np.clip(
+                excess
+                / max(
+                    self.config.excess_acceleration_scale
+                    * (raw_acceleration + self.config.acceleration_floor_px),
+                    1e-6,
+                ),
+                0.0,
+                1.0,
+            )
+        )
+        projection_pressure = float(np.clip(1.0 - projection_fraction, 0.0, 1.0))
+        self.raw_score = intent * max(
+            acceleration_risk,
+            self.config.projection_pressure_weight * projection_pressure,
+        )
+        score_rate = (
+            self.config.score_attack_rate
+            if self.raw_score > self.score
+            else self.config.score_release_rate
+        )
+        self.score += score_rate * (self.raw_score - self.score)
+
+        strength = float(
+            np.clip(self.score / self.config.full_strength_score, 0.0, 1.0)
+        )
+        confidence_floor = 1.0 - strength * (1.0 - self.config.minimum_retention)
+        maximum_candidate = min(1.0, self.retention + self.config.release_rate)
+        minimum_candidate = max(
+            self.config.minimum_retention,
+            self.retention - self.config.attack_rate,
+            min(confidence_floor, maximum_candidate),
+        )
+        best_retention = maximum_candidate
+        if self.score > 1e-4 and len(self.output_history) >= 2:
+            raw_velocity = raw_value - self.raw_history[-1]
+            warp_value = np.array(
+                [
+                    warp_params[0],
+                    warp_params[1],
+                    warp_params[2] * 0.5 * self.diagonal,
+                    warp_params[3] * 0.5 * self.diagonal,
+                ],
+                dtype=np.float64,
+            )
+            warp_scale = max(float(np.linalg.norm(warp_value)), 1e-6)
+            best_cost = float("inf")
+            for retention in np.linspace(
+                minimum_candidate, maximum_candidate, self.config.grid_steps
+            ):
+                candidate = self._candidate_pose(
+                    raw_matrix,
+                    warp_params,
+                    float(retention),
+                )
+                acceleration_cost = self._acceleration(candidate, self.output_history)
+                velocity_cost = float(
+                    np.linalg.norm((candidate - self.output_history[-1]) - raw_velocity)
+                )
+                abstention_cost = (1.0 - float(retention)) * warp_scale
+                cost = (
+                    acceleration_cost
+                    + intent * self.config.velocity_weight * velocity_cost
+                    + (1.0 - intent)
+                    * self.config.retention_weight
+                    * abstention_cost
+                )
+                if cost < best_cost:
+                    best_cost = cost
+                    best_retention = float(retention)
+
+        # Emit the evaluated candidate directly. Candidate bounds make attack
+        # and release rates hard per-frame limits, while the acceleration term
+        # protects continuity at both edges of an abstention interval.
+        self.retention = float(best_retention)
+        safe_warp = matrix_from_centered_params(
+            warp_params * self.retention,
+            self.frame_size,
+        )
+        emitted = self._candidate_pose(
+            raw_matrix,
+            warp_params,
+            self.retention,
+        )
+        self.raw_history.append(raw_value)
+        self.output_history.append(emitted)
+        self.raw_history = self.raw_history[-2:]
+        self.output_history = self.output_history[-2:]
+        self.active = bool(self.retention < 0.999)
+        return safe_warp
+
+
 @dataclass
 class StabilizationResult:
     frame: np.ndarray
@@ -687,6 +868,11 @@ class StabilizationResult:
     warp_ms: float
     rotation_intent: float
     correction_fraction: float
+    risk_active: bool
+    risk_score: float
+    risk_retention: float
+    risk_raw_acceleration_px: float
+    risk_corrected_acceleration_px: float
     reset: bool = False
 
 
@@ -700,6 +886,7 @@ class VideoStabilizer:
         self.frame_size: Optional[Tuple[int, int]] = None
         self.trajectory: Optional[OneEuroTrajectory] = None
         self.crop: Optional[AdaptiveCrop] = None
+        self.risk: Optional[RiskAwareCorrection] = None
         self.failures = 0
         self.predicted_step = np.zeros(4, dtype=np.float64)
 
@@ -711,6 +898,8 @@ class VideoStabilizer:
             self.trajectory.reset()
         if self.crop is not None:
             self.crop.reset()
+        if self.risk is not None:
+            self.risk.reset()
         if frame is not None:
             self._initialize(frame)
 
@@ -719,6 +908,7 @@ class VideoStabilizer:
         self.frame_size = (width, height)
         self.trajectory = OneEuroTrajectory(self.config, self.frame_size)
         self.crop = AdaptiveCrop(self.config, self.frame_size)
+        self.risk = RiskAwareCorrection(self.config, self.frame_size)
         self.failures = 0
         self.predicted_step.fill(0.0)
         self.previous_gray, _ = self.estimator.prepare(frame)
@@ -742,6 +932,7 @@ class VideoStabilizer:
         if motion.scene_cut:
             self.trajectory.reset()
             self.crop.reset()
+            self.risk.reset()
             self.failures = 0
             self.predicted_step.fill(0.0)
             reset = True
@@ -754,6 +945,7 @@ class VideoStabilizer:
             if self.failures >= self.config.smoothing.reset_after_failures:
                 self.trajectory.reset()
                 self.crop.reset()
+                self.risk.reset()
                 self.failures = 0
                 self.predicted_step.fill(0.0)
                 reset = True
@@ -770,6 +962,19 @@ class VideoStabilizer:
             motion.confidence,
         )
         warp, zoom, correction, valid_ratio = self.crop.update(correction)
+        warp = self.risk.update(
+            warp,
+            raw_pose,
+            self.trajectory.rotation_intent,
+            self.crop.correction_fraction,
+        )
+        if self.config.risk.enabled:
+            # The controller interpolates the complete global warp toward
+            # identity. Decompose it only for telemetry; zoom can decrease but
+            # can never exceed the crop policy's request.
+            zoom = float(np.exp(np.log(zoom) * self.risk.retention))
+            correction = np.linalg.inv(self.crop._zoom_matrix(zoom)) @ warp
+        valid_ratio = self.crop.valid_ratio(warp)
         motion_ms = (perf_counter() - motion_start) * 1000.0
 
         warp_start = perf_counter()
@@ -796,6 +1001,11 @@ class VideoStabilizer:
             warp_ms=warp_ms,
             rotation_intent=self.trajectory.rotation_intent,
             correction_fraction=self.crop.correction_fraction,
+            risk_active=self.risk.active,
+            risk_score=self.risk.score,
+            risk_retention=self.risk.retention,
+            risk_raw_acceleration_px=self.risk.raw_acceleration_px,
+            risk_corrected_acceleration_px=self.risk.corrected_acceleration_px,
             reset=reset,
         )
 
@@ -822,6 +1032,11 @@ class VideoStabilizer:
             warp_ms=0.0,
             rotation_intent=0.0,
             correction_fraction=self.crop.correction_fraction,
+            risk_active=False,
+            risk_score=0.0,
+            risk_retention=1.0,
+            risk_raw_acceleration_px=0.0,
+            risk_corrected_acceleration_px=0.0,
             reset=reset,
         )
 
