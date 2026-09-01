@@ -15,7 +15,8 @@ import cv2
 import numpy as np
 
 from jetson_stabilizer.config import apply_overrides, config_dict, load_config
-from jetson_stabilizer.core import VideoStabilizer, matrix_from_centered_params
+from jetson_stabilizer.engine import VideoStabilizer
+from jetson_stabilizer.geometry import matrix_from_centered_params
 
 
 FIELDS = [

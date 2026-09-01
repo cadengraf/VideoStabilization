@@ -1,0 +1,10 @@
+\section{Reproducibility}
+The frozen implementation and protocol prefixes are
+\texttt{\FrozenImplementation} and \texttt{\FrozenProtocol}. The submission
+workflow validates these hashes at every stage, evaluates all 220 MotionStab
+videos resumably, records per-video outputs and bootstrap statistics, and
+refuses manuscript generation unless the DeepStab decision, complete
+fixed-clock Jetson result, paired risk ablation, and qualitative index are
+present. Generated paper assets record source paths and SHA-256 digests in
+\texttt{generated/final\_provenance.json}. Camera input is never used for the
+reported file-based experiments.

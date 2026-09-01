@@ -13,8 +13,8 @@ import cv2
 import numpy as np
 
 from jetson_stabilizer.config import load_config
-from jetson_stabilizer.core import (
-    VideoStabilizer,
+from jetson_stabilizer.engine import VideoStabilizer
+from jetson_stabilizer.geometry import (
     centered_params,
     matrix_from_centered_params,
 )

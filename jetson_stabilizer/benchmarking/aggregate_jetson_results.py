@@ -217,7 +217,7 @@ def write_latex(path: Path, rows: list[dict[str, object]]) -> None:
     lines = [
         r"\begin{tabular}{llrrrrr}",
         r"\toprule",
-        r"Resolution & Path & FPS & p95 (ms) & Power (W) & mJ/frame & Peak $^\circ$C \\",
+        r"Resolution & Path & FPS mean$\pm$SD & p95 (ms) & Power (W) & mJ/frame & Peak $^\circ$C \\",
         r"\midrule",
     ]
     for row in rows:
@@ -228,10 +228,11 @@ def write_latex(path: Path, rows: list[dict[str, object]]) -> None:
         energy = row.get("incremental_energy_j_per_frame")
         energy_mj = None if energy is None else 1000.0 * float(energy)
         lines.append(
-            "{resolution} & {mode} & {fps} & {p95} & {power} & {energy} & {temperature} \\\\".format(
+            "{resolution} & {mode} & {fps}$\\pm${fps_sd} & {p95} & {power} & {energy} & {temperature} \\\\".format(
                 resolution=str(row["resolution"]).replace("x", r"$\times$"),
                 mode=mode,
                 fps=fmt(row.get("throughput_fps_mean")),
+                fps_sd=fmt(row.get("throughput_fps_sd")),
                 p95=fmt(row.get("compute_p95_ms")),
                 power=fmt(row.get("mean_power_w")),
                 energy=fmt(energy_mj, 1),

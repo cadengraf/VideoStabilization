@@ -1,11 +1,36 @@
-"""JetsonStab: confidence-aware, real-time video stabilization."""
+"""JetsonStab: fast, risk-aware, real-time video stabilization."""
 
-from .config import StabilizerConfig, load_config
-from .core import StabilizationResult, VideoStabilizer
+from .api import (
+    StabilizedCapture,
+    Stabilizer,
+    VideoSummary,
+    create_config,
+    load_profile,
+    open_webcam,
+    preview_webcam,
+    stabilize_video,
+)
+from .config import ForegroundConfig, StabilizerConfig, load_config
+from .engine import StabilizationResult, VideoStabilizer
+from .foreground import ForegroundGuardConfig, ForegroundGuardedEstimator
+from .pipeline import PipelineComponents, StabilizationPipeline
 
 __all__ = [
+    "StabilizedCapture",
+    "Stabilizer",
     "StabilizerConfig",
     "StabilizationResult",
+    "ForegroundGuardConfig",
+    "ForegroundGuardedEstimator",
+    "ForegroundConfig",
+    "PipelineComponents",
+    "StabilizationPipeline",
+    "VideoSummary",
     "VideoStabilizer",
+    "create_config",
     "load_config",
+    "load_profile",
+    "open_webcam",
+    "preview_webcam",
+    "stabilize_video",
 ]

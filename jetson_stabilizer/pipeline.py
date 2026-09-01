@@ -1,0 +1,84 @@
+"""Readable assembly of JetsonStab's causal processing stages."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from typing import Optional
+
+import numpy as np
+
+from .config import ForegroundConfig, StabilizerConfig
+from .crop import AdaptiveCrop
+from .engine import StabilizationResult, VideoStabilizer
+from .foreground import ForegroundGuardedEstimator
+from .motion import GridMotionEstimator
+from .risk import RiskAwareCorrection
+from .trajectory import OneEuroTrajectory
+
+
+@dataclass(frozen=True)
+class PipelineComponents:
+    """The concrete component responsible for each methodology stage."""
+
+    motion_estimator: GridMotionEstimator
+    trajectory_filter: Optional[OneEuroTrajectory]
+    crop_projector: Optional[AdaptiveCrop]
+    correction_guard: Optional[RiskAwareCorrection]
+
+
+class StabilizationPipeline:
+    """Compose the causal stabilization method for one video stream.
+
+    A frame follows this sequence:
+
+    1. ``motion_estimator`` tracks distributed features and estimates Sim(2).
+    2. ``trajectory_filter`` composes and causally smooths the camera path.
+    3. ``crop_projector`` limits correction to source-valid output geometry.
+    4. ``correction_guard`` attenuates a harmful complete global correction.
+    5. The engine renders the selected affine warp and emits telemetry.
+
+    Live/API use enables :class:`ForegroundGuardedEstimator`. Passing
+    ``foreground_guard=False`` selects the exact frozen paper estimator.
+    """
+
+    def __init__(
+        self,
+        config: StabilizerConfig,
+        *,
+        foreground_guard: Optional[bool] = None,
+        foreground_config: Optional[ForegroundConfig] = None,
+    ) -> None:
+        self.config = config
+        self.foreground_guard = (
+            config.foreground.enabled
+            if foreground_guard is None
+            else bool(foreground_guard)
+        )
+        self._engine = VideoStabilizer(config)
+        if self.foreground_guard:
+            self._engine.estimator = ForegroundGuardedEstimator(
+                config,
+                foreground_config,
+            )
+
+    @property
+    def components(self) -> PipelineComponents:
+        """Return the current stage objects for inspection and instrumentation."""
+        return PipelineComponents(
+            motion_estimator=self._engine.estimator,
+            trajectory_filter=self._engine.trajectory,
+            crop_projector=self._engine.crop,
+            correction_guard=self._engine.risk,
+        )
+
+    def reset(self) -> None:
+        """Reset every stateful stage at a stream boundary."""
+        self._engine.reset()
+
+    def process(
+        self,
+        frame: np.ndarray,
+        dt: Optional[float] = None,
+    ) -> StabilizationResult:
+        """Process one frame through every stage in causal order."""
+        return self._engine.process(frame, dt)

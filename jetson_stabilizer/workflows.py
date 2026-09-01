@@ -6,15 +6,11 @@ import os
 import sys
 from pathlib import Path
 
+from .config import StabilizerConfig, load_config
+
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
-VIDEO_DIRECTORY = REPO_ROOT / "videos"
-VIDEO_EXTENSIONS = {".avi", ".m4v", ".mkv", ".mov", ".mp4", ".webm"}
-PROFILE_CONFIGS = {
-    "nano": REPO_ROOT / "configs" / "jetson_nano.yaml",
-    "balanced": REPO_ROOT / "configs" / "jetson_balanced.yaml",
-    "orin_quality": REPO_ROOT / "configs" / "jetson_orin_quality.yaml",
-}
+APPLICATION_CONFIG = REPO_ROOT / "config.yaml"
 
 
 def use_project_environment() -> None:
@@ -25,39 +21,23 @@ def use_project_environment() -> None:
         os.execv(str(venv_python), [str(venv_python), *sys.argv])
 
 
-def find_input_video(directory: Path = VIDEO_DIRECTORY) -> Path | None:
-    override = os.environ.get("JETSONSTAB_VIDEO")
-    if override:
-        path = Path(override).expanduser().resolve()
-        return path if path.is_file() else None
-    preferred = directory / "input.mp4"
-    if preferred.is_file():
-        return preferred.resolve()
-    if not directory.is_dir():
-        return None
-    candidates = sorted(
-        path for path in directory.iterdir()
-        if path.is_file() and path.suffix.lower() in VIDEO_EXTENSIONS
-    )
-    return candidates[0].resolve() if candidates else None
+def _resolve_path(value: str, root: Path) -> str:
+    if not value or value.isdigit() or "://" in value or value.startswith("/dev/"):
+        return value
+    path = Path(value).expanduser()
+    return str(path if path.is_absolute() else (root / path).resolve())
 
 
-def require_input_video() -> Path:
-    video = find_input_video()
-    if video is None:
-        raise SystemExit(
-            "No input video found. Copy one to videos/input.mp4, then run again."
-        )
-    print(f"Using video: {video}", flush=True)
-    return video
-
-
-def selected_profile() -> tuple[str, Path]:
-    name = os.environ.get("JETSONSTAB_PROFILE", "nano")
-    try:
-        return name, PROFILE_CONFIGS[name]
-    except KeyError as error:
-        choices = ", ".join(PROFILE_CONFIGS)
-        raise SystemExit(
-            f"Unknown JETSONSTAB_PROFILE={name!r}. Choose: {choices}"
-        ) from error
+def load_application_config(
+    path: str | Path = APPLICATION_CONFIG,
+) -> tuple[Path, StabilizerConfig]:
+    """Load the one public config and resolve its file paths consistently."""
+    config_path = Path(path).expanduser().resolve()
+    if not config_path.is_file():
+        raise SystemExit(f"Application config does not exist: {config_path}")
+    config = load_config(config_path)
+    root = config_path.parent
+    config.capture.source = _resolve_path(str(config.capture.source), root)
+    config.runtime.output = _resolve_path(config.runtime.output, root)
+    config.runtime.metrics_csv = _resolve_path(config.runtime.metrics_csv, root)
+    return config_path, config

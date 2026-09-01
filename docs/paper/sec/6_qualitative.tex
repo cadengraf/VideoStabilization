@@ -1,0 +1,23 @@
+\section{Qualitative Results}
+We expose metric-driven examples instead of selecting only visually favorable
+clips. The success set contains the largest positive HF reductions subject to
+category diversity; the failure set contains the lowest reductions. Every
+supplemental video shows unstable input, \systemname{}, and paired reference in
+synchrony. Figure~\ref{fig:qualitative} and Table~\ref{tab:qualitative} cover all
+\QualitativeCases{} selected cases.
+
+\begin{figure*}[t]
+\centering
+\IfFileExists{generated/qualitative_overview.jpg}{\includegraphics[width=\textwidth]{generated/qualitative_overview.jpg}}{\PackageError{JetsonStab}{Missing qualitative overview}{Run make qualitative and make paper-assets.}}
+\caption{Representative frames from automatically ranked successes and
+failures. Full synchronized side-by-side videos accompany the artifact.}
+\label{fig:qualitative}
+\end{figure*}
+
+\begin{table}[t]
+\centering
+\small
+\IfFileExists{generated/qualitative_table.tex}{\resizebox{\columnwidth}{!}{\input{generated/qualitative_table.tex}}}{\PackageError{JetsonStab}{Missing qualitative table}{Run make paper-assets.}}
+\caption{Metric-driven qualitative selection.}
+\label{tab:qualitative}
+\end{table}

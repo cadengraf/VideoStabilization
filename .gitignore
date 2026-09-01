@@ -18,3 +18,10 @@ build/
 dist/
 .matplotlib/
 .baseline_sources/
+docs/paper/*.aux
+docs/paper/*.bbl
+docs/paper/*.blg
+docs/paper/*.fdb_latexmk
+docs/paper/*.fls
+docs/paper/*.out
+docs/paper/main.pdf

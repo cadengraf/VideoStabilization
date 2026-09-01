@@ -7,17 +7,141 @@ JetsonStab is a causal, CPU/OpenCV video stabilizer for NVIDIA Jetson. It uses
 one globally coherent similarity warp: no neural checkpoint, mesh deformation,
 or adaptive zoom breathing is required by the default method.
 
-## Stabilize a prerecorded video
+## Run it
 
 ```bash
 make setup
+python3 main.py
+```
+
+There is one application entry point and one readable root configuration:
+[config.yaml](config.yaml). Set `capture.source` to a video path, camera index
+such as `0`, `/dev/video2`, or an RTSP URL, then run the same command. No flags
+are required. The default records `outputs/stabilized.mp4`, writes per-frame
+telemetry to `outputs/metrics.csv`, and shows a raw/stabilized preview.
+
+For the default prerecorded-video example:
+
+```bash
 cp /path/to/video.mp4 videos/input.mp4
 python3 main.py
 ```
 
-Open `outputs/demo/comparison.mp4`. The same run also writes
-`stabilized.mp4`, a contact sheet, frame metrics, and `summary.json`. Nothing in
-this workflow opens a camera.
+For a webcam, change only this line and run `python3 main.py` again:
+
+```yaml
+capture:
+  source: 0
+```
+
+## Use it from another Python project
+
+Install the checkout into the active environment. Jetson should use a virtual
+environment created with `--system-site-packages` so JetPack's OpenCV and its
+camera/GStreamer support remain available. A desktop can install the OpenCV
+extra:
+
+```bash
+python -m pip install -e .             # Jetson / existing OpenCV
+python -m pip install -e ".[desktop]" # desktop without OpenCV
+```
+
+For frames coming from any application, keep one `Stabilizer` per stream:
+
+```python
+from jetson_stabilizer import Stabilizer
+
+stabilizer = Stabilizer()  # risk-aware profile + live foreground guard
+stable_frame = stabilizer(frame, timestamp=camera_timestamp)
+
+# Full telemetry is available when needed:
+result = stabilizer.process_result(next_frame, timestamp=next_timestamp)
+print(result.motion.confidence, result.zoom, result.risk_active)
+```
+
+The webcam wrapper deliberately follows OpenCV's `(ok, frame)` contract:
+
+```python
+from jetson_stabilizer import open_webcam
+
+with open_webcam(0, width=1280, height=720, fps=30) as camera:
+    while True:
+        ok, stable_frame = camera.read()
+        if not ok:
+            break
+        consume(stable_frame)
+```
+
+Files use the same frame API and default profile:
+
+```python
+from jetson_stabilizer import stabilize_video
+
+summary = stabilize_video("input.mp4", "stabilized.mp4")
+print(summary.processing_fps)
+```
+
+Use `camera.last_raw_frame` and `camera.last_result` for the source image and
+telemetry. Pass a config path, or dotted `overrides={"crop.min_zoom": 1.05}`,
+when an application needs an explicit deployment variation.
+
+The public API and `python3 main.py` also enable a lightweight foreground
+guard by default. It balances features across image cells, gives equal votes to
+independent tile-motion estimates, uses static corner tiles as background
+anchors, and abstains when a nearby moving object is more plausible than camera
+motion. Continuous USB-webcam autofocus is locked when the driver supports it
+so a nearby hand cannot create lens-induced background scaling. Pass
+`foreground_guard=False` only to reproduce the frozen paper engine exactly.
+The paper evaluator constructs that engine directly, so this deployment guard
+does not alter or retroactively claim the recorded paper results.
+
+## How one frame moves through the method
+
+```text
+input frame
+    │
+    ├─ foreground-aware, spatially balanced motion estimation (live/API)
+    │        or frozen grid motion estimation (paper reproduction)
+    ▼
+composed Sim(2) camera path
+    ▼
+confidence-responsive causal trajectory filter
+    ▼
+crop-feasible correction projection
+    ▼
+risk-aware global correction retention
+    ▼
+one full-resolution affine warp + telemetry
+```
+
+The code follows the same boundaries:
+
+| Responsibility | Implementation |
+|---|---|
+| Assemble the ordered deployment stages | `jetson_stabilizer/pipeline.py` |
+| Application, webcam, and file API | `jetson_stabilizer/api.py` |
+| Live foreground/background consensus | `jetson_stabilizer/foreground.py` |
+| Similarity-transform geometry | `jetson_stabilizer/geometry.py` |
+| Feature detection, tracking, and global motion | `jetson_stabilizer/motion.py` |
+| Causal camera-path filter | `jetson_stabilizer/trajectory.py` |
+| Crop-feasible correction | `jetson_stabilizer/crop.py` |
+| Harmful-correction controller | `jetson_stabilizer/risk.py` |
+| Ordered state update and rendering | `jetson_stabilizer/engine.py` |
+| Camera and encoded-output adapters | `jetson_stabilizer/capture.py` |
+| Dataset and paper evaluation | `jetson_stabilizer/benchmarking/` |
+
+`StabilizationPipeline.components` exposes the motion estimator, trajectory
+filter, crop projector, and correction guard for inspection without coupling an
+application to their internal state.
+
+## Jetson acceleration boundary
+
+The stabilization method currently runs in CPU OpenCV. The optional GStreamer
+paths can use Jetson's dedicated decoder, converter, and H.264 encoder blocks;
+they do not move Shi--Tomasi, LK tracking, RANSAC, filtering, or the affine warp
+to CUDA. Keeping the small estimator on the CPU avoids per-frame device-copy
+overhead. A future GPU version should first keep capture, warp, and encoding in
+device memory end to end rather than accelerating isolated operations.
 
 ## Research workflow
 
@@ -29,7 +153,11 @@ make benchmark          # synthetic + MotionStab development gate
 make evaluate           # checks the gate; asks for DeepStab only after a pass
 make dataset-deepstab   # then install the official held-out corpus once
 make evaluate           # frozen DeepStab + external-baseline evaluation
-make jetson             # locked unless held-out quality passed
+make final-quality      # frozen candidate on all 220 MotionStab videos
+make qualitative        # metric-selected success/failure comparison videos
+make jetson             # complete fixed-clock Jetson systems run
+make jetson-risk-ablation # same-clip risk off/on overhead
+make paper              # validate artifacts and compile the final PDF
 ```
 
 `make evaluate` first verifies the frozen candidate and protocol hashes. It
@@ -38,10 +166,8 @@ pass, it evaluates DeepStab once and runs the external two-pass libvidstab
 implementation through the identical output evaluator. NUS is recorded as
 spent test data and is never used for tuning.
 
-The full-warp risk controller passed the measured MotionStab/synthetic quality
-criteria. A final reproducibility rerun is currently required because the
-freeze boundary was expanded to include dataset selection and the external
-baseline adapter; see [results](docs/RESULTS.md).
+The full-warp risk controller passed the measured development and held-out
+quality criteria; see [results](docs/RESULTS.md).
 
 ## Other commands
 
@@ -51,10 +177,11 @@ baseline adapter; see [results](docs/RESULTS.md).
 | `make views` | Render one comparison video per MotionStab category |
 | `make test` | Unit and deterministic synthetic tests |
 | `make check` | Full local CI check |
-| `make webcam` | Explicitly open the default camera |
+| `make jetson-risk-ablation` | Paired same-clip controller overhead |
 
 The offline commands never open a camera. `make setup` uses JetPack's system
-OpenCV when available.
+OpenCV when available. Only `python3 main.py` reads the source selected in
+`config.yaml`; the research commands use their explicit dataset manifests.
 
 ## Method and limitations
 
@@ -64,23 +191,27 @@ fallback. It composes similarity transforms, filters the camera path causally,
 detects deliberate turns, constrains correction to the crop budget, and logs
 confidence, crop pressure, timing, and risk-controller activation.
 
-The default deployment profile uses a constant 1.08 crop. It is strong on
-ordinary handheld motion. The experimental controller attenuates the complete
-global Sim(2) warp toward identity when a fast turn makes correction risky;
-this also removes rather than adds crop zoom. It remains isolated from the
-default deployment profile until held-out DeepStab evaluation passes.
+Live logs and `outputs/metrics.csv` report `feature_detection_ms` separately
+from `tracking_model_ms`, phase fallback, total motion-path work, and the final
+warp. Feature detection here means the grid-distributed Shi--Tomasi call; it
+does not include LK tracking or RANSAC fitting.
+
+The default deployment profile uses a constant 1.08 crop and the frozen
+risk-aware controller. During a fast turn, the controller can attenuate the
+complete global Sim(2) warp toward identity when correction would add jitter;
+this removes rather than adds crop zoom.
 
 ## Repository layout
 
 ```text
 configs/             deployment and research-candidate profiles
-jetson_stabilizer/   method and reproducible evaluator
+jetson_stabilizer/   public API, readable pipeline, method, and evaluator
 tests/               unit and regression tests
 docs/                protocol, results, Jetson notes, and manuscript
-main.py              zero-argument prerecorded-video demo
+config.yaml          single human-editable application configuration
+main.py              zero-argument video, camera, or stream entry point
 benchmark.py         zero-argument development benchmark
 dataset.py           zero-argument MotionStab setup
-webcam.py            explicit live-camera launcher
 ```
 
 See the [benchmark protocol](docs/BENCHMARKING.md), [measured results](docs/RESULTS.md),

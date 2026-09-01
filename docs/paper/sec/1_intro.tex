@@ -1,0 +1,26 @@
+\section{Introduction}
+Stabilization is a preprocessing stage for both human viewing and downstream
+vision. On embedded cameras, average frame rate alone is insufficient: a useful
+system must meet a per-frame deadline after thermal soak, preserve enough field
+of view (FOV), recover from low-texture or moving-foreground failures, and avoid
+zoom pumping. Recent learned and hybrid stabilizers improve difficult scenes
+but may require paired data, sensors, or substantial compute
+\cite{yu2020flow,shi2022deep,zhang2023minimum,yu2025sensorflow}. Efficient phase
+correlation has demonstrated that high-rate stabilization is possible on a
+Jetson Nano for primarily translational surveillance vibration
+\cite{cigla2024partial}; handheld rotation, parallax, and intentional camera
+motion remain harder.
+
+This paper asks: \emph{Can explicit estimator reliability and crop feasibility
+improve the stability--FOV--deadline trade-off of a causal edge stabilizer?}
+Our contributions are:
+\begin{itemize}
+  \item a confidence-gated, causal global-motion pipeline with spatial coverage,
+  reprojection, physical plausibility, scene-cut, and fallback checks;
+  \item matrix-composed trajectory filtering and an explicit projection of each
+  correction into the FOV-feasible set, supporting both fixed and adaptive crop;
+  \item a deployment-aware evaluation that reopens rendered outputs, uses an
+  independent homography estimator, treats videos as statistical units, and
+  jointly reports quality, latency tails, failures, energy, and thermals; and
+  \item a reproducible implementation and ablation suite for Jetson-class devices.
+\end{itemize}

@@ -1,0 +1,175 @@
+\section{Results}
+\begin{table}[t]
+\centering
+\caption{Output-based MotionStab quality. ``LF ratio'' is our
+amplitude-spectrum path metric and is not numerically interchangeable with
+other implementations. Homography FOV does not penalize exposed mesh borders.}
+\IfFileExists{generated/motionstab_table.tex}{\resizebox{\columnwidth}{!}{\input{generated/motionstab_table.tex}}}{\PackageError{JetsonStab}{Missing MotionStab table}{Run make final-quality and make paper-assets.}}
+\label{tab:quality}
+\end{table}
+
+\begin{figure}[t]
+\centering
+\IfFileExists{generated/motionstab_pareto.pdf}{%
+\includegraphics[width=\linewidth]{generated/motionstab_pareto.pdf}}{%
+\PackageError{JetsonStab}{Missing MotionStab Pareto plot}{Run make paper-assets.}}
+\caption{Video-level LF-path-ratio--FOV trade-off with bootstrap 95\% intervals.}
+\label{fig:pareto}
+\end{figure}
+
+All seven initial methods and the subsequently frozen low-jitter Nano profile
+completed all 220 MotionStab videos. The original fixed-crop Nano configuration
+achieves 31.9\% independently measured high-frequency path reduction at 0.943
+mean FOV. Increasing its constant crop from 1.06 to 1.08, together with the
+frozen sustained-turn intent update, raises HF reduction to 38.4\% at 0.926 FOV
+and raises LF path ratio from 0.431 to 0.437. Relative to the original
+Nano profile, the paired HF improvement is 6.54 percentage points (95\% CI
+[5.70, 7.36], Holm-adjusted $p<0.0001$); the paired LF-ratio improvement is
+0.00616 (95\% CI [0.00192, 0.01034]). This is an explicit stability--FOV
+exchange, not a free improvement: mean FOV falls by 0.01740, distortion by
+0.00154, and tile correlation by 0.00174. Balanced is statistically
+indistinguishable from the original Nano profile on LF path ratio and
+is 0.52 points worse on paired HF reduction.
+
+The aggressive Orin-quality profile reaches 41.9\% HF reduction and improves
+the LF path ratio over legacy by 0.0118 (95\% CI [0.0066,
+0.0172]). Its mean FOV falls to 0.879, however, with significantly worse global
+distortion and tile correlation. This trade-off is particularly unfavorable on
+QuickRotation: original Nano averages $-2.6$\%, low-jitter Nano $-4.0$\%, and
+Orin-quality $-23.9$\% HF reduction, while the paired stable reference remains
+positive at 10.5\%. The low-jitter profile remains positive on every Crowd,
+Parallax, Regular, and Zooming video but negative on 42 of 44 QuickRotation
+videos. Conversely, the legacy method fails all 32 Zooming videos and averages
+$-93.2$\% in that category. These results identify rotation-aware correction as
+the principal remaining quality limitation.
+
+TinyStab v6 produces $-3.4$\% mean HF reduction, with negative reduction on all
+220 videos. We therefore retain it as a documented failed learned baseline and
+do not use it as the proposed edge operating point.
+
+We also tested a preregistered conditional Sim(2) crop planner that activates
+from sustained-turn intent, crop pressure, and spatially structured residuals,
+then allocates translation and rotation feasibility separately. It activates
+on 62.9\% of QuickRotation frames but changes paired HF reduction by only
+$+0.009$ points (95\% CI $[-0.049,+0.069]$), leaving 42/44 videos negative.
+We reject this candidate without running the full corpus or claiming Jetson
+benefit. This negative result narrows the next architecture to spatially
+varying compensation or a different rendered-path objective rather than
+further global crop-allocation tuning.
+
+We then preregistered an event-triggered $5\times7$ mesh and evaluated it on
+143 usable NUS videos not used for profile development. The candidate improves
+paired HF reduction by 0.449 points (95\% CI [0.279, 0.630]) but reduces the
+minimum-distortion score by 0.02008 and tile correlation by 0.00820.
+QuickRotation worsens by 0.405 HF points. Although exact internal source-valid
+coverage remains 1.0, the spatially varying warp trades a small path-metric
+gain for substantial geometric deformation. We therefore reject it and do not
+claim a Jetson result. Together, the two preregistered failures rule out further
+crop-allocation and local-warp amplitude tuning as the next contribution.
+
+Finally, we tested a causal risk controller restricted to scalar attenuation of
+the complete global similarity warp. Its evidence combines sustained turn
+intent, excess output-path acceleration, and crop pressure; its retention is
+rate-limited and cannot introduce mesh deformation, shear, perspective, or
+additional zoom. Attenuation smoothly removes the existing crop together with
+the correction. On all 44 MotionStab QuickRotation videos it changes LF path
+ratio from 0.514 to 0.514 and HF reduction from $-3.978$\% to $-2.470$\%.
+The paired HF gain is 1.509 points (95\% CI [1.061, 1.975]); FOV improves by
+0.0212, minimum distortion by 0.00239, and tile correlation by 0.00288. The LF
+change is $-0.00058$ ($p=0.85$), inside the 0.002 development non-inferiority
+margin. The controller therefore passes development selection and is frozen
+before DeepStab evaluation.
+
+After freezing, the controller completes all \MotionVideos{} MotionStab videos.
+Across the complete corpus it reaches \MotionLF{} LF path ratio,
+\MotionHF\% HF reduction, and \MotionFOV{} mean FOV. The category breakdown in
+Table~\ref{tab:motion-categories} makes the remaining failure concentration
+explicit: QuickRotation averages \MotionQuickHF\% HF reduction rather than
+being hidden by the overall mean.
+
+\begin{table}[t]
+\centering
+\small
+\caption{Frozen candidate on every MotionStab category.}
+\IfFileExists{generated/motionstab_category_table.tex}{\resizebox{\columnwidth}{!}{\input{generated/motionstab_category_table.tex}}}{\PackageError{JetsonStab}{Missing MotionStab category table}{Run make paper-assets.}}
+\label{tab:motion-categories}
+\end{table}
+
+On the untouched DeepStab test set, the frozen candidate improves LF path ratio
+by \DeepLFGain{} and reduces high-frequency motion by \DeepHF\% (95\% CI
+[\DeepHFLow, \DeepHFHigh]). It retains \DeepFOV{} FOV,
+\DeepDistortion{} minimum distortion, and \DeepCorrelation{} tile correlation.
+The noncausal two-pass libvidstab baseline reaches \DeepLibHF\% HF reduction,
+showing that the held-out result supports generalization but not a quality
+state-of-the-art claim.
+
+\begin{table}[t]
+\centering
+\caption{Frozen held-out evaluation on all \DeepVideos{} DeepStab videos.}
+\IfFileExists{generated/deepstab_table.tex}{\resizebox{\columnwidth}{!}{\input{generated/deepstab_table.tex}}}{\PackageError{JetsonStab}{Missing DeepStab table}{Run make paper-assets.}}
+\label{tab:deepstab}
+\end{table}
+
+The official NNDVS baseline completes all 220 videos and reaches
+\MotionNNDVSHF\% mean HF reduction, a \MotionNNDVSGap-point advantage over the
+frozen \systemname{} candidate under the final evaluator. NNDVS's registered FOV is 0.999, but that
+number does not penalize its constant black borders. Exact remap geometry on
+QuickRotation finds 96.44\% mean source-backed output coverage, 89.76\% mean
+per-video worst-frame coverage, and an 84.03\% worst frame. Thus NNDVS exposes
+a genuine spatially varying path-quality advantage, while \systemname{}
+provides a stricter source-valid output contract and measured Jetson runtime.
+
+\begin{table}[t]
+\centering
+\caption{One-factor component ablations. The no-projection FOV entry is
+scale-only and does not measure exposed reflected content.}
+\IfFileExists{generated/ablation_table.tex}{\input{generated/ablation_table.tex}}{\PackageError{JetsonStab}{Missing generated/ablation_table.tex}{Run the ablation evaluation before compiling.}}
+\label{tab:ablation}
+\end{table}
+
+The confidence/derivative-responsive cutoff provides the strongest clean
+component effect: replacing it with a fixed cutoff reduces HF improvement by
+1.83 points (95\% CI $[-2.14,-1.53]$, Holm-adjusted $p=0.0003$). Removing
+spatial feature buckets costs 0.58 points and reducing estimator resolution from
+$320\times240$ to $256\times144$ costs 0.53 points. Removing phase fallback
+reduces LF path ratio by 0.0062 (adjusted $p=0.00988$), while removing
+the forward--backward check has no significant effect on this benchmark.
+
+Disabling crop projection increases HF reduction by 14.78 points, but the
+scale-only FOV metric cannot penalize exposed content filled by
+reflection. Polygon-based evaluation shows the actual cost: without projection,
+average per-video minimum valid-output coverage falls from 99.75\% to 94.73\%
+(paired difference 5.02 points, 95\% CI [4.56, 5.50], Holm-adjusted
+$p=0.00006$). In QuickRotation the worst observed frame is only 85.31\%
+source-backed. Projection therefore enforces a measurable content-validity
+contract rather than merely changing the scale-only FOV score.
+
+\begin{table*}[t]
+\centering
+\small
+\caption{Locked-clock Jetson Orin Nano Super results in 25-W mode, five runs
+per condition. Energy is incremental over the measured idle baseline. The
+encoded path uses software OpenCV MP4V.}
+\IfFileExists{generated/system_table.tex}{\input{generated/system_table.tex}}{\PackageError{JetsonStab}{Missing generated/system_table.tex}{Aggregate the Jetson systems run before compiling.}}
+\label{tab:system}
+\end{table*}
+
+At 720p with fixed clocks, the frozen candidate sustains
+\JetsonAlgorithmFPS{} FPS algorithm-only and \JetsonEncodedFPS{} FPS
+encode-inclusive, with \JetsonAlgorithmP{} and \JetsonEncodedP{} ms p95 compute
+time, respectively. The clock state and candidate hash are captured with each
+result rather than inferred from a prior run.
+
+\begin{table}[t]
+\centering
+\caption{Paired 720p QuickRotation overhead on the identical workload and
+fixed-clock Jetson. Runs alternate risk-off/risk-on order.}
+\IfFileExists{generated/risk_overhead_table.tex}{\resizebox{\columnwidth}{!}{\input{generated/risk_overhead_table.tex}}}{\PackageError{JetsonStab}{Missing risk overhead table}{Run make jetson-risk-ablation and make paper-assets.}}
+\label{tab:risk-overhead}
+\end{table}
+
+With the controller active on \RiskActivation\% of frames, enabling risk changes
+algorithm throughput by \RiskAlgorithmDelta\% and p95 compute time by
+\RiskAlgorithmPDelta{} ms. The encode-inclusive throughput change is
+\RiskEncodedDelta\%. These paired values isolate controller overhead from video
+content and replace the earlier cross-content comparison.

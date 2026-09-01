@@ -12,7 +12,8 @@ import cv2
 import numpy as np
 
 from jetson_stabilizer.config import load_config
-from jetson_stabilizer.core import VideoStabilizer, centered_params
+from jetson_stabilizer.engine import VideoStabilizer
+from jetson_stabilizer.geometry import centered_params
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -40,6 +41,9 @@ METRIC_FIELDS = (
     "zoom",
     "valid_pixel_ratio",
     "motion_ms",
+    "feature_detection_ms",
+    "tracking_model_ms",
+    "phase_ms",
     "warp_ms",
     "processing_ms",
 )
@@ -201,6 +205,9 @@ def main() -> int:
     zooms: list[float] = []
     valid_ratios: list[float] = []
     motion_times: list[float] = []
+    detection_times: list[float] = []
+    tracking_model_times: list[float] = []
+    phase_times: list[float] = []
     warp_times: list[float] = []
     processing_times: list[float] = []
     risk_active: list[bool] = []
@@ -252,6 +259,9 @@ def main() -> int:
                     "zoom": result.zoom,
                     "valid_pixel_ratio": result.valid_ratio,
                     "motion_ms": result.motion_ms,
+                    "feature_detection_ms": result.motion.feature_detection_ms,
+                    "tracking_model_ms": result.motion.tracking_model_ms,
+                    "phase_ms": result.motion.phase_ms,
                     "warp_ms": result.warp_ms,
                     "processing_ms": processing_ms,
                 }
@@ -259,6 +269,9 @@ def main() -> int:
             zooms.append(result.zoom)
             valid_ratios.append(result.valid_ratio)
             motion_times.append(result.motion_ms)
+            detection_times.append(result.motion.feature_detection_ms)
+            tracking_model_times.append(result.motion.tracking_model_ms)
+            phase_times.append(result.motion.phase_ms)
             warp_times.append(result.warp_ms)
             processing_times.append(processing_ms)
             risk_active.append(result.risk_active)
@@ -293,6 +306,12 @@ def main() -> int:
             "processing_ms_p95": percentile(processing_times, 95),
             "motion_ms_p50": percentile(motion_times, 50),
             "motion_ms_p95": percentile(motion_times, 95),
+            "feature_detection_ms_p50": percentile(detection_times, 50),
+            "feature_detection_ms_p95": percentile(detection_times, 95),
+            "tracking_model_ms_p50": percentile(tracking_model_times, 50),
+            "tracking_model_ms_p95": percentile(tracking_model_times, 95),
+            "phase_ms_p50": percentile(phase_times, 50),
+            "phase_ms_p95": percentile(phase_times, 95),
             "warp_ms_p50": percentile(warp_times, 50),
             "warp_ms_p95": percentile(warp_times, 95),
             "risk_activation_percent": 100.0 * float(np.mean(risk_active)),

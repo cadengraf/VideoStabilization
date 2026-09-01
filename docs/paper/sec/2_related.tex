@@ -1,0 +1,47 @@
+\section{Related Work}
+\paragraph{Classical path and mesh methods.}
+Robust L1 path optimization models intentional cinematographic motion but uses
+future frames \cite{grundmann2011l1}. Bundled paths and SteadyFlow introduce
+spatially varying motion for parallax and rolling-shutter artifacts
+\cite{liu2013bundled,liu2014steadyflow}. MeshFlow combines a spatial mesh with
+past-only smoothing and one-frame latency \cite{liu2016meshflow}. These methods
+motivate our composed-path and crop constraints, while our portable global
+similarity model targets a smaller, deterministic compute envelope.
+
+\paragraph{Online stabilization.}
+Deep online methods learn motion and smoothing from paired video
+\cite{zhang2023minimum}, specialize for selfie capture \cite{yu2021selfie}, or
+fuse optical and inertial measurements \cite{shi2022deep,yu2025sensorflow}.
+GlobalFlowNet distills global motion from optical flow and uses crop-constrained
+offline optimization \cite{james2023globalflow}. LightStab is the closest
+contemporary method: it combines classical priors, unsupervised motion
+propagation, and dynamic online smoothing without look-ahead
+\cite{liu2026nolabels}. Our operating point is fully vision-only and avoids a
+runtime neural model.
+
+\paragraph{Full-frame synthesis and benchmarks.}
+Dense warping and iterative optimization improve spatially varying motion and
+can synthesize missing borders \cite{zhao2023fullframe,ali2024metastab}; these
+capabilities have different compute and content-authenticity trade-offs from a
+crop-valid geometric warp. Sim2RealVS broadens training and cross-dataset
+evaluation with synthetic paired videos \cite{rao2023sim2realvs}. We retain
+source-valid coverage as a separate metric rather than treating generated or
+reflected pixels as preserved FOV.
+
+\paragraph{Edge stabilization.}
+Partial-block phase correlation reaches high HD throughput on Jetson Nano for
+translation-dominant surveillance motion \cite{cigla2024partial}. We retain a
+phase fallback but use distributed KLT and a similarity model as the primary
+path to cover handheld translation and rotation. QStab instead buffers and
+selects frames to reject high-frequency perturbations without cropping
+\cite{ince2026qstab}. We report algorithm-only and encode-inclusive paths,
+repeated trials, power, and thermal soak rather than extrapolating from
+workstation throughput.
+
+\paragraph{Evaluation.}
+Prior work commonly reports frequency-domain stability, FOV ratio, and global
+distortion \cite{shi2022deep}. Because these metrics depend on estimated
+homographies, evaluating from the method's internal trajectory creates circular
+evidence. Our primary evaluator reopens encoded outputs and estimates full
+homographies with ORB and RANSAC; internal KLT trajectories are retained only as
+diagnostics.

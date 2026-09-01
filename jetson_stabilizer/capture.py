@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import threading
+from math import isfinite
 from pathlib import Path
 from time import monotonic, perf_counter
 from typing import Optional, Tuple
@@ -26,6 +27,27 @@ def capture_fourcc(capture: cv2.VideoCapture) -> str:
 
 def _source_value(source: str):
     return int(source) if str(source).isdigit() else source
+
+
+def lock_camera_focus(capture: cv2.VideoCapture) -> bool:
+    """Disable continuous autofocus while preserving its current position.
+
+    Many USB cameras interpret a nearby hand as a focus request. The resulting
+    lens motion changes background scale and cannot be corrected reliably by a
+    geometric stabilizer. Unsupported cameras simply return ``False``.
+    """
+    if not hasattr(cv2, "CAP_PROP_AUTOFOCUS") or not hasattr(capture, "set"):
+        return False
+    focus = None
+    if hasattr(cv2, "CAP_PROP_FOCUS"):
+        value = float(capture.get(cv2.CAP_PROP_FOCUS))
+        if value > 0.0:
+            focus = value
+    changed = bool(capture.set(cv2.CAP_PROP_AUTOFOCUS, 0.0))
+    if changed and focus is not None:
+        capture.set(cv2.CAP_PROP_FOCUS, focus)
+    current = float(capture.get(cv2.CAP_PROP_AUTOFOCUS))
+    return bool(changed and isfinite(current) and current < 0.5)
 
 
 def _usb_mjpeg_pipeline(config: CaptureConfig) -> str:

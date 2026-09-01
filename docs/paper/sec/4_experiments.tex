@@ -1,0 +1,50 @@
+\section{Experimental Protocol}
+\paragraph{Research questions.}
+RQ1 measures the stability--FOV--distortion trade-off. RQ2 measures sustained
+deadline reliability and energy on each Jetson. RQ3 isolates estimator gates,
+matrix composition, fallback, confidence response, and crop projection. RQ4
+tests failure and recovery under low texture, blur, foreground motion, parallax,
+quick rotation, cuts, and dropped frames.
+
+\paragraph{Dataset and completed baselines.}
+Development and final in-distribution reporting use all 220 paired videos in the MotionStab release
+from NNDVS \cite{zhang2023minimum}: Regular, QuickRotation, Crowd, Parallax,
+and Zooming. Completed baselines are the unchanged input, paired stable
+recording, the repository's legacy causal method, a failed TinyStab-v6 learned
+model, four deployment profiles, and the pinned official NNDVS checkpoint and
+warper. The NNDVS adapter changes device and file handling only and retains its
+causal 30-motion history, zero-warp warmup, and constant-border output policy.
+Deterministic synthetic Sim(2), scene-cut, and moving-foreground sequences
+provide regression tests but are not mixed into the real-video quality table.
+The frozen method is then evaluated once on all 60 DeepStab pairs; libvidstab is
+run through the same held-out evaluator as an external noncausal baseline.
+
+\paragraph{Output metrics.}
+For each rendered video, an independent ORB--RANSAC evaluator estimates
+homographies. Our low-frequency (LF) path ratio is the mean
+translation/rotation ratio of FFT components 2--6 to all non-DC amplitude
+components. FOV is the mean inverse linear scale
+of the input-to-output homography. Distortion is the minimum ratio of affine
+singular values. We additionally report 5th-percentile FOV/distortion,
+homography-aligned tile correlation, independent high-frequency path reduction,
+registration coverage, completion rate, and paired-reference stability.
+
+\paragraph{Systems metrics.}
+We report p50/p95/p99 processing latency, sustained FPS, failures, memory,
+temperature, power, and incremental joules per output frame over idle. The
+Orin Nano study separates algorithm-only from software-encoded file
+processing at 480p, 720p, and 1080p, with warmup, five repeated runs, and a
+720p encoded soak. A paired overhead experiment uses the same QuickRotation
+clip, generated 720p workload, fixed clocks, execution modes, and five
+repetitions for risk disabled and enabled; profile order alternates across
+repetitions. Resolution variants are controlled bilinear
+upscales of one MotionStab clip, not native-resolution quality samples or a
+live-camera latency experiment.
+
+\paragraph{Statistics.}
+The video is the statistical unit. Tables report mean, median, and video-level
+bootstrap 95\% confidence intervals. Paired method differences use a two-sided
+sign-randomization test, paired Cohen's $d_z$, and Holm correction.
+Hyperparameters are frozen for each reported run. Because the deployed profile
+was selected after inspecting MotionStab results, this corpus is treated as
+development and validation evidence rather than an untouched final test set.

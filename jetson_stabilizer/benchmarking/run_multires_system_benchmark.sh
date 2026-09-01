@@ -22,6 +22,10 @@ SOAK_MINUTES="${SOAK_MINUTES:-30}"
 TEGRA_INTERVAL_MS="${TEGRA_INTERVAL_MS:-1000}"
 CONFIG="${CONFIG:-configs/jetson_risk_aware.yaml}"
 PROFILE_LABEL="${PROFILE_LABEL:-risk}"
+PROFILE_CONFIGS="${PROFILE_CONFIGS:-$PROFILE_LABEL=$CONFIG}"
+WORKLOAD_LABELS="${WORKLOAD_LABELS:-480p 720p 1080p}"
+EXECUTION_MODES="${EXECUTION_MODES:-algorithm encoded}"
+CLOCKS_PROOF="${CLOCKS_PROOF:-}"
 
 if ! [[ "$REPEATS" =~ ^[1-9][0-9]*$ && "$MAX_FRAMES" =~ ^[0-9]+$ && \
         "$WARMUP_FRAMES" =~ ^[1-9][0-9]*$ && "$IDLE_SECONDS" =~ ^[0-9]+$ && \
@@ -61,6 +65,36 @@ cleanup() {
 trap cleanup EXIT
 trap 'cleanup; exit 130' INT TERM
 
+read -r -a profile_specs <<<"$PROFILE_CONFIGS"
+profile_labels=()
+profile_configs=()
+for specification in "${profile_specs[@]}"; do
+    if [[ "$specification" != *=* ]]; then
+        echo "Expected PROFILE_CONFIGS entries in label=config.yaml form." >&2
+        exit 2
+    fi
+    label="${specification%%=*}"
+    config_path="${specification#*=}"
+    if [[ -z "$label" || ! -f "$config_path" ]]; then
+        echo "Invalid benchmark profile: $specification" >&2
+        exit 2
+    fi
+    profile_labels+=("$label")
+    profile_configs+=("$(realpath "$config_path")")
+done
+if ((${#profile_labels[@]} > 1 && SOAK_MINUTES > 0)); then
+    echo "A multi-profile ablation cannot be combined with a thermal soak." >&2
+    exit 2
+fi
+
+if [[ -n "$CLOCKS_PROOF" ]]; then
+    if [[ ! -f "$CLOCKS_PROOF" ]]; then
+        echo "Jetson clock proof is missing: $CLOCKS_PROOF" >&2
+        exit 2
+    fi
+    cp "$CLOCKS_PROOF" "$RESULT_DIR/jetson-clocks-show.txt"
+fi
+
 "$PYTHON_BIN" -m jetson_stabilizer.benchmarking.prepare_system_workloads \
     "$INPUT_VIDEO" --output-dir "$RESULT_DIR/workloads"
 
@@ -74,12 +108,13 @@ trap 'cleanup; exit 130' INT TERM
     echo "max_frames=$MAX_FRAMES"
     echo "idle_seconds=$IDLE_SECONDS"
     echo "soak_minutes=$SOAK_MINUTES"
+    echo "profile_configs=$PROFILE_CONFIGS"
     echo "workload_note=controlled upscale from one real MotionStab clip"
     uname -a
     cat /etc/nv_tegra_release 2>/dev/null || true
     if command -v nvpmodel >/dev/null 2>&1; then nvpmodel -q || true; fi
     if command -v jetson_clocks >/dev/null 2>&1; then jetson_clocks --show || true; fi
-    sha256sum "$CONFIG"
+    sha256sum "${profile_configs[@]}"
 } >"$RESULT_DIR/system.txt" 2>&1
 
 "$PYTHON_BIN" -m jetson_stabilizer --diagnose >"$RESULT_DIR/diagnostics.txt" 2>&1
@@ -91,35 +126,66 @@ if ((IDLE_SECONDS > 0)); then
     stop_telemetry
 fi
 
-for workload in "$RESULT_DIR"/workloads/{480p,720p,1080p}.mp4; do
-    label="$(basename "$workload" .mp4)"
-    for mode in algorithm encoded; do
-        profile="${PROFILE_LABEL}-${label}-${mode}"
-        runtime_dir="$RESULT_DIR/runtime/$profile"
-        mkdir -p "$runtime_dir"
-        output_args=()
-        if [[ "$mode" == encoded ]]; then
-            output_args=(--output "$TEMP_OUTPUT")
+read -r -a workload_labels <<<"$WORKLOAD_LABELS"
+read -r -a execution_modes <<<"$EXECUTION_MODES"
+for label in "${workload_labels[@]}"; do
+    workload="$RESULT_DIR/workloads/${label}.mp4"
+    if [[ ! -f "$workload" ]]; then
+        echo "Prepared workload is missing: $workload" >&2
+        exit 2
+    fi
+    for mode in "${execution_modes[@]}"; do
+        if [[ "$mode" != "algorithm" && "$mode" != "encoded" ]]; then
+            echo "Unsupported execution mode: $mode" >&2
+            exit 2
         fi
+        for ((profile_index = 0; profile_index < ${#profile_labels[@]}; profile_index++)); do
+            profile="${profile_labels[$profile_index]}-${label}-${mode}"
+            mkdir -p "$RESULT_DIR/runtime/$profile"
+            output_args=()
+            if [[ "$mode" == encoded ]]; then
+                output_args=(--output "$TEMP_OUTPUT")
+            fi
+            "$PYTHON_BIN" -m jetson_stabilizer \
+                --config "${profile_configs[$profile_index]}" \
+                --source "$workload" --backend file --no-preview \
+                --max-frames "$WARMUP_FRAMES" "${output_args[@]}" \
+                >"$RESULT_DIR/logs/warmup-$profile.log" 2>&1
+        done
 
-        "$PYTHON_BIN" -m jetson_stabilizer \
-            --config "$CONFIG" --source "$workload" --backend file \
-            --no-preview --max-frames "$WARMUP_FRAMES" "${output_args[@]}" \
-            >"$RESULT_DIR/logs/warmup-$profile.log" 2>&1
-
+        # Alternate profile order on successive repetitions. This gives the
+        # same-clip ablation paired trials without a fixed thermal/order bias.
         for ((run = 1; run <= REPEATS; run++)); do
-            prefix="$runtime_dir/run-$run"
-            start_telemetry "$prefix-tegrastats.log"
-            "$PYTHON_BIN" -m jetson_stabilizer.benchmarking.measure_process \
-                --output "$prefix-time.txt" -- \
-                "$PYTHON_BIN" -m jetson_stabilizer \
-                --config "$CONFIG" --source "$workload" --backend file \
-                --no-preview --max-frames "$MAX_FRAMES" --metrics "$prefix.csv" \
-                "${output_args[@]}" 2>&1 | tee "$prefix.log"
-            stop_telemetry
-            "$PYTHON_BIN" -m jetson_stabilizer.benchmarking.summarize_metrics \
-                "$prefix.csv" --input-video "$workload" --output-json "$prefix.json" \
-                >"$prefix-summary.log"
+            if ((run % 2 == 1)); then
+                profile_index=0
+                profile_end=${#profile_labels[@]}
+                profile_step=1
+            else
+                profile_index=$((${#profile_labels[@]} - 1))
+                profile_end=-1
+                profile_step=-1
+            fi
+            for ((; profile_index != profile_end; profile_index += profile_step)); do
+                profile="${profile_labels[$profile_index]}-${label}-${mode}"
+                runtime_dir="$RESULT_DIR/runtime/$profile"
+                prefix="$runtime_dir/run-$run"
+                output_args=()
+                if [[ "$mode" == encoded ]]; then
+                    output_args=(--output "$TEMP_OUTPUT")
+                fi
+                start_telemetry "$prefix-tegrastats.log"
+                "$PYTHON_BIN" -m jetson_stabilizer.benchmarking.measure_process \
+                    --output "$prefix-time.txt" -- \
+                    "$PYTHON_BIN" -m jetson_stabilizer \
+                    --config "${profile_configs[$profile_index]}" \
+                    --source "$workload" --backend file --no-preview \
+                    --max-frames "$MAX_FRAMES" --metrics "$prefix.csv" \
+                    "${output_args[@]}" 2>&1 | tee "$prefix.log"
+                stop_telemetry
+                "$PYTHON_BIN" -m jetson_stabilizer.benchmarking.summarize_metrics \
+                    "$prefix.csv" --input-video "$workload" \
+                    --output-json "$prefix.json" >"$prefix-summary.log"
+            done
         done
     done
 done

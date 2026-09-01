@@ -6,7 +6,10 @@ The sequence is enforced in code:
 2. Require non-regression on all 44 MotionStab QuickRotation videos.
 3. Freeze the candidate configuration hash.
 4. Evaluate once on the untouched DeepStab corpus.
-5. Run Jetson systems measurements only after held-out quality passes.
+5. Run the frozen candidate on all 220 MotionStab videos and report categories.
+6. Render metric-selected qualitative successes and failures.
+7. Run fixed-clock Jetson systems and paired same-clip risk overhead.
+8. Stage hash-validated assets and compile the manuscript.
 
 NUS has already influenced an earlier rejected experiment and is spent test
 data. It is excluded from the active pipeline.
@@ -18,7 +21,11 @@ make benchmark
 make evaluate           # confirms that the frozen gate passed
 make dataset-deepstab   # only after the command above requests it
 make evaluate
+make final-quality
+make qualitative
 make jetson
+make jetson-risk-ablation
+make paper
 ```
 
 These commands run in the foreground and print progress as it happens. Runs are
@@ -61,6 +68,12 @@ Report LF path ratio, independent HF reduction, FOV, affine distortion, tile
 correlation, registration coverage, completion rate, and the per-video raw
 table. Hardware results separately report p50/p95/p99 latency, sustained FPS,
 drops, memory, temperature, power, and thermal-soak behavior.
+
+Deployment telemetry also separates grid-distributed Shi--Tomasi detection
+(`feature_detection_ms`) from LK tracking plus RANSAC (`tracking_model_ms`),
+phase fallback, the complete motion/path stage, and the full-resolution warp.
+This makes feature-extraction cost measurable rather than inferred from the
+broader motion-stage time.
 
 Do not mix values copied from papers with this table. External methods must
 produce videos for the identical manifest and pass through this evaluator.

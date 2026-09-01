@@ -65,6 +65,19 @@ def summarize(path: Path, width: int, height: int):
     latency = numeric("end_to_end_ms")
     read_ms = numeric("read_ms")
     motion_ms = numeric("motion_ms")
+    feature_detection_ms = (
+        numeric("feature_detection_ms")
+        if "feature_detection_ms" in rows[0]
+        else np.zeros(len(rows))
+    )
+    tracking_model_ms = (
+        numeric("tracking_model_ms")
+        if "tracking_model_ms" in rows[0]
+        else np.zeros(len(rows))
+    )
+    phase_ms = (
+        numeric("phase_ms") if "phase_ms" in rows[0] else np.zeros(len(rows))
+    )
     warp_ms = numeric("warp_ms")
     preview_ms = numeric("preview_ms")
     confidence = numeric("confidence")[attempted]
@@ -145,6 +158,12 @@ def summarize(path: Path, width: int, height: int):
             "read_p95": percentile(read_ms, 95),
             "motion_mean": float(np.mean(motion_ms)),
             "motion_p95": percentile(motion_ms, 95),
+            "feature_detection_mean": float(np.mean(feature_detection_ms)),
+            "feature_detection_p95": percentile(feature_detection_ms, 95),
+            "tracking_model_mean": float(np.mean(tracking_model_ms)),
+            "tracking_model_p95": percentile(tracking_model_ms, 95),
+            "phase_mean": float(np.mean(phase_ms)),
+            "phase_p95": percentile(phase_ms, 95),
             "warp_mean": float(np.mean(warp_ms)),
             "warp_p95": percentile(warp_ms, 95),
             "preview_mean": float(np.mean(preview_ms)),

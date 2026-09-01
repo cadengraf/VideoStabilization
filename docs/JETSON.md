@@ -21,13 +21,47 @@ video, never a webcam, and records repeated 480p, 720p, and 1080p
 algorithm/encoded paths plus a thermal soak.
 
 Set the board's power and cooling state before measurement. The benchmark
-records but does not change `nvpmodel`, clocks, L4T, temperatures, or power. For
-a separately reported locked-clock condition:
+records but does not change `nvpmodel`, clocks, L4T, temperatures, or power.
+Submission runs require a captured fixed-clock report:
 
 ```bash
 sudo jetson_clocks
+sudo jetson_clocks --show | tee jetson-clocks-show.txt
 make jetson
 ```
 
 Keep stock-DVFS and locked-clock results separate and copy the complete result
 directory back to the workstation.
+
+After the main run, measure controller overhead on the identical QuickRotation
+content and settings without repeating the thermal soak:
+
+```bash
+make jetson-risk-ablation
+```
+
+This prepares one 720p workload, records one idle baseline, and runs five paired
+algorithm and software-encoded repetitions with risk disabled and enabled.
+Profile order alternates across repetitions. It fails unless the disabled path
+has zero activation and the enabled path activates.
+
+## DeepStab location
+
+`make dataset-deepstab` installs or validates the held-out corpus at
+`datasets/DeepStab` inside the checkout. The loader also recognizes an official
+copy at `~/Downloads/DeepStab`. Run `make evaluate` to print the exact detected
+dataset root; DeepStab is used for file-based quality evaluation, not for the
+Jetson systems or webcam benchmark.
+
+## Live use
+
+Set `capture.source` in the root `config.yaml` to `0`, a `/dev/video*` device,
+or a stream URL, then run `python3 main.py`. The public API and this entry point
+enable the lightweight foreground guard.
+It uses balanced grid sampling, equal-weight tile motion, static corner anchors,
+and whole-frame phase consensus to prevent a nearby hand or person from becoming
+the camera-motion model. For supported USB webcams it also locks continuous
+autofocus at the current position. The frozen paper engine and its recorded
+results do not use this deployment-only guard. Any new paper run after the
+methodology-file refactor must pass the repository's fresh implementation-hash
+gate before it replaces the recorded revision.

@@ -1,37 +1,59 @@
-import os
 import tempfile
 import unittest
 from pathlib import Path
-from unittest.mock import patch
 
-from jetson_stabilizer.workflows import find_input_video, selected_profile
+from jetson_stabilizer.workflows import load_application_config
 
 
 class WorkflowTests(unittest.TestCase):
-    def test_prefers_canonical_input_name(self):
+    def test_application_paths_are_resolved_from_the_config_directory(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
-            (root / "another.mov").touch()
-            expected = root / "input.mp4"
-            expected.touch()
-            with patch.dict(os.environ, {"JETSONSTAB_VIDEO": ""}):
-                self.assertEqual(find_input_video(root), expected.resolve())
+            config_path = root / "config.yaml"
+            config_path.write_text(
+                """
+capture:
+  source: videos/input.mp4
+runtime:
+  output: outputs/stabilized.mp4
+  metrics_csv: outputs/metrics.csv
+""".lstrip(),
+                encoding="utf-8",
+            )
 
-    def test_uses_first_supported_video(self):
+            loaded_path, config = load_application_config(config_path)
+
+            self.assertEqual(loaded_path, config_path.resolve())
+            self.assertEqual(
+                config.capture.source,
+                str((root / "videos/input.mp4").resolve()),
+            )
+            self.assertEqual(
+                config.runtime.output,
+                str((root / "outputs/stabilized.mp4").resolve()),
+            )
+            self.assertEqual(
+                config.runtime.metrics_csv,
+                str((root / "outputs/metrics.csv").resolve()),
+            )
+
+    def test_camera_index_is_not_treated_as_a_file(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
-            expected = root / "a.mkv"
-            expected.touch()
-            (root / "b.mp4").touch()
-            (root / "notes.txt").touch()
-            with patch.dict(os.environ, {"JETSONSTAB_VIDEO": ""}):
-                self.assertEqual(find_input_video(root), expected.resolve())
-
-    def test_profile_override_is_validated(self):
-        with patch.dict(os.environ, {"JETSONSTAB_PROFILE": "balanced"}):
-            name, config = selected_profile()
-        self.assertEqual(name, "balanced")
-        self.assertEqual(config.name, "jetson_balanced.yaml")
+            config_path = root / "config.yaml"
+            config_path.write_text(
+                """
+capture:
+  source: 0
+runtime:
+  output: ""
+  metrics_csv: ""
+""".lstrip(),
+                encoding="utf-8",
+            )
+            _, config = load_application_config(config_path)
+            self.assertEqual(config.capture.source, "0")
+            self.assertEqual(config.runtime.output, "")
 
 
 if __name__ == "__main__":

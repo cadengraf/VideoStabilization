@@ -49,7 +49,12 @@ def implementation_sha256() -> str:
     for path in (
         CANDIDATE_CONFIG,
         REPO_ROOT / "jetson_stabilizer" / "config.py",
-        REPO_ROOT / "jetson_stabilizer" / "core.py",
+        REPO_ROOT / "jetson_stabilizer" / "geometry.py",
+        REPO_ROOT / "jetson_stabilizer" / "motion.py",
+        REPO_ROOT / "jetson_stabilizer" / "trajectory.py",
+        REPO_ROOT / "jetson_stabilizer" / "crop.py",
+        REPO_ROOT / "jetson_stabilizer" / "risk.py",
+        REPO_ROOT / "jetson_stabilizer" / "engine.py",
     ):
         digest.update(str(path.relative_to(REPO_ROOT)).encode("utf-8"))
         digest.update(path.read_bytes())

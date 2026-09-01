@@ -77,6 +77,7 @@ class JetsonTelemetryTests(unittest.TestCase):
             "execution_mode": "encoded",
             "output_backend": "opencv-mp4v",
             "throughput_fps_mean": 33.53,
+            "throughput_fps_sd": 0.21,
             "compute_p95_ms": 20.10,
             "mean_power_w": 7.85,
             "incremental_energy_j_per_frame": 0.0319,

@@ -17,6 +17,7 @@ class CaptureConfig:
     fourcc: str = "MJPG"
     buffer_size: int = 1
     threaded: bool = True
+    lock_autofocus: bool = True
 
 
 @dataclass
@@ -102,6 +103,24 @@ class RiskConfig:
 
 
 @dataclass
+class ForegroundConfig:
+    """Live-only background consensus; paper rendering can disable this stage."""
+
+    enabled: bool = True
+    minimum_cells: int = 5
+    minimum_rows: int = 2
+    minimum_columns: int = 3
+    maximum_cell_fraction: float = 0.45
+    minimum_guarded_motion_px: float = 1.5
+    phase_disagreement_px: float = 2.5
+    minimum_tile_response: float = 0.08
+    tile_model_error_px: float = 1.75
+    tile_identity_motion_px: float = 0.80
+    minimum_tile_votes: int = 4
+    tile_vote_margin: int = 2
+
+
+@dataclass
 class RuntimeConfig:
     preview: bool = True
     side_by_side: bool = True
@@ -123,6 +142,7 @@ class StabilizerConfig:
     smoothing: SmoothingConfig = field(default_factory=SmoothingConfig)
     crop: CropConfig = field(default_factory=CropConfig)
     risk: RiskConfig = field(default_factory=RiskConfig)
+    foreground: ForegroundConfig = field(default_factory=ForegroundConfig)
     runtime: RuntimeConfig = field(default_factory=RuntimeConfig)
 
 
@@ -132,6 +152,7 @@ _SECTIONS = {
     "smoothing": SmoothingConfig,
     "crop": CropConfig,
     "risk": RiskConfig,
+    "foreground": ForegroundConfig,
     "runtime": RuntimeConfig,
 }
 
@@ -151,6 +172,7 @@ def validate_config(config: StabilizerConfig) -> None:
     smoothing = config.smoothing
     crop = config.crop
     risk = config.risk
+    foreground = config.foreground
     runtime = config.runtime
 
     if capture.backend not in {
@@ -230,6 +252,27 @@ def validate_config(config: StabilizerConfig) -> None:
         raise ValueError("risk attack/release rates must be in (0, 1]")
     if risk.grid_steps < 3:
         raise ValueError("risk.grid_steps must be at least 3")
+    if min(
+        foreground.minimum_cells,
+        foreground.minimum_rows,
+        foreground.minimum_columns,
+    ) < 1:
+        raise ValueError("foreground support counts must be positive")
+    if not 0.0 < foreground.maximum_cell_fraction <= 1.0:
+        raise ValueError("foreground.maximum_cell_fraction must be in (0, 1]")
+    if foreground.minimum_guarded_motion_px < 0.0:
+        raise ValueError("foreground.minimum_guarded_motion_px must be nonnegative")
+    if foreground.phase_disagreement_px <= 0.0:
+        raise ValueError("foreground.phase_disagreement_px must be positive")
+    if not 0.0 <= foreground.minimum_tile_response <= 1.0:
+        raise ValueError("foreground.minimum_tile_response must be in [0, 1]")
+    if (
+        foreground.tile_model_error_px <= 0.0
+        or foreground.tile_identity_motion_px < 0.0
+    ):
+        raise ValueError("foreground tile motion thresholds must be positive")
+    if foreground.minimum_tile_votes < 1 or foreground.tile_vote_margin < 1:
+        raise ValueError("foreground tile vote thresholds must be positive")
     if runtime.interpolation not in {"linear", "lanczos"}:
         raise ValueError("runtime.interpolation must be linear or lanczos")
     if runtime.output_backend not in {"auto", "opencv", "gstreamer"}:

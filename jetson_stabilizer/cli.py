@@ -13,18 +13,20 @@ import cv2
 import numpy as np
 import yaml
 
+from .api import Stabilizer, profile_path
 from .capture import (
     capture_fourcc,
     has_gstreamer,
+    lock_camera_focus,
     make_reader,
     open_capture,
     open_writer,
 )
 from .config import config_dict, load_config, validate_config
-from .core import VideoStabilizer, centered_params, matrix_from_centered_params
+from .geometry import centered_params, matrix_from_centered_params
 
 
-DEFAULT_CONFIG = Path(__file__).resolve().parents[1] / "configs" / "jetson_balanced.yaml"
+DEFAULT_CONFIG = profile_path("jetson")
 
 METRIC_FIELDS = [
     "frame",
@@ -35,6 +37,9 @@ METRIC_FIELDS = [
     "end_to_end_ms",
     "read_ms",
     "motion_ms",
+    "feature_detection_ms",
+    "tracking_model_ms",
+    "phase_ms",
     "warp_ms",
     "preview_ms",
     "fps",
@@ -235,6 +240,9 @@ def metric_row(
         "end_to_end_ms": f"{latency_ms:.3f}",
         "read_ms": f"{read_ms:.3f}",
         "motion_ms": f"{result.motion_ms:.3f}",
+        "feature_detection_ms": f"{motion.feature_detection_ms:.3f}",
+        "tracking_model_ms": f"{motion.tracking_model_ms:.3f}",
+        "phase_ms": f"{motion.phase_ms:.3f}",
         "warp_ms": f"{result.warp_ms:.3f}",
         "preview_ms": f"{preview_ms:.3f}",
         "fps": f"{fps:.3f}",
@@ -277,6 +285,11 @@ def metric_row(
 def run(config) -> None:
     cv2.setNumThreads(config.runtime.cv_threads)
     capture, backend = open_capture(config.capture)
+    autofocus_locked = bool(
+        backend != "file"
+        and config.capture.lock_autofocus
+        and lock_camera_focus(capture)
+    )
     reader = make_reader(capture, config.capture, backend)
     metrics_file: Optional[object] = None
     metrics_writer = None
@@ -306,7 +319,8 @@ def run(config) -> None:
         print(
             f"Source {config.capture.source!r} via {backend}: "
             f"{actual_width}x{actual_height} @ {negotiated_fps:.2f} FPS, "
-            f"fourcc {capture_fourcc(capture)!r}"
+            f"fourcc {capture_fourcc(capture)!r}, "
+            f"autofocus {'locked' if autofocus_locked else 'unchanged'}"
         )
         if backend != "file" and negotiated_fps < config.capture.fps * 0.90:
             print(
@@ -317,6 +331,7 @@ def run(config) -> None:
         print(
             f"Estimator {config.motion.estimate_width}x"
             f"{config.motion.estimate_height}, FB={config.motion.fb_check}, "
+            f"foreground guard={'on' if config.foreground.enabled else 'off'}, "
             f"adaptive crop={config.crop.adaptive}, min zoom={config.crop.min_zoom:.3f}"
         )
         if writer is not None:
@@ -326,9 +341,11 @@ def run(config) -> None:
         if config.runtime.preview:
             print("Press q or Esc in the preview window to stop.")
 
-        stabilizer = VideoStabilizer(config)
+        stabilizer = Stabilizer(config=config)
         recent_latency = deque(maxlen=300)
         recent_motion = deque(maxlen=300)
+        recent_detection = deque(maxlen=300)
+        recent_tracking_model = deque(maxlen=300)
         recent_warp = deque(maxlen=300)
         recent_preview = deque(maxlen=300)
         recent_source_timestamps = deque(maxlen=300)
@@ -360,7 +377,7 @@ def run(config) -> None:
                 metric_timestamp = timestamp
             dropped = max(0, sequence - previous_sequence - 1)
             total_dropped += dropped
-            result = stabilizer.process(frame, dt)
+            result = stabilizer.process_result(frame, dt)
             if writer is not None:
                 writer.write(result.frame)
 
@@ -408,6 +425,8 @@ def run(config) -> None:
                 )
             recent_latency.append(latency_ms)
             recent_motion.append(result.motion_ms)
+            recent_detection.append(result.motion.feature_detection_ms)
+            recent_tracking_model.append(result.motion.tracking_model_ms)
             recent_warp.append(result.warp_ms)
             recent_preview.append(preview_ms)
             recent_source_timestamps.append(timestamp)
@@ -448,6 +467,8 @@ def run(config) -> None:
                     f"{np.percentile(recent_latency, 95):.1f} ms | "
                     f"compute {compute_ms:.1f} ms | "
                     f"motion {np.mean(recent_motion):.1f} ms | "
+                    f"detect {np.mean(recent_detection):.1f} ms | "
+                    f"track/model {np.mean(recent_tracking_model):.1f} ms | "
                     f"warp {np.mean(recent_warp):.1f} ms | "
                     f"accepted {100.0 * accepted / max(motion_attempts, 1):.1f}% | "
                     f"dropped {total_dropped}"
@@ -479,6 +500,13 @@ def run(config) -> None:
                 f"{np.percentile(recent_latency, 50):.2f}/"
                 f"{np.percentile(recent_latency, 95):.2f}/"
                 f"{np.percentile(recent_latency, 99):.2f} ms"
+            )
+            print(
+                "Recent motion breakdown mean/p95: "
+                f"detect {np.mean(recent_detection):.2f}/"
+                f"{np.percentile(recent_detection, 95):.2f} ms | "
+                f"track/model {np.mean(recent_tracking_model):.2f}/"
+                f"{np.percentile(recent_tracking_model, 95):.2f} ms"
             )
     except KeyboardInterrupt:
         print("\nStopped.")

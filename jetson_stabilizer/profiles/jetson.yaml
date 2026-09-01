@@ -1,0 +1,94 @@
+# Public deployment profile: frozen Jetson candidate with risk-aware correction.
+capture:
+  source: "0"
+  backend: auto
+  width: 640
+  height: 480
+  fps: 30
+  fourcc: MJPG
+  buffer_size: 1
+  threaded: true
+
+motion:
+  estimate_width: 256
+  estimate_height: 144
+  max_features: 240
+  max_features_per_cell: 28
+  grid_rows: 3
+  grid_cols: 4
+  quality_level: 0.012
+  min_distance: 7
+  lk_window: 19
+  lk_levels: 2
+  fb_check: true
+  fb_max_error: 1.4
+  ransac_threshold: 2.2
+  ransac_iterations: 500
+  min_tracks: 14
+  min_inliers: 11
+  min_inlier_ratio: 0.45
+  min_coverage: 0.16
+  max_reprojection_error: 2.8
+  max_translation_fraction: 0.22
+  max_rotation_degrees: 15
+  max_scale_change: 0.06
+  estimate_scale: false
+  center_ignore_fraction: 0.0
+  phase_fallback: true
+  phase_min_response: 0.18
+  scene_cut_histogram_correlation: 0.08
+  scene_cut_mean_difference: 55
+
+smoothing:
+  min_cutoff_hz: 0.60
+  derivative_cutoff_hz: 1.0
+  responsiveness: 1.8
+  confidence_floor: 0.35
+  max_correction_fraction: 0.10
+  max_correction_degrees: 7
+  max_correction_scale: 0.06
+  reset_after_failures: 7
+  prediction_decay: 0.60
+  rotation_intent_enabled: true
+  rotation_intent_start_dps: 3.0
+  rotation_intent_full_dps: 10.0
+  rotation_intent_translation_start_per_s: 0.45
+  rotation_intent_translation_full_per_s: 1.0
+  rotation_intent_cutoff_hz: 8.0
+
+crop:
+  min_zoom: 1.08
+  adaptive: false
+  max_zoom: 1.20
+  padding_pixels: 4
+  release_rate: 0.03
+  border_mode: reflect
+
+risk:
+  enabled: true
+  minimum_turn_intent: 0.30
+  acceleration_floor_px: 0.35
+  excess_acceleration_scale: 1.0
+  projection_pressure_weight: 0.75
+  full_strength_score: 0.15
+  score_attack_rate: 0.15
+  score_release_rate: 0.03
+  velocity_weight: 0.30
+  retention_weight: 0.04
+  minimum_retention: 0.0
+  attack_rate: 0.03
+  release_rate: 0.015
+  grid_steps: 11
+
+runtime:
+  preview: true
+  side_by_side: false
+  preview_scale: 0.75
+  output: ""
+  metrics_csv: ""
+  report_interval_seconds: 2
+  interpolation: linear
+  max_frames: 0
+  cv_threads: 2
+  output_backend: auto
+  output_bitrate: 5000000

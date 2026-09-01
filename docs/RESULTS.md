@@ -40,18 +40,18 @@ non-inferiority margin. Synthetic stresses were unchanged except crop
 saturation, which lost 0.045 shake-reduction points while retaining complete
 valid-pixel coverage. The multi-objective development criteria pass.
 
-## Consequence
+## Held-out result and final submission gate
 
-The controller and development criteria are now frozen. DeepStab was not
-inspected until after that pass. The official archive contains an extra pair
-61; the evaluator selects the 60 published pairs (1--60) and excludes the
-extra pair. No held-out quality result or new Jetson number exists yet.
+The controller and criteria were frozen before DeepStab inspection. On all 60
+published DeepStab pairs, the frozen candidate improves LF path ratio by
+0.00785 and reduces HF motion by 7.594%, with 0.951 FOV, 0.960 minimum
+distortion, and 0.975 tile correlation. Every held-out gate passes. The external
+two-pass libvidstab baseline reaches 76.728% HF reduction and is reported as a
+noncausal quality reference.
 
-The freeze hash was subsequently expanded to cover dataset selection and the
-external-baseline adapter. The required reproducibility rerun was interrupted
-at the user's request after both renders and part of metric evaluation; run
-`make benchmark` in the foreground to resume it. Only after it passes should
-`make evaluate` be run.
-
-Raw current artifacts are in `results/study/development/`. The complete paper
-text and historical tables are in `docs/paper/`.
+`make final-quality` now performs the required frozen 220-video MotionStab run,
+reruns the official NNDVS outputs through the final evaluator, and writes an
+explicit category table. `make qualitative` selects and renders successes and
+failures from those per-video metrics. Final Jetson and manuscript values are
+accepted only from complete results with captured fixed-clock evidence; no
+cross-content risk-overhead number is considered valid.

@@ -3,7 +3,7 @@ VENV := .venv
 VENV_PYTHON := $(VENV)/bin/python
 READY := $(VENV)/.ready
 
-.PHONY: setup demo dataset dataset-deepstab views benchmark develop evaluate jetson webcam test paper-check check clean
+.PHONY: setup demo dataset dataset-deepstab views benchmark develop evaluate final-quality qualitative jetson jetson-risk-ablation test paper-assets paper paper-check check clean
 
 setup: $(READY)
 
@@ -31,11 +31,17 @@ benchmark develop: dataset
 evaluate: setup
 	$(VENV_PYTHON) -m jetson_stabilizer.benchmarking.study heldout
 
+final-quality: dataset
+	$(VENV_PYTHON) -m jetson_stabilizer.benchmarking.submission_quality
+
+qualitative: setup
+	$(VENV_PYTHON) -m jetson_stabilizer.benchmarking.submission_qualitative
+
 jetson: setup
 	$(VENV_PYTHON) -m jetson_stabilizer.benchmarking.study jetson
 
-webcam: setup
-	$(VENV_PYTHON) webcam.py
+jetson-risk-ablation: setup
+	$(VENV_PYTHON) -m jetson_stabilizer.benchmarking.system_benchmark --risk-ablation
 
 test: setup
 	$(VENV_PYTHON) -m unittest discover -s tests -v
@@ -44,9 +50,18 @@ test: setup
 paper-check: setup
 	$(VENV_PYTHON) -m unittest discover -s tests -p 'test_paper_artifacts.py' -v
 
+paper-assets: setup
+	$(VENV_PYTHON) -m jetson_stabilizer.benchmarking.prepare_manuscript
+
+paper: paper-assets paper-check
+	@command -v latexmk >/dev/null || { echo "latexmk is required to compile the manuscript." >&2; exit 2; }
+	cd docs/paper && latexmk -pdf -interaction=nonstopmode -halt-on-error main.tex
+
 check: test
 	shellcheck jetson_stabilizer/benchmarking/*.sh
-	$(VENV_PYTHON) -m compileall -q main.py benchmark.py webcam.py dataset.py jetson_stabilizer
+	$(VENV_PYTHON) -m compileall -q main.py benchmark.py dataset.py jetson_stabilizer
 
 clean:
-	rm -rf build dist outputs __pycache__ jetson_stabilizer/__pycache__ jetson_stabilizer/benchmarking/__pycache__ tests/__pycache__ *.egg-info
+	rm -rf build dist __pycache__ jetson_stabilizer/__pycache__ jetson_stabilizer/benchmarking/__pycache__ tests/__pycache__ *.egg-info
+	rm -rf docs/paper/generated/.matplotlib
+	rm -f docs/paper/main.aux docs/paper/main.bbl docs/paper/main.blg docs/paper/main.fdb_latexmk docs/paper/main.fls docs/paper/main.log docs/paper/main.out

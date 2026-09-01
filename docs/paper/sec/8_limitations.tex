@@ -1,0 +1,17 @@
+\section{Limitations and Ethical Reporting}
+Global similarity motion cannot remove depth-dependent parallax or rolling
+shutter. Reflected borders may look valid while containing synthesized content;
+we therefore report FOV from input--output registration rather than border color.
+Homography metrics can miss local wobble, so tile correlation and qualitative
+failure videos accompany them. Desktop throughput is not reported as Jetson
+performance. QuickRotation remains the weakest MotionStab category. MotionStab was
+used during profile development; the NUS mesh test is complete but negative,
+so NUS is spent test data. DeepStab was not inspected until the subsequent risk
+controller passed its development gate and was frozen; it is used once as
+held-out evidence and is not retuned. Official external outputs pass through
+the same output evaluator. Qualitative cases are selected by the reported HF
+metric, which can still miss perceptual wobble. The systems workload is
+prerecorded and upscaled, and MP4V encoding is software-based. We therefore
+make no claim about native-camera end-to-end latency, hardware encoding,
+spatially varying parallax correction, rolling-shutter removal, or accelerator
+performance.

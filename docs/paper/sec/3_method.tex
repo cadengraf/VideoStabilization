@@ -1,0 +1,38 @@
+\section{Method}
+Let $A_t\in\mathrm{Sim}(2)$ map frame $t-1$ to frame $t$. The measured camera
+path is composed as
+\begin{equation}
+P_t=A_tP_{t-1}, \qquad P_0=I,
+\end{equation}
+rather than by adding translation and angle components. A timestamp-aware One
+Euro filter produces a causal planned path $\widehat P_t$. The unconstrained
+correction is
+\begin{equation}
+C_t=\widehat P_tP_t^{-1}.
+\end{equation}
+
+\subsection{Reliable motion estimation}
+Shi--Tomasi candidates are bucketed over a spatial grid, tracked with pyramidal
+KLT, filtered by forward--backward error, and fit with RANSAC. An estimate is
+accepted only if it satisfies minimum track and inlier counts, inlier ratio,
+occupied-grid coverage, reprojection error, and configured translation,
+rotation, and scale limits. When feature geometry is rejected, phase correlation
+may provide a translation-only fallback. Histogram and photometric tests reset
+state at scene cuts. Short failures use a decaying step prediction; persistent
+failures reset rather than accumulating an unbounded correction.
+
+\subsection{Confidence-responsive causal smoothing}
+The path is parameterized at the frame center by translation, rotation, and
+log-scale. Filter cutoff increases with normalized path derivative and accepted
+motion confidence. This preserves deliberate pans while attenuating rapid shake.
+We ablate confidence response separately from estimator gating.
+
+\subsection{Crop-feasible correction}
+Let $\Omega$ be the source rectangle and $Z(z)$ a centered zoom. A rendered
+frame is border-valid when the output rectangle is contained in
+$Z(z)C_t\Omega$. For a fixed crop budget $z$, we find the largest
+$\alpha\in[0,1]$ by binary search such that the centered correction parameters
+$\alpha c_t$ are feasible. Adaptive mode first constrains at $z_{\max}$ and then
+finds the smallest feasible zoom, with asymmetric release to suppress pumping.
+The fixed-FOV mode therefore sacrifices correction amplitude instead of
+silently exceeding its declared crop.

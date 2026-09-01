@@ -9,14 +9,12 @@ from jetson_stabilizer.config import (
     config_dict,
     load_config,
 )
-from jetson_stabilizer.core import (
-    AdaptiveCrop,
-    GridMotionEstimator,
-    OneEuroTrajectory,
-    RiskAwareCorrection,
-    centered_params,
-    matrix_from_centered_params,
-)
+from jetson_stabilizer.crop import AdaptiveCrop
+from jetson_stabilizer.foreground import ForegroundGuardedEstimator
+from jetson_stabilizer.geometry import centered_params, matrix_from_centered_params
+from jetson_stabilizer.motion import GridMotionEstimator
+from jetson_stabilizer.risk import RiskAwareCorrection
+from jetson_stabilizer.trajectory import OneEuroTrajectory
 
 from jetson_stabilizer.benchmarking.benchmark_synthetic import intended_pose
 
@@ -101,6 +99,72 @@ class MotionEstimatorTests(unittest.TestCase):
         self.assertEqual(estimate.method, "phase")
         predicted = centered_params(estimate.matrix, frame_size)
         np.testing.assert_allclose(predicted[:2], truth[:2], atol=0.8)
+
+    def test_foreground_guard_accepts_globally_supported_camera_motion(self):
+        frame_size = (640, 360)
+        truth = np.array([10.0, -4.0, np.radians(1.5), 0.0])
+        transform = matrix_from_centered_params(truth, frame_size)
+        current = cv2.warpAffine(
+            self.frame,
+            transform[:2].astype(np.float32),
+            frame_size,
+            borderMode=cv2.BORDER_REFLECT_101,
+        )
+        estimator = ForegroundGuardedEstimator(self.config)
+        previous_gray, _ = estimator.prepare(self.frame)
+        current_gray, _ = estimator.prepare(current)
+        estimate = estimator.estimate(previous_gray, current_gray, frame_size)
+        self.assertTrue(estimate.accepted, estimate)
+        self.assertEqual(estimate.method, "features")
+        self.assertGreaterEqual(estimator.last_support.columns, 3)
+
+    def test_foreground_guard_abstains_from_localized_object_motion(self):
+        frame_size = (640, 360)
+        previous = np.full((360, 640, 3), 96, dtype=np.uint8)
+        current = previous.copy()
+        rng = np.random.default_rng(81)
+        hand = rng.integers(0, 256, (180, 180, 3), dtype=np.uint8)
+        previous[90:270, 190:370] = hand
+        current[90:270, 218:398] = hand
+
+        estimator = ForegroundGuardedEstimator(self.config)
+        previous_gray, _ = estimator.prepare(previous)
+        current_gray, _ = estimator.prepare(current)
+        estimate = estimator.estimate(previous_gray, current_gray, frame_size)
+
+        self.assertIn(
+            estimate.method,
+            {"foreground-ambiguous", "foreground-rejected", "foreground-phase"},
+        )
+        if estimate.accepted:
+            guarded = centered_params(estimate.matrix, frame_size)
+            self.assertLess(np.linalg.norm(guarded[:2]), 14.0)
+        else:
+            np.testing.assert_array_equal(estimate.matrix, np.eye(3))
+            self.assertTrue(estimate.scene_cut)
+        self.assertLess(estimator.last_support.columns, 3)
+
+    def test_tile_consensus_uses_static_corners_as_background_anchors(self):
+        frame_size = (640, 360)
+        rng = np.random.default_rng(91)
+        previous = rng.integers(0, 256, (180, 320), dtype=np.uint8)
+        current = previous.copy()
+        moving = rng.integers(0, 256, (100, 180), dtype=np.uint8)
+        previous[40:140, 70:250] = moving
+        current[40:140, 82:262] = moving
+        candidate = matrix_from_centered_params(
+            np.array([24.0, 0.0, 0.0, 0.0]),
+            frame_size,
+        )
+        estimator = ForegroundGuardedEstimator(self.config)
+        consensus = estimator._tile_consensus(
+            previous,
+            current,
+            candidate,
+            frame_size,
+        )
+        self.assertGreaterEqual(consensus.identity_corners, 2)
+        self.assertGreater(consensus.identity_corners, consensus.candidate_corners)
 
 class SmoothingTests(unittest.TestCase):
     def test_risk_candidate_changes_only_risk_enabled(self):
