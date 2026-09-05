@@ -34,10 +34,13 @@ metrics. A changed candidate configuration invalidates the held-out gate.
 
 ## Development gate
 
-`make benchmark` compares `configs/jetson_nano.yaml` with the single
-`configs/jetson_risk_aware.yaml` candidate. Synthetic tests cover blur,
-parallax, rolling shutter, feature loss, crop saturation, and their combined
-case. The real-video unit is one complete video, not one frame.
+`make benchmark` is a controlled intent-controller ablation. Both `legacy` and
+`coherent` load `configs/jetson_risk_aware.yaml`, including the same motion,
+crop, risk, and rendering settings. The runner changes only
+`smoothing.intent_coherence_enabled`, records both typed overrides in the
+render metadata, and records the invariant in `decision.json`. Synthetic tests
+cover blur, parallax, rolling shutter, feature loss, crop saturation, and their
+combined case. The real-video unit is one complete video, not one frame.
 
 Promotion requires all 44 QuickRotation videos, at least a 1.0-point gain in
 independently estimated HF reduction, and LF-path non-inferiority within 0.002.
@@ -70,10 +73,11 @@ table. Hardware results separately report p50/p95/p99 latency, sustained FPS,
 drops, memory, temperature, power, and thermal-soak behavior.
 
 Deployment telemetry also separates grid-distributed Shi--Tomasi detection
-(`feature_detection_ms`) from LK tracking plus RANSAC (`tracking_model_ms`),
-phase fallback, the complete motion/path stage, and the full-resolution warp.
-This makes feature-extraction cost measurable rather than inferred from the
-broader motion-stage time.
+(`feature_detection_ms`), LK tracking, global-model fitting, optional XFeat
+extraction and matching, phase fallback, the complete motion/path stage, and
+the full-resolution warp. Hybrid logs additionally record whether learned
+matches entered the shared fit. This makes each front-end cost and fusion
+decision measurable rather than inferred from the broader motion-stage time.
 
 Do not mix values copied from papers with this table. External methods must
 produce videos for the identical manifest and pass through this evaluator.

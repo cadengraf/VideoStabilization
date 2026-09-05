@@ -123,6 +123,7 @@ The code follows the same boundaries:
 | Live foreground/background consensus | `jetson_stabilizer/foreground.py` |
 | Similarity-transform geometry | `jetson_stabilizer/geometry.py` |
 | Feature detection, tracking, and global motion | `jetson_stabilizer/motion.py` |
+| Unified scheduled XFeat/LK correspondences | `jetson_stabilizer/hybrid.py` |
 | Causal camera-path filter | `jetson_stabilizer/trajectory.py` |
 | Crop-feasible correction | `jetson_stabilizer/crop.py` |
 | Harmful-correction controller | `jetson_stabilizer/risk.py` |
@@ -149,7 +150,7 @@ The paper pipeline enforces dataset order and prints progress directly in the
 terminal:
 
 ```bash
-make benchmark          # synthetic + MotionStab development gate
+make benchmark          # controlled legacy/coherent controller ablation
 make evaluate           # checks the gate; asks for DeepStab only after a pass
 make dataset-deepstab   # then install the official held-out corpus once
 make evaluate           # frozen DeepStab + external-baseline evaluation
@@ -192,13 +193,40 @@ detects deliberate turns, constrains correction to the crop budget, and logs
 confidence, crop pressure, timing, and risk-controller activation.
 
 Live logs and `outputs/metrics.csv` report `feature_detection_ms` separately
-from `tracking_model_ms`, phase fallback, total motion-path work, and the final
-warp. Feature detection here means the grid-distributed Shi--Tomasi call; it
-does not include LK tracking or RANSAC fitting.
+from LK tracking, model fitting, XFeat extraction/matching, phase fallback,
+total motion-path work, and the final warp. Feature detection here means the
+grid-distributed Shi--Tomasi call.
 
-The default deployment profile uses a constant 1.08 crop and the frozen
-risk-aware controller. During a fast turn, the controller can attenuate the
-complete global Sim(2) warp toward identity when correction would add jitter;
+### Unified XFeat/classical experiment
+
+The optional hybrid is one estimator, not two stabilizers with a fallback.
+XFeat extracts descriptors every frame (with the previous extraction cached).
+Confidence-ranked MNN correspondences are checked against nearby LK
+displacement, deduplicated, and merged with the classical tracks before
+exactly one global similarity fit.
+There is no classical-versus-learned model switch. The one fitted motion then
+continues through the same trajectory, crop, risk, and rendering stages.
+
+Install the GPU-enabled Python package from a sibling `xfeat-flow` checkout
+with `make hybrid-setup`, then set `hybrid.enabled: true` in `config.yaml` and
+run the usual `python3 main.py`. If the checkout is elsewhere, use
+`make hybrid-setup XFEAT_FLOW=/path/to/xfeat-flow`. `top_k` controls how many
+XFeat descriptors participate and is the primary speed/quality control; the
+initial candidate is `128`. Strict CUDA mode fails instead of silently
+benchmarking a CPU backend. On Jetson, the
+first TensorRT inference may take several minutes while it builds the cached
+device-specific engine.
+
+`make hybrid-pareto` evaluates classic plus continuous XFeat budgets 64, 96,
+128, 192, and 256 on all 44 MotionStab QuickRotation videos and writes one
+Pareto table.
+
+The default deployment profile keeps this experimental hybrid disabled because
+the measured QuickRotation Pareto sweep reduced speed without improving
+stability. It uses classical LK, a constant 1.08 crop, and the risk-aware
+controller. Sustained signed motion is separated from alternating jitter before
+the smoothing cutoff is raised. During a fast turn, the controller can
+attenuate the complete global Sim(2) warp toward identity when correction would add jitter;
 this removes rather than adds crop zoom.
 
 ## Repository layout

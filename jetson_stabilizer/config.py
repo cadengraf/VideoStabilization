@@ -69,6 +69,10 @@ class SmoothingConfig:
     rotation_intent_translation_start_per_s: float = 0.45
     rotation_intent_translation_full_per_s: float = 1.0
     rotation_intent_cutoff_hz: float = 8.0
+    intent_coherence_enabled: bool = True
+    intent_velocity_cutoff_hz: float = 1.25
+    intent_speed_cutoff_hz: float = 2.5
+    intent_coherence_floor: float = 0.55
 
 
 @dataclass
@@ -121,6 +125,26 @@ class ForegroundConfig:
 
 
 @dataclass
+class HybridConfig:
+    """Continuous XFeat primitives fused into the classical estimator."""
+
+    enabled: bool = False
+    model_path: str = ""
+    device: str = "cuda"
+    strict_device: bool = True
+    gpu_index: int = 0
+    top_k: int = 128
+    detection_threshold: float = 0.05
+    minimum_similarity: float = 0.82
+    maximum_matches: int = 64
+    maximum_matches_per_cell: int = 8
+    minimum_matches: int = 8
+    deduplication_radius: float = 3.0
+    local_consistency_radius: float = 28.0
+    maximum_displacement_disagreement: float = 2.0
+
+
+@dataclass
 class RuntimeConfig:
     preview: bool = True
     side_by_side: bool = True
@@ -143,6 +167,7 @@ class StabilizerConfig:
     crop: CropConfig = field(default_factory=CropConfig)
     risk: RiskConfig = field(default_factory=RiskConfig)
     foreground: ForegroundConfig = field(default_factory=ForegroundConfig)
+    hybrid: HybridConfig = field(default_factory=HybridConfig)
     runtime: RuntimeConfig = field(default_factory=RuntimeConfig)
 
 
@@ -153,6 +178,7 @@ _SECTIONS = {
     "crop": CropConfig,
     "risk": RiskConfig,
     "foreground": ForegroundConfig,
+    "hybrid": HybridConfig,
     "runtime": RuntimeConfig,
 }
 
@@ -173,6 +199,7 @@ def validate_config(config: StabilizerConfig) -> None:
     crop = config.crop
     risk = config.risk
     foreground = config.foreground
+    hybrid = config.hybrid
     runtime = config.runtime
 
     if capture.backend not in {
@@ -225,6 +252,13 @@ def validate_config(config: StabilizerConfig) -> None:
         )
     if smoothing.rotation_intent_cutoff_hz <= 0:
         raise ValueError("smoothing.rotation_intent_cutoff_hz must be positive")
+    if (
+        smoothing.intent_velocity_cutoff_hz <= 0
+        or smoothing.intent_speed_cutoff_hz <= 0
+    ):
+        raise ValueError("Smoothing intent cutoff frequencies must be positive")
+    if not 0.0 <= smoothing.intent_coherence_floor < 1.0:
+        raise ValueError("smoothing.intent_coherence_floor must be in [0, 1)")
 
     if crop.min_zoom < 1.0 or crop.max_zoom < crop.min_zoom:
         raise ValueError("Crop zoom must satisfy 1 <= min_zoom <= max_zoom")
@@ -258,6 +292,29 @@ def validate_config(config: StabilizerConfig) -> None:
         foreground.minimum_columns,
     ) < 1:
         raise ValueError("foreground support counts must be positive")
+    if hybrid.device not in {"auto", "cpu", "cuda"}:
+        raise ValueError("hybrid.device must be auto, cpu, or cuda")
+    if hybrid.gpu_index < 0 or hybrid.top_k < 1:
+        raise ValueError("hybrid GPU index must be nonnegative and top_k positive")
+    if not 0.0 <= hybrid.detection_threshold <= 1.0:
+        raise ValueError("hybrid.detection_threshold must be in [0, 1]")
+    if not 0.0 <= hybrid.minimum_similarity <= 1.0:
+        raise ValueError("hybrid.minimum_similarity must be in [0, 1]")
+    if min(
+        hybrid.maximum_matches,
+        hybrid.maximum_matches_per_cell,
+        hybrid.minimum_matches,
+    ) < 1:
+        raise ValueError("hybrid correspondence counts must be positive")
+    if hybrid.minimum_matches > hybrid.maximum_matches:
+        raise ValueError("hybrid.minimum_matches cannot exceed maximum_matches")
+    if hybrid.deduplication_radius < 0:
+        raise ValueError("hybrid.deduplication_radius must be nonnegative")
+    if min(
+        hybrid.local_consistency_radius,
+        hybrid.maximum_displacement_disagreement,
+    ) < 0.0:
+        raise ValueError("hybrid assistance thresholds must be nonnegative")
     if not 0.0 < foreground.maximum_cell_fraction <= 1.0:
         raise ValueError("foreground.maximum_cell_fraction must be in (0, 1]")
     if foreground.minimum_guarded_motion_px < 0.0:

@@ -34,8 +34,15 @@ class MotionEstimate:
     phase_response: float = 0.0
     scene_cut: bool = False
     feature_detection_ms: float = 0.0
+    feature_tracking_ms: float = 0.0
+    model_fit_ms: float = 0.0
     tracking_model_ms: float = 0.0
     phase_ms: float = 0.0
+    learned_extraction_ms: float = 0.0
+    learned_matching_ms: float = 0.0
+    classical_tracks: int = 0
+    learned_tracks: int = 0
+    learned_used: bool = False
 
     @classmethod
     def identity(cls, method: str, scene_cut: bool = False) -> "MotionEstimate":
@@ -46,6 +53,21 @@ class MotionEstimate:
             confidence=0.0,
             scene_cut=scene_cut,
         )
+
+
+@dataclass
+class FeatureCorrespondences:
+    """Frame-pair point correspondences consumed by one global model fit."""
+
+    source: np.ndarray
+    destination: np.ndarray
+    fb_error: float = 0.0
+    classical_tracks: int = 0
+    learned_tracks: int = 0
+
+    @property
+    def count(self) -> int:
+        return int(len(self.source))
 
 
 class GridMotionEstimator:
@@ -112,9 +134,24 @@ class GridMotionEstimator:
                 )
                 phase_estimate.fb_error = feature_estimate.fb_error
                 phase_estimate.feature_detection_ms = detection_ms
+                phase_estimate.feature_tracking_ms = (
+                    feature_estimate.feature_tracking_ms
+                )
+                phase_estimate.model_fit_ms = feature_estimate.model_fit_ms
                 phase_estimate.tracking_model_ms = (
                     feature_estimate.tracking_model_ms
                 )
+                phase_estimate.learned_extraction_ms = (
+                    feature_estimate.learned_extraction_ms
+                )
+                phase_estimate.learned_matching_ms = (
+                    feature_estimate.learned_matching_ms
+                )
+                phase_estimate.classical_tracks = (
+                    feature_estimate.classical_tracks
+                )
+                phase_estimate.learned_tracks = feature_estimate.learned_tracks
+                phase_estimate.learned_used = feature_estimate.learned_used
                 return phase_estimate
             feature_estimate.phase_response = phase_estimate.phase_response
             feature_estimate.phase_ms = phase_estimate.phase_ms
@@ -183,11 +220,47 @@ class GridMotionEstimator:
         previous_points: Optional[np.ndarray],
         frame_size: Tuple[int, int],
     ) -> MotionEstimate:
+        tracking_start = perf_counter()
+        correspondences, failure = self._track_features(
+            previous,
+            current,
+            previous_points,
+        )
+        tracking_ms = (perf_counter() - tracking_start) * 1000.0
+        if correspondences is None:
+            failure.feature_tracking_ms = tracking_ms
+            failure.tracking_model_ms = tracking_ms
+            return failure
+
+        model_start = perf_counter()
+        estimate = self._fit_correspondences(
+            correspondences,
+            previous.shape,
+            frame_size,
+        )
+        estimate.feature_tracking_ms = tracking_ms
+        estimate.model_fit_ms = (perf_counter() - model_start) * 1000.0
+        estimate.tracking_model_ms = (
+            estimate.feature_tracking_ms + estimate.model_fit_ms
+        )
+        return estimate
+
+    def _track_features(
+        self,
+        previous: np.ndarray,
+        current: np.ndarray,
+        previous_points: Optional[np.ndarray],
+        *,
+        allow_partial: bool = False,
+    ) -> tuple[Optional[FeatureCorrespondences], MotionEstimate]:
+        """Track classical points without fitting a camera-motion model."""
         cfg = self.config
-        if previous_points is None or len(previous_points) < cfg.min_tracks:
+        minimum_input_tracks = 2 if allow_partial else cfg.min_tracks
+        if previous_points is None or len(previous_points) < minimum_input_tracks:
             estimate = MotionEstimate.identity("insufficient-features")
             estimate.tracks = 0 if previous_points is None else len(previous_points)
-            return estimate
+            estimate.classical_tracks = estimate.tracks
+            return None, estimate
 
         current_points, status, _ = cv2.calcOpticalFlowPyrLK(
             previous,
@@ -203,7 +276,7 @@ class GridMotionEstimator:
             ),
         )
         if current_points is None or status is None:
-            return MotionEstimate.identity("lk-failed")
+            return None, MotionEstimate.identity("lk-failed")
         good = status.ravel().astype(bool)
         fb_mean = 0.0
 
@@ -222,7 +295,7 @@ class GridMotionEstimator:
                 ),
             )
             if back_points is None or back_status is None:
-                return MotionEstimate.identity("backward-lk-failed")
+                return None, MotionEstimate.identity("backward-lk-failed")
             fb_errors = np.linalg.norm(
                 previous_points.reshape(-1, 2) - back_points.reshape(-1, 2),
                 axis=1,
@@ -233,14 +306,46 @@ class GridMotionEstimator:
                 fb_mean = float(np.mean(fb_errors[good]))
 
         tracks = int(np.count_nonzero(good))
-        if tracks < cfg.min_tracks:
+        if tracks < cfg.min_tracks and not allow_partial:
             estimate = MotionEstimate.identity("insufficient-tracks")
             estimate.tracks = tracks
+            estimate.classical_tracks = tracks
             estimate.fb_error = fb_mean
-            return estimate
+            return None, estimate
 
         source = previous_points[good].reshape(-1, 2)
         destination = current_points[good].reshape(-1, 2)
+        return (
+            FeatureCorrespondences(
+                source=source,
+                destination=destination,
+                fb_error=fb_mean,
+                classical_tracks=tracks,
+            ),
+            MotionEstimate.identity("tracked"),
+        )
+
+    def _fit_correspondences(
+        self,
+        correspondences: FeatureCorrespondences,
+        estimation_shape: Tuple[int, int],
+        frame_size: Tuple[int, int],
+        method: str = "features",
+    ) -> MotionEstimate:
+        """Fit and quality-gate one global model over all feature sources."""
+        cfg = self.config
+        source = correspondences.source
+        destination = correspondences.destination
+        tracks = correspondences.count
+        fb_mean = correspondences.fb_error
+        if tracks < cfg.min_tracks:
+            estimate = MotionEstimate.identity("insufficient-tracks")
+            estimate.tracks = tracks
+            estimate.classical_tracks = correspondences.classical_tracks
+            estimate.learned_tracks = correspondences.learned_tracks
+            estimate.fb_error = fb_mean
+            return estimate
+
         small_matrix, inlier_mask = cv2.estimateAffinePartial2D(
             source,
             destination,
@@ -253,13 +358,15 @@ class GridMotionEstimator:
         if small_matrix is None or inlier_mask is None:
             estimate = MotionEstimate.identity("ransac-failed")
             estimate.tracks = tracks
+            estimate.classical_tracks = correspondences.classical_tracks
+            estimate.learned_tracks = correspondences.learned_tracks
             estimate.fb_error = fb_mean
             return estimate
 
         inlier_good = inlier_mask.ravel().astype(bool)
         inliers = int(np.count_nonzero(inlier_good))
         ratio = inliers / max(tracks, 1)
-        coverage = self._coverage(source[inlier_good], previous.shape)
+        coverage = self._coverage(source[inlier_good], estimation_shape)
         predicted = cv2.transform(
             source[inlier_good].reshape(-1, 1, 2),
             small_matrix,
@@ -267,7 +374,7 @@ class GridMotionEstimator:
         errors = np.linalg.norm(predicted - destination[inlier_good], axis=1)
         reprojection = float(np.median(errors)) if len(errors) else float("inf")
         small_h = as_homogeneous(small_matrix)
-        small_height, small_width = previous.shape
+        small_height, small_width = estimation_shape
         full_width, full_height = frame_size
         scale_x = small_width / max(full_width, 1)
         scale_y = small_height / max(full_height, 1)
@@ -319,9 +426,11 @@ class GridMotionEstimator:
         return MotionEstimate(
             matrix=full_matrix if plausible and quality_ok else IDENTITY_3.copy(),
             accepted=bool(plausible and quality_ok),
-            method="features" if plausible and quality_ok else "features-rejected",
+            method=method if plausible and quality_ok else f"{method}-rejected",
             confidence=confidence if plausible and quality_ok else 0.0,
             tracks=tracks,
+            classical_tracks=correspondences.classical_tracks,
+            learned_tracks=correspondences.learned_tracks,
             inliers=inliers,
             inlier_ratio=float(ratio),
             coverage=float(coverage),

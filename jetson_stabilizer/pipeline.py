@@ -11,6 +11,7 @@ from .config import ForegroundConfig, StabilizerConfig
 from .crop import AdaptiveCrop
 from .engine import StabilizationResult, VideoStabilizer
 from .foreground import ForegroundGuardedEstimator
+from .hybrid import HybridForegroundMotionEstimator, HybridGridMotionEstimator
 from .motion import GridMotionEstimator
 from .risk import RiskAwareCorrection
 from .trajectory import OneEuroTrajectory
@@ -37,8 +38,9 @@ class StabilizationPipeline:
     4. ``correction_guard`` attenuates a harmful complete global correction.
     5. The engine renders the selected affine warp and emits telemetry.
 
-    Live/API use enables :class:`ForegroundGuardedEstimator`. Passing
-    ``foreground_guard=False`` selects the exact frozen paper estimator.
+    Live/API use enables :class:`ForegroundGuardedEstimator`. With hybrid mode
+    disabled, passing ``foreground_guard=False`` selects the frozen paper
+    estimator. Hybrid mode replaces only that estimator's correspondence source.
     """
 
     def __init__(
@@ -55,7 +57,14 @@ class StabilizationPipeline:
             else bool(foreground_guard)
         )
         self._engine = VideoStabilizer(config)
-        if self.foreground_guard:
+        if config.hybrid.enabled and self.foreground_guard:
+            self._engine.estimator = HybridForegroundMotionEstimator(
+                config,
+                foreground_config,
+            )
+        elif config.hybrid.enabled:
+            self._engine.estimator = HybridGridMotionEstimator(config)
+        elif self.foreground_guard:
             self._engine.estimator = ForegroundGuardedEstimator(
                 config,
                 foreground_config,

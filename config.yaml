@@ -8,7 +8,7 @@
 #   source: rtsp://host/stream  # network stream
 
 capture:
-  source: videos/input.mp4
+  source: /home/megrad/Downloads/MotionStab/MotionStab/QuickRotation/0-unstab.mp4
   backend: auto               # auto, opencv, v4l2, gst-usb-mjpeg, gst-usb-yuyv, gst-csi
   width: 1280                 # requested camera width; ignored for a file
   height: 720                 # requested camera height; ignored for a file
@@ -66,6 +66,11 @@ smoothing:
   rotation_intent_translation_start_per_s: 0.45
   rotation_intent_translation_full_per_s: 1.0
   rotation_intent_cutoff_hz: 8.0
+  # Only sustained, directionally coherent motion is treated as camera intent.
+  intent_coherence_enabled: true
+  intent_velocity_cutoff_hz: 1.25
+  intent_speed_cutoff_hz: 2.5
+  intent_coherence_floor: 0.55
 
 # Field of view and source-valid border policy.
 crop:
@@ -108,6 +113,25 @@ foreground:
   tile_identity_motion_px: 0.80
   minimum_tile_votes: 4
   tile_vote_margin: 2
+
+# Optional unified learned/classical estimator. Install xfeat-flow first.
+# XFeat extracts every frame; the previous result is cached, so each pair needs
+# only one new extraction. Its validated matches join LK before one model fit.
+hybrid:
+  enabled: false             # XFeat fusion lost the measured Pareto comparison
+  model_path: ""              # empty uses xfeat-flow's packaged xfeat.onnx
+  device: cuda                # auto, cpu, or cuda
+  strict_device: true         # never silently call a CPU run "CUDA"
+  gpu_index: 0
+  top_k: 128                  # main speed/quality control; try 64--256
+  detection_threshold: 0.05
+  minimum_similarity: 0.82
+  maximum_matches: 64
+  maximum_matches_per_cell: 8
+  minimum_matches: 8
+  deduplication_radius: 3.0
+  local_consistency_radius: 28.0
+  maximum_displacement_disagreement: 2.0
 
 # Display, recording, telemetry, and runtime performance.
 runtime:

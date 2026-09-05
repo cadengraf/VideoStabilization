@@ -31,6 +31,8 @@ class OneEuroTrajectory:
         self.filtered_pose = np.zeros(4, dtype=np.float64)
         self.previous_pose = np.zeros(4, dtype=np.float64)
         self.filtered_derivative = np.zeros(4, dtype=np.float64)
+        self.intent_velocity = np.zeros(4, dtype=np.float64)
+        self.intent_speed = np.zeros(4, dtype=np.float64)
         self.rotation_intent = 0.0
         self.initialized = False
 
@@ -55,6 +57,8 @@ class OneEuroTrajectory:
             self.filtered_pose = pose.copy()
             self.previous_pose = pose.copy()
             self.filtered_derivative.fill(0.0)
+            self.intent_velocity.fill(0.0)
+            self.intent_speed.fill(0.0)
             self.initialized = True
         else:
             normalization = np.array(
@@ -67,6 +71,32 @@ class OneEuroTrajectory:
                 derivative_alpha * derivative
                 + (1.0 - derivative_alpha) * self.filtered_derivative
             )
+            velocity_alpha = self._alpha(
+                self.config.intent_velocity_cutoff_hz,
+                dt,
+            )
+            speed_alpha = self._alpha(self.config.intent_speed_cutoff_hz, dt)
+            self.intent_velocity = (
+                velocity_alpha * derivative
+                + (1.0 - velocity_alpha) * self.intent_velocity
+            )
+            self.intent_speed = (
+                speed_alpha * np.abs(derivative)
+                + (1.0 - speed_alpha) * self.intent_speed
+            )
+            if self.config.intent_coherence_enabled:
+                axis_coherence = np.abs(self.intent_velocity) / np.maximum(
+                    self.intent_speed,
+                    1e-6,
+                )
+                coherence = np.clip(
+                    (axis_coherence - self.config.intent_coherence_floor)
+                    / max(1.0 - self.config.intent_coherence_floor, 1e-6),
+                    0.0,
+                    1.0,
+                )
+            else:
+                coherence = np.ones(4, dtype=np.float64)
             effective_confidence = max(
                 self.config.confidence_floor,
                 min(1.0, confidence),
@@ -74,17 +104,23 @@ class OneEuroTrajectory:
             cutoff = self.config.min_cutoff_hz + (
                 self.config.responsiveness
                 * np.abs(self.filtered_derivative)
+                * coherence
                 * effective_confidence
             )
             if self.config.rotation_intent_enabled:
+                intent_derivative = (
+                    self.intent_velocity
+                    if self.config.intent_coherence_enabled
+                    else self.filtered_derivative
+                )
                 angular_rate_dps = abs(
-                    np.degrees(self.filtered_derivative[2] * pi)
+                    np.degrees(intent_derivative[2] * pi)
                 )
                 span = (
                     self.config.rotation_intent_full_dps
                     - self.config.rotation_intent_start_dps
                 )
-                rotation_target = float(
+                rotation_magnitude = float(
                     np.clip(
                         (angular_rate_dps - self.config.rotation_intent_start_dps)
                         / span,
@@ -92,12 +128,14 @@ class OneEuroTrajectory:
                         1.0,
                     )
                 )
-                translation_rate = float(np.linalg.norm(self.filtered_derivative[:2]))
+                rotation_target = rotation_magnitude * float(coherence[2])
+                translation_velocity = intent_derivative
+                translation_rate = float(np.linalg.norm(translation_velocity[:2]))
                 translation_span = (
                     self.config.rotation_intent_translation_full_per_s
                     - self.config.rotation_intent_translation_start_per_s
                 )
-                translation_target = float(
+                translation_magnitude = float(
                     np.clip(
                         (
                             translation_rate
@@ -108,6 +146,25 @@ class OneEuroTrajectory:
                         1.0,
                     )
                 )
+                if self.config.intent_coherence_enabled:
+                    translation_coherence = float(
+                        np.linalg.norm(self.intent_velocity[:2])
+                        / max(np.linalg.norm(self.intent_speed[:2]), 1e-6)
+                    )
+                    translation_coherence = float(
+                        np.clip(
+                            (
+                                translation_coherence
+                                - self.config.intent_coherence_floor
+                            )
+                            / max(1.0 - self.config.intent_coherence_floor, 1e-6),
+                            0.0,
+                            1.0,
+                        )
+                    )
+                else:
+                    translation_coherence = 1.0
+                translation_target = translation_magnitude * translation_coherence
                 target_intent = max(rotation_target, translation_target)
                 gate_cutoff = (
                     self.config.rotation_intent_cutoff_hz

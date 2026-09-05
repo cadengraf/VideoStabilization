@@ -2,10 +2,16 @@ PYTHON ?= python3
 VENV := .venv
 VENV_PYTHON := $(VENV)/bin/python
 READY := $(VENV)/.ready
+XFEAT_FLOW ?= ../xfeat-flow
 
-.PHONY: setup demo dataset dataset-deepstab views benchmark develop evaluate final-quality qualitative jetson jetson-risk-ablation test paper-assets paper paper-check check clean
+.PHONY: setup hybrid-setup demo dataset dataset-deepstab views benchmark develop hybrid-pareto evaluate final-quality qualitative jetson jetson-risk-ablation test paper-assets paper paper-check check clean
 
 setup: $(READY)
+
+hybrid-setup: setup
+	@test -f "$(XFEAT_FLOW)/pyproject.toml" || { echo "xfeat-flow not found at $(XFEAT_FLOW). Set XFEAT_FLOW=/path/to/xfeat-flow." >&2; exit 2; }
+	@if [ "$$(uname -m)" = "x86_64" ]; then $(VENV_PYTHON) -m pip install 'nvidia-cudnn-cu12>=9,<10'; fi
+	XFEAT_FLOW_PYTHON_GPU=ON $(VENV_PYTHON) -m pip install "$(XFEAT_FLOW)"
 
 $(READY): Makefile pyproject.toml requirements.txt
 	$(PYTHON) -m venv --system-site-packages $(VENV)
@@ -27,6 +33,9 @@ views: dataset
 
 benchmark develop: dataset
 	$(VENV_PYTHON) benchmark.py
+
+hybrid-pareto: dataset
+	$(VENV_PYTHON) -m jetson_stabilizer.benchmarking.hybrid_pareto
 
 evaluate: setup
 	$(VENV_PYTHON) -m jetson_stabilizer.benchmarking.study heldout

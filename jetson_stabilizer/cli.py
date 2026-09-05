@@ -38,7 +38,11 @@ METRIC_FIELDS = [
     "read_ms",
     "motion_ms",
     "feature_detection_ms",
+    "feature_tracking_ms",
+    "model_fit_ms",
     "tracking_model_ms",
+    "learned_extraction_ms",
+    "learned_matching_ms",
     "phase_ms",
     "warp_ms",
     "preview_ms",
@@ -47,6 +51,9 @@ METRIC_FIELDS = [
     "motion_accepted",
     "confidence",
     "tracks",
+    "classical_tracks",
+    "learned_tracks",
+    "learned_used",
     "inliers",
     "inlier_ratio",
     "spatial_coverage",
@@ -241,7 +248,11 @@ def metric_row(
         "read_ms": f"{read_ms:.3f}",
         "motion_ms": f"{result.motion_ms:.3f}",
         "feature_detection_ms": f"{motion.feature_detection_ms:.3f}",
+        "feature_tracking_ms": f"{motion.feature_tracking_ms:.3f}",
+        "model_fit_ms": f"{motion.model_fit_ms:.3f}",
         "tracking_model_ms": f"{motion.tracking_model_ms:.3f}",
+        "learned_extraction_ms": f"{motion.learned_extraction_ms:.3f}",
+        "learned_matching_ms": f"{motion.learned_matching_ms:.3f}",
         "phase_ms": f"{motion.phase_ms:.3f}",
         "warp_ms": f"{result.warp_ms:.3f}",
         "preview_ms": f"{preview_ms:.3f}",
@@ -250,6 +261,9 @@ def metric_row(
         "motion_accepted": int(motion.accepted),
         "confidence": f"{motion.confidence:.5f}",
         "tracks": motion.tracks,
+        "classical_tracks": motion.classical_tracks,
+        "learned_tracks": motion.learned_tracks,
+        "learned_used": int(motion.learned_used),
         "inliers": motion.inliers,
         "inlier_ratio": f"{motion.inlier_ratio:.5f}",
         "spatial_coverage": f"{motion.coverage:.5f}",
@@ -328,10 +342,16 @@ def run(config) -> None:
                 f"the requested {config.capture.fps:.2f}. Lower the capture "
                 "resolution or select a camera MJPEG mode."
             )
+        hybrid_description = (
+            f"continuous XFeat-{config.hybrid.top_k}"
+            if config.hybrid.enabled
+            else "off"
+        )
         print(
             f"Estimator {config.motion.estimate_width}x"
             f"{config.motion.estimate_height}, FB={config.motion.fb_check}, "
             f"foreground guard={'on' if config.foreground.enabled else 'off'}, "
+            f"hybrid={hybrid_description}, "
             f"adaptive crop={config.crop.adaptive}, min zoom={config.crop.min_zoom:.3f}"
         )
         if writer is not None:
@@ -345,7 +365,11 @@ def run(config) -> None:
         recent_latency = deque(maxlen=300)
         recent_motion = deque(maxlen=300)
         recent_detection = deque(maxlen=300)
-        recent_tracking_model = deque(maxlen=300)
+        recent_tracking = deque(maxlen=300)
+        recent_model_fit = deque(maxlen=300)
+        recent_learned_extraction = deque(maxlen=300)
+        recent_learned_matching = deque(maxlen=300)
+        recent_learned_used = deque(maxlen=300)
         recent_warp = deque(maxlen=300)
         recent_preview = deque(maxlen=300)
         recent_source_timestamps = deque(maxlen=300)
@@ -426,7 +450,11 @@ def run(config) -> None:
             recent_latency.append(latency_ms)
             recent_motion.append(result.motion_ms)
             recent_detection.append(result.motion.feature_detection_ms)
-            recent_tracking_model.append(result.motion.tracking_model_ms)
+            recent_tracking.append(result.motion.feature_tracking_ms)
+            recent_model_fit.append(result.motion.model_fit_ms)
+            recent_learned_extraction.append(result.motion.learned_extraction_ms)
+            recent_learned_matching.append(result.motion.learned_matching_ms)
+            recent_learned_used.append(result.motion.learned_used)
             recent_warp.append(result.warp_ms)
             recent_preview.append(preview_ms)
             recent_source_timestamps.append(timestamp)
@@ -468,7 +496,11 @@ def run(config) -> None:
                     f"compute {compute_ms:.1f} ms | "
                     f"motion {np.mean(recent_motion):.1f} ms | "
                     f"detect {np.mean(recent_detection):.1f} ms | "
-                    f"track/model {np.mean(recent_tracking_model):.1f} ms | "
+                    f"LK {np.mean(recent_tracking):.1f} ms | "
+                    f"fit {np.mean(recent_model_fit):.1f} ms | "
+                    f"XFeat {np.mean(recent_learned_extraction):.1f}+"
+                    f"{np.mean(recent_learned_matching):.1f} ms | "
+                    f"learned used {100.0 * np.mean(recent_learned_used):.1f}% | "
                     f"warp {np.mean(recent_warp):.1f} ms | "
                     f"accepted {100.0 * accepted / max(motion_attempts, 1):.1f}% | "
                     f"dropped {total_dropped}"
@@ -505,8 +537,15 @@ def run(config) -> None:
                 "Recent motion breakdown mean/p95: "
                 f"detect {np.mean(recent_detection):.2f}/"
                 f"{np.percentile(recent_detection, 95):.2f} ms | "
-                f"track/model {np.mean(recent_tracking_model):.2f}/"
-                f"{np.percentile(recent_tracking_model, 95):.2f} ms"
+                f"LK {np.mean(recent_tracking):.2f}/"
+                f"{np.percentile(recent_tracking, 95):.2f} ms | "
+                f"fit {np.mean(recent_model_fit):.2f}/"
+                f"{np.percentile(recent_model_fit, 95):.2f} ms | "
+                f"XFeat extract {np.mean(recent_learned_extraction):.2f}/"
+                f"{np.percentile(recent_learned_extraction, 95):.2f} ms | "
+                f"match {np.mean(recent_learned_matching):.2f}/"
+                f"{np.percentile(recent_learned_matching, 95):.2f} ms | "
+                f"used {100.0 * np.mean(recent_learned_used):.1f}%"
             )
     except KeyboardInterrupt:
         print("\nStopped.")

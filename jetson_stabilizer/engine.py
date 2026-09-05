@@ -57,6 +57,8 @@ class VideoStabilizer:
 
     def reset(self, frame: Optional[np.ndarray] = None) -> None:
         """Reset every stateful stage, optionally initializing a new frame."""
+        if hasattr(self.estimator, "reset_hybrid"):
+            self.estimator.reset_hybrid()
         self.previous_gray = None
         self.failures = 0
         self.predicted_step.fill(0.0)
@@ -70,6 +72,8 @@ class VideoStabilizer:
             self._initialize(frame)
 
     def _initialize(self, frame: np.ndarray) -> None:
+        if self.previous_gray is not None and hasattr(self.estimator, "reset_hybrid"):
+            self.estimator.reset_hybrid()
         height, width = frame.shape[:2]
         self.frame_size = (width, height)
         self.trajectory = OneEuroTrajectory(self.config, self.frame_size)

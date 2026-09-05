@@ -70,11 +70,37 @@ def summarize(path: Path, width: int, height: int):
         if "feature_detection_ms" in rows[0]
         else np.zeros(len(rows))
     )
+    feature_tracking_ms = (
+        numeric("feature_tracking_ms")
+        if "feature_tracking_ms" in rows[0]
+        else np.zeros(len(rows))
+    )
+    model_fit_ms = (
+        numeric("model_fit_ms")
+        if "model_fit_ms" in rows[0]
+        else np.zeros(len(rows))
+    )
     tracking_model_ms = (
         numeric("tracking_model_ms")
         if "tracking_model_ms" in rows[0]
         else np.zeros(len(rows))
     )
+    learned_extraction_ms = (
+        numeric("learned_extraction_ms")
+        if "learned_extraction_ms" in rows[0]
+        else np.zeros(len(rows))
+    )
+    learned_matching_ms = (
+        numeric("learned_matching_ms")
+        if "learned_matching_ms" in rows[0]
+        else np.zeros(len(rows))
+    )
+    if "learned_used" in rows[0]:
+        learned_used = numeric("learned_used")
+    elif "learned_selected" in rows[0]:
+        learned_used = numeric("learned_selected")
+    else:
+        learned_used = np.zeros(len(rows))
     phase_ms = (
         numeric("phase_ms") if "phase_ms" in rows[0] else np.zeros(len(rows))
     )
@@ -160,8 +186,20 @@ def summarize(path: Path, width: int, height: int):
             "motion_p95": percentile(motion_ms, 95),
             "feature_detection_mean": float(np.mean(feature_detection_ms)),
             "feature_detection_p95": percentile(feature_detection_ms, 95),
+            "feature_tracking_mean": float(np.mean(feature_tracking_ms)),
+            "feature_tracking_p95": percentile(feature_tracking_ms, 95),
+            "model_fit_mean": float(np.mean(model_fit_ms)),
+            "model_fit_p95": percentile(model_fit_ms, 95),
             "tracking_model_mean": float(np.mean(tracking_model_ms)),
             "tracking_model_p95": percentile(tracking_model_ms, 95),
+            "learned_extraction_mean": float(np.mean(learned_extraction_ms)),
+            "learned_extraction_p95": percentile(learned_extraction_ms, 95),
+            "learned_matching_mean": float(np.mean(learned_matching_ms)),
+            "learned_matching_p95": percentile(learned_matching_ms, 95),
+            "learned_activation_fraction": float(
+                np.mean((learned_extraction_ms + learned_matching_ms) > 0.0)
+            ),
+            "learned_use_fraction": float(np.mean(learned_used >= 0.5)),
             "phase_mean": float(np.mean(phase_ms)),
             "phase_p95": percentile(phase_ms, 95),
             "warp_mean": float(np.mean(warp_ms)),

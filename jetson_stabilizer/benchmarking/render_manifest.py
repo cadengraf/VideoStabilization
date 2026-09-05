@@ -15,14 +15,15 @@ import cv2
 import numpy as np
 
 from jetson_stabilizer.config import apply_overrides, config_dict, load_config
-from jetson_stabilizer.engine import VideoStabilizer
 from jetson_stabilizer.geometry import matrix_from_centered_params
+from jetson_stabilizer.pipeline import StabilizationPipeline
 
 
 FIELDS = [
     "id", "input", "output", "reference", "split", "category", "method",
     "status", "error", "frames", "processing_fps", "minimum_valid_pixel_ratio",
     "risk_activation_fraction", "risk_retention_p05", "risk_score_p95",
+    "learned_activation_fraction", "learned_use_fraction",
 ]
 
 
@@ -70,7 +71,7 @@ def render_jetsonstab(input_path, output_path, config, max_frames, codec):
         raise RuntimeError("input reported invalid dimensions")
     local_config = deepcopy(config)
     local_config.capture.fps = fps
-    stabilizer = VideoStabilizer(local_config)
+    stabilizer = StabilizationPipeline(local_config, foreground_guard=False)
     output_path.parent.mkdir(parents=True, exist_ok=True)
     writer = cv2.VideoWriter(
         str(output_path), cv2.VideoWriter_fourcc(*codec), fps, (width, height)
@@ -83,6 +84,8 @@ def render_jetsonstab(input_path, output_path, config, max_frames, codec):
     risk_active = 0
     risk_retentions = []
     risk_scores = []
+    learned_activated = 0
+    learned_used = 0
     started = perf_counter()
     try:
         while True:
@@ -95,6 +98,12 @@ def render_jetsonstab(input_path, output_path, config, max_frames, codec):
             risk_active += int(result.risk_active)
             risk_retentions.append(result.risk_retention)
             risk_scores.append(result.risk_score)
+            learned_activated += int(
+                result.motion.learned_extraction_ms
+                + result.motion.learned_matching_ms
+                > 0.0
+            )
+            learned_used += int(result.motion.learned_used)
             frames += 1
             if max_frames and frames >= max_frames:
                 break
@@ -110,6 +119,8 @@ def render_jetsonstab(input_path, output_path, config, max_frames, codec):
         risk_active / max(frames, 1),
         float(np.percentile(risk_retentions, 5)),
         float(np.percentile(risk_scores, 95)),
+        learned_activated / max(frames, 1),
+        learned_used / max(frames, 1),
     )
 
 
@@ -221,6 +232,8 @@ def main():
                         risk_activation,
                         risk_retention_p05,
                         risk_score_p95,
+                        learned_activation_fraction,
+                        learned_use_fraction,
                     ) = render_jetsonstab(
                         input_path, output_path, config, args.max_frames, args.codec
                     )
@@ -231,6 +244,8 @@ def main():
                         risk_activation_fraction=risk_activation,
                         risk_retention_p05=risk_retention_p05,
                         risk_score_p95=risk_score_p95,
+                        learned_activation_fraction=learned_activation_fraction,
+                        learned_use_fraction=learned_use_fraction,
                     )
                 elif args.method in {"reencode", "fixed-zoom"}:
                     zoom = config.crop.min_zoom if args.method == "fixed-zoom" else 1.0

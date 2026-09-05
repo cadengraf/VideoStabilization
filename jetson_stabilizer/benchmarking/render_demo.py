@@ -12,8 +12,8 @@ import cv2
 import numpy as np
 
 from jetson_stabilizer.config import load_config
-from jetson_stabilizer.engine import VideoStabilizer
 from jetson_stabilizer.geometry import centered_params
+from jetson_stabilizer.pipeline import StabilizationPipeline
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -26,6 +26,9 @@ METRIC_FIELDS = (
     "motion_accepted",
     "confidence",
     "tracks",
+    "classical_tracks",
+    "learned_tracks",
+    "learned_used",
     "inliers",
     "inlier_ratio",
     "spatial_coverage",
@@ -42,7 +45,11 @@ METRIC_FIELDS = (
     "valid_pixel_ratio",
     "motion_ms",
     "feature_detection_ms",
+    "feature_tracking_ms",
+    "model_fit_ms",
     "tracking_model_ms",
+    "learned_extraction_ms",
+    "learned_matching_ms",
     "phase_ms",
     "warp_ms",
     "processing_ms",
@@ -183,7 +190,7 @@ def main() -> int:
     config = load_config(args.config)
     config.capture.fps = fps
     config.runtime.preview = False
-    stabilizer = VideoStabilizer(config)
+    stabilizer = StabilizationPipeline(config, foreground_guard=False)
 
     if width % 2 or height % 2:
         raise SystemExit(
@@ -206,7 +213,12 @@ def main() -> int:
     valid_ratios: list[float] = []
     motion_times: list[float] = []
     detection_times: list[float] = []
+    tracking_times: list[float] = []
+    model_fit_times: list[float] = []
     tracking_model_times: list[float] = []
+    learned_extraction_times: list[float] = []
+    learned_matching_times: list[float] = []
+    learned_used: list[bool] = []
     phase_times: list[float] = []
     warp_times: list[float] = []
     processing_times: list[float] = []
@@ -244,6 +256,9 @@ def main() -> int:
                     "motion_accepted": int(result.motion.accepted),
                     "confidence": result.motion.confidence,
                     "tracks": result.motion.tracks,
+                    "classical_tracks": result.motion.classical_tracks,
+                    "learned_tracks": result.motion.learned_tracks,
+                    "learned_used": int(result.motion.learned_used),
                     "inliers": result.motion.inliers,
                     "inlier_ratio": result.motion.inlier_ratio,
                     "spatial_coverage": result.motion.coverage,
@@ -260,7 +275,11 @@ def main() -> int:
                     "valid_pixel_ratio": result.valid_ratio,
                     "motion_ms": result.motion_ms,
                     "feature_detection_ms": result.motion.feature_detection_ms,
+                    "feature_tracking_ms": result.motion.feature_tracking_ms,
+                    "model_fit_ms": result.motion.model_fit_ms,
                     "tracking_model_ms": result.motion.tracking_model_ms,
+                    "learned_extraction_ms": result.motion.learned_extraction_ms,
+                    "learned_matching_ms": result.motion.learned_matching_ms,
                     "phase_ms": result.motion.phase_ms,
                     "warp_ms": result.warp_ms,
                     "processing_ms": processing_ms,
@@ -270,7 +289,12 @@ def main() -> int:
             valid_ratios.append(result.valid_ratio)
             motion_times.append(result.motion_ms)
             detection_times.append(result.motion.feature_detection_ms)
+            tracking_times.append(result.motion.feature_tracking_ms)
+            model_fit_times.append(result.motion.model_fit_ms)
             tracking_model_times.append(result.motion.tracking_model_ms)
+            learned_extraction_times.append(result.motion.learned_extraction_ms)
+            learned_matching_times.append(result.motion.learned_matching_ms)
+            learned_used.append(result.motion.learned_used)
             phase_times.append(result.motion.phase_ms)
             warp_times.append(result.warp_ms)
             processing_times.append(processing_ms)
@@ -308,8 +332,17 @@ def main() -> int:
             "motion_ms_p95": percentile(motion_times, 95),
             "feature_detection_ms_p50": percentile(detection_times, 50),
             "feature_detection_ms_p95": percentile(detection_times, 95),
+            "feature_tracking_ms_p50": percentile(tracking_times, 50),
+            "feature_tracking_ms_p95": percentile(tracking_times, 95),
+            "model_fit_ms_p50": percentile(model_fit_times, 50),
+            "model_fit_ms_p95": percentile(model_fit_times, 95),
             "tracking_model_ms_p50": percentile(tracking_model_times, 50),
             "tracking_model_ms_p95": percentile(tracking_model_times, 95),
+            "learned_extraction_ms_p50": percentile(learned_extraction_times, 50),
+            "learned_extraction_ms_p95": percentile(learned_extraction_times, 95),
+            "learned_matching_ms_p50": percentile(learned_matching_times, 50),
+            "learned_matching_ms_p95": percentile(learned_matching_times, 95),
+            "learned_use_percent": 100.0 * float(np.mean(learned_used)),
             "phase_ms_p50": percentile(phase_times, 50),
             "phase_ms_p95": percentile(phase_times, 95),
             "warp_ms_p50": percentile(warp_times, 50),

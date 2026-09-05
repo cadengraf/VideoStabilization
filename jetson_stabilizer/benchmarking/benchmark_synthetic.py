@@ -12,12 +12,12 @@ from time import perf_counter
 import cv2
 import numpy as np
 
-from jetson_stabilizer.config import load_config
-from jetson_stabilizer.engine import VideoStabilizer
+from jetson_stabilizer.config import apply_overrides, load_config
 from jetson_stabilizer.geometry import (
     centered_params,
     matrix_from_centered_params,
 )
+from jetson_stabilizer.pipeline import StabilizationPipeline
 
 
 def parse_args():
@@ -28,6 +28,13 @@ def parse_args():
     parser.add_argument("--height", type=int, default=360)
     parser.add_argument("--seed", type=int, default=73)
     parser.add_argument("--output-json", default="")
+    parser.add_argument(
+        "--set",
+        action="append",
+        default=[],
+        metavar="SECTION.KEY=VALUE",
+        help="typed research override; repeatable for controlled ablations",
+    )
     parser.add_argument("--moving-foreground", action="store_true")
     parser.add_argument(
         "--stress-profile",
@@ -238,7 +245,7 @@ def run_benchmark(
     config.capture.fps = 30.0
     rng = np.random.default_rng(seed)
     texture = make_texture(width, height, rng)
-    stabilizer = VideoStabilizer(config)
+    stabilizer = StabilizationPipeline(config, foreground_guard=False)
     frame_size = (width, height)
     raw_poses = []
     intended_poses = []
@@ -392,7 +399,7 @@ def run_benchmark(
 
 def main():
     args = parse_args()
-    config = load_config(args.config)
+    config = apply_overrides(load_config(args.config), args.set)
     result = run_benchmark(
         config,
         args.frames,

@@ -10,9 +10,10 @@ from .api import (
     preview_webcam,
     stabilize_video,
 )
-from .config import ForegroundConfig, StabilizerConfig, load_config
+from .config import ForegroundConfig, HybridConfig, StabilizerConfig, load_config
 from .engine import StabilizationResult, VideoStabilizer
 from .foreground import ForegroundGuardConfig, ForegroundGuardedEstimator
+from .hybrid import HybridForegroundMotionEstimator, HybridGridMotionEstimator
 from .pipeline import PipelineComponents, StabilizationPipeline
 
 __all__ = [
@@ -23,6 +24,9 @@ __all__ = [
     "ForegroundGuardConfig",
     "ForegroundGuardedEstimator",
     "ForegroundConfig",
+    "HybridConfig",
+    "HybridForegroundMotionEstimator",
+    "HybridGridMotionEstimator",
     "PipelineComponents",
     "StabilizationPipeline",
     "VideoSummary",

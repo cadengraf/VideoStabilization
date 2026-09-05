@@ -18,6 +18,17 @@ def has_gstreamer() -> bool:
     return False
 
 
+def is_jetson() -> bool:
+    """Return whether NVIDIA's Tegra userspace is present on this host."""
+    if Path("/etc/nv_tegra_release").is_file():
+        return True
+    compatible = Path("/proc/device-tree/compatible")
+    try:
+        return compatible.is_file() and b"nvidia,tegra" in compatible.read_bytes()
+    except OSError:
+        return False
+
+
 def capture_fourcc(capture: cv2.VideoCapture) -> str:
     value = int(capture.get(cv2.CAP_PROP_FOURCC))
     if value <= 0:
@@ -86,16 +97,22 @@ def resolve_backend(config: CaptureConfig) -> str:
     if config.backend != "auto":
         return config.backend
     source = str(config.source)
-    if Path(source).is_file():
-        return "file"
     if "://" in source:
         return "opencv"
-    return "v4l2" if hasattr(cv2, "CAP_V4L2") else "opencv"
+    if source.isdigit() or source.startswith("/dev/video"):
+        return "v4l2" if hasattr(cv2, "CAP_V4L2") else "opencv"
+    # Linux cameras have an integer index or /dev/video* path. Every other
+    # local source is a file, including a mistyped path that does not exist.
+    return "file"
 
 
 def open_capture(config: CaptureConfig) -> Tuple[cv2.VideoCapture, str]:
     backend = resolve_backend(config)
     source = _source_value(config.source)
+    if backend == "file" and not Path(str(source)).is_file():
+        raise FileNotFoundError(
+            f"Video file does not exist: {Path(str(source)).expanduser()}"
+        )
     if backend in {"gst-usb-mjpeg", "gst-usb-yuyv", "gst-csi"}:
         if not has_gstreamer():
             raise RuntimeError(
@@ -225,7 +242,7 @@ def open_writer(
     path = str(output_path)
 
     use_gstreamer = runtime.output_backend == "gstreamer" or (
-        runtime.output_backend == "auto" and has_gstreamer()
+        runtime.output_backend == "auto" and is_jetson() and has_gstreamer()
     )
     if use_gstreamer:
         pipeline = (

@@ -231,8 +231,15 @@ class ForegroundGuardedEstimator(GridMotionEstimator):
         destination.reprojection_error = source.reprojection_error
         destination.fb_error = source.fb_error
         destination.feature_detection_ms = source.feature_detection_ms
+        destination.feature_tracking_ms = source.feature_tracking_ms
+        destination.model_fit_ms = source.model_fit_ms
         destination.tracking_model_ms = source.tracking_model_ms
         destination.phase_ms += source.phase_ms
+        destination.learned_extraction_ms = source.learned_extraction_ms
+        destination.learned_matching_ms = source.learned_matching_ms
+        destination.classical_tracks = source.classical_tracks
+        destination.learned_tracks = source.learned_tracks
+        destination.learned_used = source.learned_used
         return destination
 
     def _reject_foreground(
@@ -261,7 +268,7 @@ class ForegroundGuardedEstimator(GridMotionEstimator):
         self.last_support = SpatialSupport(0, 0, 0, 1.0)
         self.last_tile_consensus = TileConsensus(0, 0, 0, 0, 0)
         estimate = super().estimate(previous, current, frame_size)
-        if not estimate.accepted or estimate.method != "features":
+        if not estimate.accepted or estimate.method not in {"features", "hybrid"}:
             return estimate
 
         params = centered_params(estimate.matrix, frame_size)

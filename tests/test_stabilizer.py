@@ -1,9 +1,12 @@
 import unittest
+from types import SimpleNamespace
 
 import cv2
 import numpy as np
 
+from jetson_stabilizer.capture import resolve_backend
 from jetson_stabilizer.config import (
+    CaptureConfig,
     StabilizerConfig,
     apply_overrides,
     config_dict,
@@ -12,7 +15,14 @@ from jetson_stabilizer.config import (
 from jetson_stabilizer.crop import AdaptiveCrop
 from jetson_stabilizer.foreground import ForegroundGuardedEstimator
 from jetson_stabilizer.geometry import centered_params, matrix_from_centered_params
-from jetson_stabilizer.motion import GridMotionEstimator
+from jetson_stabilizer.hybrid import (
+    HybridGridMotionEstimator,
+    LearnedCorrespondences,
+)
+from jetson_stabilizer.motion import (
+    FeatureCorrespondences,
+    GridMotionEstimator,
+)
 from jetson_stabilizer.risk import RiskAwareCorrection
 from jetson_stabilizer.trajectory import OneEuroTrajectory
 
@@ -40,6 +50,13 @@ class GeometryTests(unittest.TestCase):
         path = second @ first
         correction = np.linalg.inv(path)
         np.testing.assert_allclose(correction @ path, np.eye(3), atol=1e-9)
+
+
+class CaptureTests(unittest.TestCase):
+    def test_missing_video_path_is_not_misclassified_as_v4l2(self):
+        config = CaptureConfig(source="/missing/QuickRotation/0-unstab.mp4")
+
+        self.assertEqual(resolve_backend(config), "file")
 
 
 class MotionEstimatorTests(unittest.TestCase):
@@ -166,6 +183,57 @@ class MotionEstimatorTests(unittest.TestCase):
         self.assertGreaterEqual(consensus.identity_corners, 2)
         self.assertGreater(consensus.identity_corners, consensus.candidate_corners)
 
+    def test_hybrid_merges_only_spatially_novel_learned_anchors(self):
+        config = StabilizerConfig()
+        config.hybrid.deduplication_radius = 3.0
+        config.hybrid.minimum_matches = 1
+        estimator = object.__new__(HybridGridMotionEstimator)
+        estimator._learned_source = SimpleNamespace(config=config.hybrid)
+        classical = FeatureCorrespondences(
+            source=np.array([[10.0, 10.0], [80.0, 80.0]], dtype=np.float32),
+            destination=np.array([[12.0, 10.0], [82.0, 80.0]], dtype=np.float32),
+            classical_tracks=2,
+        )
+        learned = LearnedCorrespondences(
+            source=np.array([[11.0, 10.0], [150.0, 100.0]], dtype=np.float32),
+            destination=np.array([[13.0, 10.0], [152.0, 100.0]], dtype=np.float32),
+            extraction_ms=5.0,
+            matching_ms=10.0,
+            backend="test",
+        )
+
+        merged = estimator._merge_correspondences(classical, learned)
+
+        self.assertIsNotNone(merged)
+        self.assertEqual(merged.classical_tracks, 2)
+        self.assertEqual(merged.learned_tracks, 1)
+        np.testing.assert_array_equal(merged.source[-1], [150.0, 100.0])
+
+    def test_hybrid_rejects_nearby_anchor_when_its_motion_disagrees(self):
+        config = StabilizerConfig()
+        config.hybrid.deduplication_radius = 3.0
+        config.hybrid.minimum_matches = 1
+        estimator = object.__new__(HybridGridMotionEstimator)
+        estimator._learned_source = SimpleNamespace(config=config.hybrid)
+        classical = FeatureCorrespondences(
+            source=np.array([[10.0, 10.0]], dtype=np.float32),
+            destination=np.array([[12.0, 10.0]], dtype=np.float32),
+            classical_tracks=1,
+        )
+        learned = LearnedCorrespondences(
+            source=np.array([[11.0, 10.0]], dtype=np.float32),
+            destination=np.array([[25.0, 10.0]], dtype=np.float32),
+            extraction_ms=5.0,
+            matching_ms=10.0,
+            backend="test",
+        )
+
+        merged = estimator._merge_correspondences(classical, learned)
+
+        self.assertIsNotNone(merged)
+        self.assertEqual(merged.classical_tracks, 1)
+        self.assertEqual(merged.learned_tracks, 0)
+
 class SmoothingTests(unittest.TestCase):
     def test_risk_candidate_changes_only_risk_enabled(self):
         baseline = config_dict(load_config("configs/jetson_nano.yaml"))
@@ -177,6 +245,30 @@ class SmoothingTests(unittest.TestCase):
             if baseline[section][key] != candidate[section][key]
         }
         self.assertEqual(differences, {"risk.enabled"})
+
+    def test_coherent_intent_ablation_changes_only_one_variable(self):
+        legacy = config_dict(
+            apply_overrides(
+                load_config("configs/jetson_risk_aware.yaml"),
+                ["smoothing.intent_coherence_enabled=false"],
+            )
+        )
+        coherent = config_dict(
+            apply_overrides(
+                load_config("configs/jetson_risk_aware.yaml"),
+                ["smoothing.intent_coherence_enabled=true"],
+            )
+        )
+        differences = {
+            f"{section}.{key}"
+            for section in legacy
+            for key in legacy[section]
+            if legacy[section][key] != coherent[section][key]
+        }
+        self.assertEqual(
+            differences,
+            {"smoothing.intent_coherence_enabled"},
+        )
 
     def test_typed_research_overrides_are_validated(self):
         config = apply_overrides(
@@ -192,6 +284,20 @@ class SmoothingTests(unittest.TestCase):
         self.assertAlmostEqual(config.crop.min_zoom, 1.04)
         with self.assertRaises(ValueError):
             apply_overrides(config, ["crop.min_zoom=1.30"])
+
+    def test_hybrid_overrides_are_typed_and_validated(self):
+        config = apply_overrides(
+            StabilizerConfig(),
+            [
+                "hybrid.enabled=true",
+                "hybrid.top_k=128",
+                "hybrid.maximum_matches=96",
+            ],
+        )
+        self.assertTrue(config.hybrid.enabled)
+        self.assertEqual(config.hybrid.top_k, 128)
+        with self.assertRaises(ValueError):
+            apply_overrides(config, ["hybrid.top_k=0"])
 
     def test_quick_rotation_profile_has_two_deliberate_turns(self):
         angles = np.degrees(

@@ -20,6 +20,8 @@ from jetson_stabilizer.workflows import REPO_ROOT
 ROOT = REPO_ROOT / "results" / "study"
 BASELINE_CONFIG = REPO_ROOT / "configs" / "jetson_nano.yaml"
 CANDIDATE_CONFIG = REPO_ROOT / "configs" / "jetson_risk_aware.yaml"
+LEGACY_INTENT_OVERRIDE = "smoothing.intent_coherence_enabled=false"
+COHERENT_INTENT_OVERRIDE = "smoothing.intent_coherence_enabled=true"
 STRESSES = ("none", "blur", "parallax", "rolling-shutter", "feature-loss", "crop-saturation", "combined")
 
 
@@ -51,10 +53,16 @@ def implementation_sha256() -> str:
         REPO_ROOT / "jetson_stabilizer" / "config.py",
         REPO_ROOT / "jetson_stabilizer" / "geometry.py",
         REPO_ROOT / "jetson_stabilizer" / "motion.py",
+        REPO_ROOT / "jetson_stabilizer" / "hybrid.py",
         REPO_ROOT / "jetson_stabilizer" / "trajectory.py",
         REPO_ROOT / "jetson_stabilizer" / "crop.py",
         REPO_ROOT / "jetson_stabilizer" / "risk.py",
         REPO_ROOT / "jetson_stabilizer" / "engine.py",
+        REPO_ROOT / "jetson_stabilizer" / "pipeline.py",
+        REPO_ROOT
+        / "jetson_stabilizer"
+        / "benchmarking"
+        / "hybrid_pareto.py",
     ):
         digest.update(str(path.relative_to(REPO_ROOT)).encode("utf-8"))
         digest.update(path.read_bytes())
@@ -110,13 +118,21 @@ def evaluate(rendered: Path, method: str, workers: int) -> Path:
     return metrics / "per_video.csv"
 
 
-def render(manifest: Path, output: Path, config: Path, category: str = "") -> None:
+def render(
+    manifest: Path,
+    output: Path,
+    config: Path,
+    category: str = "",
+    overrides: tuple[str, ...] = (),
+) -> None:
     arguments = (
         str(manifest), "--method", "jetsonstab", "--config", str(config),
         "--output-dir", str(output), "--fail-fast",
     )
     if category:
         arguments += ("--category", category)
+    for override in overrides:
+        arguments += ("--set", override)
     module("jetson_stabilizer.benchmarking.render_manifest", *arguments)
 
 
@@ -133,56 +149,68 @@ def develop() -> bool:
     protocol_hash = protocol_sha256()
     root = decision_root / "runs" / f"{implementation_hash[:12]}-{protocol_hash[:12]}"
     root.mkdir(parents=True, exist_ok=True)
-    synthetic: dict[str, dict[str, dict]] = {"baseline": {}, "risk": {}}
-    for config_name, config in (("baseline", BASELINE_CONFIG), ("risk", CANDIDATE_CONFIG)):
+    variants = (
+        ("legacy", (LEGACY_INTENT_OVERRIDE,)),
+        ("coherent", (COHERENT_INTENT_OVERRIDE,)),
+    )
+    synthetic: dict[str, dict[str, dict]] = {name: {} for name, _ in variants}
+    for config_name, overrides in variants:
         for stress in STRESSES:
             output = root / "synthetic" / f"{config_name}-{stress}.json"
             output.parent.mkdir(parents=True, exist_ok=True)
             module(
                 "jetson_stabilizer.benchmarking.benchmark_synthetic",
-                "--config", str(config), "--frames", "240",
+                "--config", str(CANDIDATE_CONFIG), "--frames", "240",
                 "--motion-profile", "quick-rotation", "--stress-profile", stress,
                 "--output-json", str(output),
+                *(value for override in overrides for value in ("--set", override)),
             )
             synthetic[config_name][stress] = json.loads(
                 output.read_text(encoding="utf-8")
             )
 
     manifest = motionstab_manifest(root)
-    baseline_dir = root / "motionstab" / "baseline"
-    risk_dir = root / "motionstab" / "risk"
-    render(manifest, baseline_dir, BASELINE_CONFIG, "QuickRotation")
-    render(manifest, risk_dir, CANDIDATE_CONFIG, "QuickRotation")
+    baseline_dir = root / "motionstab" / "legacy"
+    candidate_dir = root / "motionstab" / "coherent"
+    render(
+        manifest, baseline_dir, CANDIDATE_CONFIG, "QuickRotation",
+        (LEGACY_INTENT_OVERRIDE,),
+    )
+    render(
+        manifest, candidate_dir, CANDIDATE_CONFIG, "QuickRotation",
+        (COHERENT_INTENT_OVERRIDE,),
+    )
     workers = max(1, int(os.environ.get("WORKERS", min(8, os.cpu_count() or 1))))
-    baseline_csv = evaluate(baseline_dir, "baseline", workers)
-    risk_csv = evaluate(risk_dir, "risk", workers)
+    baseline_csv = evaluate(baseline_dir, "legacy", workers)
+    candidate_csv = evaluate(candidate_dir, "coherent", workers)
     comparison = root / "comparison"
     module(
         "jetson_stabilizer.benchmarking.compare_paper_results",
-        "--result", f"baseline={baseline_csv}", "--result", f"risk={risk_csv}",
-        "--baseline", "baseline", "--output-dir", str(comparison),
+        "--result", f"legacy={baseline_csv}",
+        "--result", f"coherent={candidate_csv}",
+        "--baseline", "legacy", "--output-dir", str(comparison),
     )
     baseline = successful_rows(baseline_csv)
-    risk = successful_rows(risk_csv)
+    candidate = successful_rows(candidate_csv)
     values = {
-        "stability_delta": mean(risk, "stability_score") - mean(baseline, "stability_score"),
-        "hf_reduction_delta_points": mean(risk, "independent_hf_reduction_percent") - mean(baseline, "independent_hf_reduction_percent"),
-        "fov_delta": mean(risk, "fov_ratio_mean") - mean(baseline, "fov_ratio_mean"),
-        "distortion_delta": mean(risk, "distortion_score_min") - mean(baseline, "distortion_score_min"),
-        "correlation_delta": mean(risk, "tile_correlation_mean") - mean(baseline, "tile_correlation_mean"),
+        "stability_delta": mean(candidate, "stability_score") - mean(baseline, "stability_score"),
+        "hf_reduction_delta_points": mean(candidate, "independent_hf_reduction_percent") - mean(baseline, "independent_hf_reduction_percent"),
+        "fov_delta": mean(candidate, "fov_ratio_mean") - mean(baseline, "fov_ratio_mean"),
+        "distortion_delta": mean(candidate, "distortion_score_min") - mean(baseline, "distortion_score_min"),
+        "correlation_delta": mean(candidate, "tile_correlation_mean") - mean(baseline, "tile_correlation_mean"),
         "synthetic_shake_delta_min": min(
-            synthetic["risk"][stress]["shake_reduction_percent"]
-            - synthetic["baseline"][stress]["shake_reduction_percent"]
+            synthetic["coherent"][stress]["shake_reduction_percent"]
+            - synthetic["legacy"][stress]["shake_reduction_percent"]
             for stress in STRESSES
         ),
         "synthetic_valid_ratio_delta_min": min(
-            synthetic["risk"][stress]["minimum_valid_pixel_ratio"]
-            - synthetic["baseline"][stress]["minimum_valid_pixel_ratio"]
+            synthetic["coherent"][stress]["minimum_valid_pixel_ratio"]
+            - synthetic["legacy"][stress]["minimum_valid_pixel_ratio"]
             for stress in STRESSES
         ),
     }
     gates = {
-        "all_44_videos": len(baseline) == 44 and len(risk) == 44,
+        "all_44_videos": len(baseline) == 44 and len(candidate) == 44,
         "stability_noninferior": values["stability_delta"] >= -0.002,
         "hf_gain": values["hf_reduction_delta_points"] >= 1.0,
         "fov_safe": values["fov_delta"] >= -0.002,
@@ -199,6 +227,12 @@ def develop() -> bool:
             "passed": passed,
             "development_data": ["synthetic", "MotionStab/QuickRotation"],
             "excluded_data": ["NUS", "DeepStab"],
+            "ablation": {
+                "shared_config": str(CANDIDATE_CONFIG.relative_to(REPO_ROOT)),
+                "legacy_override": LEGACY_INTENT_OVERRIDE,
+                "candidate_override": COHERENT_INTENT_OVERRIDE,
+                "only_changed_variable": "smoothing.intent_coherence_enabled",
+            },
             "candidate_config_sha256": sha256(CANDIDATE_CONFIG),
             "implementation_sha256": implementation_hash,
             "protocol_sha256": protocol_hash,
