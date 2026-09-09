@@ -26,11 +26,20 @@ class FrameApiTests(unittest.TestCase):
         rng = np.random.default_rng(42)
         self.frame = rng.integers(0, 256, (180, 320, 3), dtype=np.uint8)
 
-    def test_installed_profile_is_the_frozen_jetson_candidate(self):
+    def test_installed_profile_matches_selected_deployment(self):
         self.assertEqual(
             config_dict(load_profile()),
             config_dict(load_config(ROOT / "configs" / "jetson_risk_aware.yaml")),
         )
+
+    def test_deployment_defaults_keep_legacy_controller(self):
+        installed = config_dict(load_profile())
+        application = config_dict(load_config(ROOT / "config.yaml"))
+        for section in ("motion", "smoothing", "crop", "risk", "hybrid", "foreground"):
+            self.assertEqual(application[section], installed[section], section)
+        self.assertFalse(installed["smoothing"]["intent_coherence_enabled"])
+        self.assertFalse(installed["hybrid"]["enabled"])
+        self.assertTrue(installed["risk"]["enabled"])
 
     def test_config_is_copied_and_accepts_dotted_overrides(self):
         original = StabilizerConfig()

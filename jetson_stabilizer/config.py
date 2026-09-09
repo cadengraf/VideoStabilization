@@ -69,7 +69,7 @@ class SmoothingConfig:
     rotation_intent_translation_start_per_s: float = 0.45
     rotation_intent_translation_full_per_s: float = 1.0
     rotation_intent_cutoff_hz: float = 8.0
-    intent_coherence_enabled: bool = True
+    intent_coherence_enabled: bool = False
     intent_velocity_cutoff_hz: float = 1.25
     intent_speed_cutoff_hz: float = 2.5
     intent_coherence_floor: float = 0.55

@@ -7,6 +7,12 @@ JetsonStab is a causal, CPU/OpenCV video stabilizer for NVIDIA Jetson. It uses
 one globally coherent similarity warp: no neural checkpoint, mesh deformation,
 or adaptive zoom breathing is required by the default method.
 
+## Deployment version
+
+This branch selects classical tracking, risk-aware correction, and legacy
+smoothing. Coherence and learned tracking are disabled by default. Experimental
+controller and benchmark development remains on the `tiny_stab` branch.
+
 ## Run it
 
 ```bash
