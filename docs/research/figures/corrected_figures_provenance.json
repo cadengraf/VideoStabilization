@@ -1,0 +1,56 @@
+{
+  "scope": "Saved results only; no new Jetson or dataset run",
+  "border_metric": "Not reported: scale-based FOV excludes black or synthesized border exposure",
+  "motionstab_source_sha256": {
+    "results/submission/dd2302a0afe8/motionstab/risk/metrics/per_video.csv": "bfcd0e3c87cb29d77f1ab5309fca3913791dd1234eaa62a2d2107d9c1df072ff",
+    "results/submission/dd2302a0afe8/motionstab/nndvs/metrics/per_video.csv": "37077bb327765fec038f158e44a3ec5174b9e5f1919d2d1ddc6b2499c26a2aac"
+  },
+  "jetson_run_manifest_sha256": "151b4e959dcce56af1b99ac45df881f2f763eee672d961914ae796d8e852f521",
+  "jetson_quality_source_sha256": {
+    "causal-analysis/selected/per_video.csv": "7481c6e553249fe3b9f6612d41ad015b170fcd30a0416a1a1fd323613c06e66f",
+    "causal-analysis/deshake/per_video.csv": "e9a3ae57a77a8fc497539c5f0f3b944ae6f564c1f19924064caa4ab6483b9b55",
+    "causal-analysis/identity/per_video.csv": "35ef0f11afc24895f5ffcaba73b4ad1a69a205969b680a14eec15ca89a754009"
+  },
+  "motionstab_category_summary": {
+    "Regular": {
+      "videos": 52,
+      "jetsonstab_wins": 9,
+      "jetsonstab_mean_hf_reduction_percent": 57.35671878242104,
+      "nndvs_mean_hf_reduction_percent": 65.75108228249016,
+      "median_paired_jetsonstab_minus_nndvs_points": -8.600108929354349
+    },
+    "QuickRotation": {
+      "videos": 44,
+      "jetsonstab_wins": 0,
+      "jetsonstab_mean_hf_reduction_percent": -2.4697190864112026,
+      "nndvs_mean_hf_reduction_percent": 4.52853158558926,
+      "median_paired_jetsonstab_minus_nndvs_points": -6.9914103092238165
+    },
+    "Crowd": {
+      "videos": 48,
+      "jetsonstab_wins": 5,
+      "jetsonstab_mean_hf_reduction_percent": 46.99622175395973,
+      "nndvs_mean_hf_reduction_percent": 56.05789033351456,
+      "median_paired_jetsonstab_minus_nndvs_points": -9.89156028650682
+    },
+    "Parallax": {
+      "videos": 44,
+      "jetsonstab_wins": 5,
+      "jetsonstab_mean_hf_reduction_percent": 44.31757506993941,
+      "nndvs_mean_hf_reduction_percent": 57.57768670189594,
+      "median_paired_jetsonstab_minus_nndvs_points": -13.073357935396029
+    },
+    "Zooming": {
+      "videos": 32,
+      "jetsonstab_wins": 20,
+      "jetsonstab_mean_hf_reduction_percent": 45.18365710094326,
+      "nndvs_mean_hf_reduction_percent": 41.20821299626001,
+      "median_paired_jetsonstab_minus_nndvs_points": 5.659981723729487
+    }
+  },
+  "figures_sha256": {
+    "motionstab_categories.png": "8d623244a7d64abbe3e7fa09827ba822b4a77cfdb75e934bedcf77714cb6698c",
+    "matched_jetson.png": "1bf6580afd956c643f447a10e4a13cf4d227c1bddc08792c963e5613f6225361",
+    "border_examples.png": "342dc8501fdedb0f20ef134d138e23b269faea11f3701e0fbe9eadde862189f4"
+  }
+}

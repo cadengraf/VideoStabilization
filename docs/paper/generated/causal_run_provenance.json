@@ -1,0 +1,52 @@
+{
+  "bundle_name": "jetson_causal_bundle_v2",
+  "scope": "Two development clips; five whole-worker trials per condition; first encoded output per method and clip evaluated independently.",
+  "timing_boundary": "Whole worker wall time: initialization, OpenCV decode, method, common BGR-to-YUV420 conversion, FFmpeg output and drain. No per-frame deadline claim.",
+  "freeze_sha256": "e727677f0d15c223019bed8909053c7d76185761f87758c2851f15cec8cbe1e1",
+  "run_manifest_sha256": "151b4e959dcce56af1b99ac45df881f2f763eee672d961914ae796d8e852f521",
+  "source_hashes_verified": true,
+  "measurement_hashes_verified": true,
+  "sources": {
+    "freeze.json": "e727677f0d15c223019bed8909053c7d76185761f87758c2851f15cec8cbe1e1",
+    "causal-measurements/run.json": "151b4e959dcce56af1b99ac45df881f2f763eee672d961914ae796d8e852f521",
+    "causal-analysis/systems.md": "e44f2d92c48199a5a1d833689ec9399d6cfa4909ce2ca33030238caf02fa0fc8",
+    "causal-analysis/selected/per_video.csv": "7481c6e553249fe3b9f6612d41ad015b170fcd30a0416a1a1fd323613c06e66f",
+    "causal-analysis/deshake/per_video.csv": "e9a3ae57a77a8fc497539c5f0f3b944ae6f564c1f19924064caa4ab6483b9b55",
+    "causal-analysis/identity/per_video.csv": "35ef0f11afc24895f5ffcaba73b4ad1a69a205969b680a14eec15ca89a754009"
+  },
+  "generated": {
+    "causal_system_table.tex": "1852331d0e602b1a5d3058e843747457f0fadb5a65608d2d2b1d0aca4b490923"
+  },
+  "quality": {
+    "selected": {
+      "Regular": {
+        "hf_reduction_percent": 63.806001852776426,
+        "fov_ratio_mean": 0.9258301531357743
+      },
+      "QuickRotation": {
+        "hf_reduction_percent": -4.348367001087183,
+        "fov_ratio_mean": 0.9586208625701546
+      }
+    },
+    "deshake": {
+      "Regular": {
+        "hf_reduction_percent": 28.51373602784708,
+        "fov_ratio_mean": 0.9984611337709249
+      },
+      "QuickRotation": {
+        "hf_reduction_percent": -1.755829970048195,
+        "fov_ratio_mean": 0.9973844741975707
+      }
+    },
+    "identity": {
+      "Regular": {
+        "hf_reduction_percent": -0.14284312856063242,
+        "fov_ratio_mean": 0.9999458268423993
+      },
+      "QuickRotation": {
+        "hf_reduction_percent": 0.091171817681579,
+        "fov_ratio_mean": 0.9999391652079348
+      }
+    }
+  }
+}

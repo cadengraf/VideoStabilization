@@ -1,9 +1,11 @@
-\documentclass[10pt,twocolumn,letterpaper]{article}
-\usepackage[margin=0.75in]{geometry}
+\RequirePackage{fix-cm}
+\documentclass[twocolumn]{svjour3}
+\journalname{Journal of Real-Time Image Processing}
 \usepackage{booktabs}
 \usepackage{graphicx}
 \usepackage{amsmath,amssymb}
 \usepackage{hyperref}
+\emergencystretch=2em
 
 \newcommand{\systemname}{JetsonStab}
 \IfFileExists{generated/final_numbers.tex}{\input{generated/final_numbers.tex}}{%
@@ -11,7 +13,9 @@
 
 \title{Crop-Feasible Confidence-Gated Causal Video Stabilization\\
 for Resource-Constrained Edge Cameras}
+% Replace these fields with approved author information before submission.
 \author{Anonymous Author(s)}
+\institute{Affiliations and corresponding email to be supplied}
 \date{}
 
 \begin{document}
@@ -27,7 +31,8 @@ for Resource-Constrained Edge Cameras}
 \input{sec/7_reproducibility}
 \input{sec/8_limitations}
 \input{sec/9_conclusion}
+\input{sec/10_declarations}
 
-\bibliographystyle{ieeetr}
+\bibliographystyle{spmpsci}
 \bibliography{references}
 \end{document}

@@ -1,0 +1,7 @@
+# Paths are relative to this file; edit these once instead of long shell flags.
+# Use a NEW bundle directory for each new experiment; completed runs are immutable.
+bundle: ../results/causal-benchmark
+regular: ../jetson_legacy_bundle_v2/measurements/Regular/workloads/720p.mp4
+quick_rotation: ../jetson_legacy_bundle_v2/measurements/QuickRotation/workloads/720p.mp4
+clocks: ../jetson-clocks-show.txt
+repeats: 5

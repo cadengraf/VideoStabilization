@@ -1,0 +1,71 @@
+{
+  "metric": "independent_hf_reduction_percent",
+  "higher_is_better": true,
+  "scope": "Paired same-video output evaluation; no matched hardware throughput claim",
+  "studies": {
+    "nndvs": {
+      "n": 220,
+      "jetsonstab_higher_count": 39,
+      "category_counts": {
+        "Crowd": {
+          "n": 48,
+          "jetsonstab_higher_count": 5
+        },
+        "Parallax": {
+          "n": 44,
+          "jetsonstab_higher_count": 5
+        },
+        "QuickRotation": {
+          "n": 44,
+          "jetsonstab_higher_count": 0
+        },
+        "Regular": {
+          "n": 52,
+          "jetsonstab_higher_count": 9
+        },
+        "Zooming": {
+          "n": 32,
+          "jetsonstab_higher_count": 20
+        }
+      },
+      "baseline_higher_count": 181,
+      "mean_jetsonstab": 38.752503233551764,
+      "mean_baseline": 46.187142887399354,
+      "mean_baseline_minus_jetsonstab": 7.434639653847593,
+      "paired_bootstrap_95_percent_interval": [
+        6.09693803008534,
+        8.792399804395465
+      ],
+      "source_sha256": {
+        "results/submission/dd2302a0afe8/motionstab/risk/metrics/per_video.csv": "bfcd0e3c87cb29d77f1ab5309fca3913791dd1234eaa62a2d2107d9c1df072ff",
+        "results/submission/dd2302a0afe8/motionstab/nndvs/metrics/per_video.csv": "37077bb327765fec038f158e44a3ec5174b9e5f1919d2d1ddc6b2499c26a2aac"
+      }
+    },
+    "libvidstab": {
+      "n": 60,
+      "jetsonstab_higher_count": 0,
+      "category_counts": {
+        "DeepStab": {
+          "n": 60,
+          "jetsonstab_higher_count": 0
+        }
+      },
+      "baseline_higher_count": 60,
+      "mean_jetsonstab": 7.594286200303264,
+      "mean_baseline": 76.72792235606698,
+      "mean_baseline_minus_jetsonstab": 69.13363615576372,
+      "paired_bootstrap_95_percent_interval": [
+        66.2998917593632,
+        71.7766431408281
+      ],
+      "source_sha256": {
+        "results/study/heldout/runs/dd2302a0afe8/risk/metrics/per_video.csv": "6004ed00346c57613e25a2976eea14d968e2549d5b6d58a264c1c370385619e7",
+        "results/study/heldout/runs/dd2302a0afe8/libvidstab/metrics/per_video.csv": "9e5a5c46a1c22d93dee9c7fdf698d82eee58b32f8a3feadba9de3e5c1b586e9e"
+      }
+    }
+  },
+  "figure_sha256": {
+    "paired_quality.pdf": "4e93cd11fe1ae1844519cf4ba414caa667b50387d17e543ff37641d317634f23",
+    "paired_quality.png": "caf91451a40420d79b25aaccc728ca6195f96b4ec317f1c26f900d5d229c8903"
+  }
+}

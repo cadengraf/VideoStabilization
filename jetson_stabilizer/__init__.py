@@ -1,4 +1,4 @@
-"""JetsonStab: fast, risk-aware, real-time video stabilization."""
+"""JetsonStab: causal global similarity stabilization for NVIDIA Jetson."""
 
 from .api import (
     StabilizedCapture,
@@ -11,10 +11,10 @@ from .api import (
     stabilize_video,
 )
 from .config import ForegroundConfig, HybridConfig, StabilizerConfig, load_config
-from .engine import StabilizationResult, VideoStabilizer
-from .foreground import ForegroundGuardConfig, ForegroundGuardedEstimator
-from .hybrid import HybridForegroundMotionEstimator, HybridGridMotionEstimator
-from .pipeline import PipelineComponents, StabilizationPipeline
+from .causal_global_stabilization.frame_engine import CausalGlobalStabilizer, StabilizationResult, VideoStabilizer
+from .causal_global_stabilization.foreground_guard import ForegroundGuardConfig, ForegroundGuardedEstimator
+from .causal_global_stabilization.hybrid_features import HybridForegroundMotionEstimator, HybridGridMotionEstimator
+from .causal_global_stabilization.pipeline import PipelineComponents, StabilizationPipeline
 
 __all__ = [
     "StabilizedCapture",
@@ -30,6 +30,7 @@ __all__ = [
     "PipelineComponents",
     "StabilizationPipeline",
     "VideoSummary",
+    "CausalGlobalStabilizer",
     "VideoStabilizer",
     "create_config",
     "load_config",

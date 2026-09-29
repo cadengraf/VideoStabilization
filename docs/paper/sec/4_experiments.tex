@@ -41,6 +41,20 @@ repetitions. Resolution variants are controlled bilinear
 upscales of one MotionStab clip, not native-resolution quality samples or a
 live-camera latency experiment.
 
+\paragraph{Matched causal systems comparison.}
+A separate source-frozen Orin Nano Super run compares the selected controller,
+FFmpeg's single-pass causal \texttt{deshake} filter, and an identity path on the
+same upscaled 720p Regular and QuickRotation development clips. Each method has
+five full-clip trials after warmup, with and without MPEG-4 software encoding.
+The common worker decodes with OpenCV and sends BGR frames to FFmpeg for the
+same YUV420 conversion and output path; \texttt{deshake} runs in that filter
+chain. Whole-worker wall time includes initialization, decode, method, output,
+and drain. This comparison reports throughput, sampled process-tree RSS, and
+board power, not per-frame sensor-to-output deadlines. Independently reopened
+first encoded outputs provide two-clip quality observations. The identity path
+measures shared pipeline overhead; this experiment is not a held-out quality
+study.
+
 \paragraph{Statistics.}
 The video is the statistical unit. Tables report mean, median, and video-level
 bootstrap 95\% confidence intervals. Paired method differences use a two-sided

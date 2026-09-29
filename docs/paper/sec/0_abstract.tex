@@ -1,24 +1,24 @@
 \begin{abstract}
 Online video stabilization on an edge camera must trade residual shake against
 field of view, geometric fidelity, deadline misses, and estimator failures.
-These objectives are often evaluated separately, and workstation throughput is
-frequently reported as a proxy for sustained embedded performance. We present
+We present
 \systemname, a causal stabilization system that combines spatially distributed
 feature motion, explicit confidence gates, phase-correlation fallback,
 matrix-composed path filtering, and a crop-feasible correction projection.
-The method exposes fixed-FOV and adaptive-FOV operating points without emitting
-invalid pixels. We evaluate rendered outputs using an estimator independent of
+We evaluate rendered outputs using an estimator independent of
 the method and report paired video-level confidence intervals, failure rates,
 latency tails, energy, and thermal behavior. After freezing the method, we run
 all \MotionVideos{} paired MotionStab videos: the candidate reduces independently
 measured high-frequency path motion by \MotionHF\% (95\% CI
 [\MotionHFLow, \MotionHFHigh]) while retaining \MotionFOV{} mean FOV. On the
 untouched 60-video DeepStab test set it improves LF path ratio by
-\DeepLFGain{} and reduces high-frequency motion by \DeepHF\%. On a 25-W Jetson
-Orin Nano with fixed clocks, it processes 720p at \JetsonAlgorithmFPS{} FPS
-algorithm-only and \JetsonEncodedFPS{} FPS with software encoding. A paired
-same-clip risk ablation measures \RiskActivation\% controller activation and a
-\RiskAlgorithmDelta\% algorithm-throughput change. Fast deliberate rotation
-remains a measured failure mode. Code, manifests, raw metrics, qualitative
-successes and failures, and evaluation scripts accompany the submission.
+\DeepLFGain{} and reduces high-frequency motion by \DeepHF\%. Same-video comparisons show higher shake reduction from NNDVS on MotionStab and offline libvidstab on DeepStab. On a 25-W Jetson
+Orin Nano with fixed clocks, a separate source-frozen deployment run processes
+720p at approximately 49.6 FPS algorithm-only and 30.68--32.79 FPS with software
+encoding on two development clips. A 30-minute repeated-file soak retains
+32.47--33.04 FPS. Encoded processing exceeds 33.33 ms on 10.03\% of frames in
+the QuickRotation workload, despite average throughput above 30 FPS. A matched causal comparison against FFmpeg \texttt{deshake} finds higher
+whole-worker throughput on both development clips, while fast deliberate
+rotation remains a measured quality failure. Code, manifests, metrics, and failure examples are archived.
+\keywords{Video stabilization \and Embedded vision \and Real-time image processing \and Jetson \and Causal filtering}
 \end{abstract}

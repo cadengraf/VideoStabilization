@@ -8,7 +8,6 @@ from pathlib import Path
 
 from .config import StabilizerConfig, load_config
 
-
 REPO_ROOT = Path(__file__).resolve().parents[1]
 APPLICATION_CONFIG = REPO_ROOT / "config.yaml"
 

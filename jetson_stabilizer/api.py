@@ -18,27 +18,9 @@ import cv2
 import numpy as np
 
 from .capture import lock_camera_focus, make_reader, open_capture, open_writer
-from .config import ForegroundConfig, StabilizerConfig, apply_overrides, load_config
-from .engine import StabilizationResult
-from .pipeline import StabilizationPipeline
-
-
-_PROFILE_DIRECTORY = Path(__file__).resolve().parent / "profiles"
-_PROFILE_ALIASES = {"default": "jetson", "risk": "jetson"}
-
-
-def profile_path(profile: str = "jetson") -> Path:
-    """Return the installed path for a named deployment profile."""
-    name = _PROFILE_ALIASES.get(profile, profile)
-    path = _PROFILE_DIRECTORY / f"{name}.yaml"
-    if not path.is_file():
-        available = ", ".join(
-            item.stem for item in sorted(_PROFILE_DIRECTORY.glob("*.yaml"))
-        )
-        raise ValueError(
-            f"Unknown JetsonStab profile {profile!r}. Available: {available}"
-        )
-    return path
+from .config import ForegroundConfig, StabilizerConfig, apply_overrides, load_config, profile_path
+from .causal_global_stabilization.frame_engine import StabilizationResult
+from .causal_global_stabilization.pipeline import StabilizationPipeline
 
 
 def load_profile(profile: str = "jetson") -> StabilizerConfig:
@@ -166,7 +148,7 @@ class StabilizedCapture:
 
     def __init__(
         self,
-        source: int | str | Path = 0,
+        source: int | str | Path | None = None,
         *,
         config: StabilizerConfig | str | Path | None = None,
         profile: str = "jetson",
@@ -181,7 +163,8 @@ class StabilizedCapture:
         foreground_config: Optional[ForegroundConfig] = None,
     ) -> None:
         effective_overrides = dict(overrides or {})
-        effective_overrides["capture.source"] = str(source)
+        if source is not None:
+            effective_overrides["capture.source"] = str(source)
         for key, value in {
             "capture.backend": backend,
             "capture.width": width,

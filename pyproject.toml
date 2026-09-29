@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "jetsonstab"
 version = "0.2.0"
-description = "Fast, risk-aware causal video stabilization for NVIDIA Jetson"
+description = "Causal global similarity stabilization with crop and risk control for NVIDIA Jetson"
 readme = "README.md"
 requires-python = ">=3.10"
 license = {file = "LICENSE"}
@@ -36,8 +36,7 @@ Source = "https://github.com/cadengraf/VideoStabilization"
 jetsonstab = "jetson_stabilizer.cli:main"
 
 [tool.setuptools]
-packages = ["jetson_stabilizer", "jetson_stabilizer.benchmarking"]
+packages = ["jetson_stabilizer", "jetson_stabilizer.causal_global_stabilization"]
 
 [tool.setuptools.package-data]
 "jetson_stabilizer" = ["profiles/*.yaml"]
-"jetson_stabilizer.benchmarking" = ["*.sh"]

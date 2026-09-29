@@ -1,14 +1,14 @@
-"""Run the leakage-safe development benchmark with live terminal output."""
+"""Prepare, run, or analyze a matched benchmark using configs/benchmark.yaml."""
 
 from __future__ import annotations
 
-from jetson_stabilizer.benchmarking.study import develop
+from jetson_stabilizer.benchmarking.jetson.workflow import main as run_workflow
 from jetson_stabilizer.workflows import use_project_environment
 
 
 def main() -> int:
     use_project_environment()
-    return 0 if develop() else 2
+    return run_workflow()
 
 
 if __name__ == "__main__":

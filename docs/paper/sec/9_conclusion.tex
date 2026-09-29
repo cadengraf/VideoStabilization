@@ -3,9 +3,12 @@ We presented a causal stabilization system organized around estimator
 reliability and explicit crop feasibility, together with a deployment-aware
 evaluation protocol. On all MotionStab videos the frozen candidate reaches
 \MotionHF\% HF reduction at \MotionFOV{} FOV, and it improves held-out DeepStab
-HF motion by \DeepHF\%. It also sustains software-encoded 720p real-time
-operation on an Orin Nano; the same-clip ablation measures the active risk
-controller's cost directly. The evidence supports a fast resource-constrained
-causal systems claim, not general quality state of the art. Addressing deliberate
+HF motion by \DeepHF\%. A separate source-frozen run sustains above-30-FPS software-encoded 720p
+throughput on two development clips and a 30-minute repeated-file soak on an
+Orin Nano. It does not guarantee every frame deadline; QuickRotation still
+exhibits negative HF reduction and 10.03\% encoded frame-budget exceedances. A separate matched causal comparison finds higher whole-worker throughput
+than FFmpeg \texttt{deshake} on both tested 720p development clips, but
+worse QuickRotation high-frequency quality. The evidence supports a fast
+resource-constrained causal systems claim, not general quality state of the art. Addressing deliberate
 rotation and closing the \MotionNNDVSGap-point MotionStab gap to NNDVS without
 sacrificing source-backed coverage or Jetson deadlines remain the next steps.

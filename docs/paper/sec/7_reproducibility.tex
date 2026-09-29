@@ -1,10 +1,24 @@
 \section{Reproducibility}
 The frozen implementation and protocol prefixes are
-\texttt{\FrozenImplementation} and \texttt{\FrozenProtocol}. The submission
-workflow validates these hashes at every stage, evaluates all 220 MotionStab
-videos resumably, records per-video outputs and bootstrap statistics, and
-refuses manuscript generation unless the DeepStab decision, complete
-fixed-clock Jetson result, paired risk ablation, and qualitative index are
-present. Generated paper assets record source paths and SHA-256 digests in
-\texttt{generated/final\_provenance.json}. Camera input is never used for the
+\texttt{\FrozenImplementation} and \texttt{\FrozenProtocol}. The historical asset-staging workflow validated these hashes, evaluated
+all 220 MotionStab videos resumably, recorded per-video outputs and bootstrap
+statistics, and required the DeepStab decision, fixed-clock Jetson result,
+paired risk ablation, and qualitative index before staging assets. Generated paper assets record source paths and SHA-256 digests in
+\path{final_provenance.json}. Camera input is never used for the
 reported file-based experiments.
+
+The completed deployment rerun is separately identified by
+\path{frozen_run_provenance.json}, which records the source-bundle
+and run-manifest hashes and the sources of Table~\ref{tab:frozen-system}.
+It verifies the saved source and measurement artifacts without reopening a
+held-out dataset. The historical generated tables remain under their original
+provenance. Supplementary synchronized two-by-two videos use input, selected,
+risk-disabled, and offline libvidstab outputs with equal frame counts and rates;
+full frames are uniformly scaled and labels occupy separate header strips.
+
+The matched causal run is separately tracked in
+\path{causal_run_provenance.json}. The staging script verifies
+all frozen source and measurement hashes, records analysis-file digests, and
+regenerates Table~\ref{tab:causal-system} from the 60 measured trials. Its
+quality values come from the first encoded repetition of each method on each
+of the two development clips; repeat trials support systems statistics only.

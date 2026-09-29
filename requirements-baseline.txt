@@ -1,3 +1,0 @@
-# Separate from the Jetson runtime. Do not install this generic wheel over
-# NVIDIA's JetPack-specific PyTorch build.
-torch==2.7.1

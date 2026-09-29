@@ -1,5 +1,3 @@
-videos/*
-!videos/README.md
 datasets/*
 !datasets/README.md
 .venv/
@@ -8,8 +6,8 @@ __pycache__/
 *.mp4
 *_metrics.csv
 metrics_*.csv
-results/
-outputs/
+results/*
+!results/README.md
 *.log
 *.engine
 *.onnx

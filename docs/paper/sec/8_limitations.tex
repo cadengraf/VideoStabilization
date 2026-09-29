@@ -15,3 +15,20 @@ prerecorded and upscaled, and MP4V encoding is software-based. We therefore
 make no claim about native-camera end-to-end latency, hardware encoding,
 spatially varying parallax correction, rolling-shutter removal, or accelerator
 performance.
+
+Historical Jetson measurements identify a configuration hash but record a dirty
+working tree without an accompanying source snapshot. They characterize that
+archived implementation, not every subsequent checkout. The current public
+API also enables a foreground guard that the paper renderer disables.
+The historical quality claims remain attached to their recorded engine. The
+new completed source-frozen two-clip run establishes separate systems evidence;
+it does not extend the historical held-out claim to the current checkout.
+
+The matched external comparison uses FFmpeg's CPU \texttt{deshake}
+filter as a causal classical reference \cite{ffmpegdeshake}. It covers only two
+upscaled development clips. The whole-worker boundary includes file decode,
+method, conversion, output, and drain, so its throughput is not a per-frame
+camera deadline measurement. Process-tree RSS is sampled and can double-count
+shared memory. QuickRotation remains a quality failure for both methods under
+the independent high-frequency metric, and the selected method is worse there.
+The two outputs per method do not support a population-level quality claim.

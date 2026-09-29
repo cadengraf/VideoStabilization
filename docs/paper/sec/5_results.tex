@@ -64,8 +64,8 @@ minimum-distortion score by 0.02008 and tile correlation by 0.00820.
 QuickRotation worsens by 0.405 HF points. Although exact internal source-valid
 coverage remains 1.0, the spatially varying warp trades a small path-metric
 gain for substantial geometric deformation. We therefore reject it and do not
-claim a Jetson result. Together, the two preregistered failures rule out further
-crop-allocation and local-warp amplitude tuning as the next contribution.
+claim a Jetson result. These two preregistered experiments reject the tested crop-allocation and
+local-warp designs; they do not rule out other implementations.
 
 Finally, we tested a causal risk controller restricted to scalar attenuation of
 the complete global similarity warp. Its evidence combines sustained turn
@@ -119,11 +119,31 @@ per-video worst-frame coverage, and an 84.03\% worst frame. Thus NNDVS exposes
 a genuine spatially varying path-quality advantage, while \systemname{}
 provides a stricter source-valid output contract and measured Jetson runtime.
 
+Figure~\ref{fig:paired-external} makes the external quality comparisons
+video-for-video. The selected method has greater HF reduction than NNDVS on
+39 of 220 MotionStab videos, including 20 of 32 Zooming videos but none of 44 QuickRotation videos; NNDVS leads by a mean paired 7.43 points
+(95\% paired bootstrap interval [6.10, 8.79]). On DeepStab, offline
+libvidstab leads on all 60 videos by a mean paired 69.13 points
+([66.30, 71.78]). These descriptive comparisons use the same independent
+output evaluator within each corpus. They do not establish matched Jetson
+throughput for either external method or equivalence of their border policies.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{generated/paired_quality.pdf}
+\caption{Direct same-video high-frequency reduction comparisons. Each point
+is one output video; the diagonal marks equality. Above the line the external
+method reduces more high-frequency motion. NNDVS is a causal learned baseline;
+libvidstab is an offline two-pass reference. These are output-quality results,
+not matched Jetson speed measurements.}
+\label{fig:paired-external}
+\end{figure*}
+
 \begin{table}[t]
 \centering
 \caption{One-factor component ablations. The no-projection FOV entry is
 scale-only and does not measure exposed reflected content.}
-\IfFileExists{generated/ablation_table.tex}{\input{generated/ablation_table.tex}}{\PackageError{JetsonStab}{Missing generated/ablation_table.tex}{Run the ablation evaluation before compiling.}}
+\IfFileExists{generated/ablation_table.tex}{\resizebox{\columnwidth}{!}{\input{generated/ablation_table.tex}}}{\PackageError{JetsonStab}{Missing generated/ablation_table.tex}{Run the ablation evaluation before compiling.}}
 \label{tab:ablation}
 \end{table}
 
@@ -147,7 +167,7 @@ contract rather than merely changing the scale-only FOV score.
 \begin{table*}[t]
 \centering
 \small
-\caption{Locked-clock Jetson Orin Nano Super results in 25-W mode, five runs
+\caption{Historical locked-clock Jetson Orin Nano Super results in 25-W mode, five runs
 per condition. Energy is incremental over the measured idle baseline. The
 encoded path uses software OpenCV MP4V.}
 \IfFileExists{generated/system_table.tex}{\input{generated/system_table.tex}}{\PackageError{JetsonStab}{Missing generated/system_table.tex}{Aggregate the Jetson systems run before compiling.}}
@@ -157,8 +177,9 @@ encoded path uses software OpenCV MP4V.}
 At 720p with fixed clocks, the frozen candidate sustains
 \JetsonAlgorithmFPS{} FPS algorithm-only and \JetsonEncodedFPS{} FPS
 encode-inclusive, with \JetsonAlgorithmP{} and \JetsonEncodedP{} ms p95 compute
-time, respectively. The clock state and candidate hash are captured with each
-result rather than inferred from a prior run.
+time, respectively. The clock proof and configuration hash are captured with each result.
+The historical run records a dirty Git working tree, so its commit and
+configuration hash alone do not identify the exact executed source.
 
 \begin{table}[t]
 \centering
@@ -173,3 +194,85 @@ algorithm throughput by \RiskAlgorithmDelta\% and p95 compute time by
 \RiskAlgorithmPDelta{} ms. The encode-inclusive throughput change is
 \RiskEncodedDelta\%. These paired values isolate controller overhead from video
 content and replace the earlier cross-content comparison.
+
+
+\subsection{Completed source-frozen deployment run}
+A separate completed run freezes the full source and configurations, disables
+coherence, learned tracking and foreground guarding, and compares the selected
+legacy smoother with risk on/off. All recorded measurement hashes and frozen
+source hashes were verified after transfer. This new run does not retroactively
+certify the implementation of the historical corpus or hardware results above.
+
+\begin{table*}[t]
+\centering\small
+\caption{New source-frozen 720p selected-controller run on Orin Nano Super.
+Five repetitions per clip/path. Timing percentiles and exceedances pool all
+recorded frames, including initialization; RSS is maximum process resident
+memory, and power is total board draw.}
+\resizebox{\textwidth}{!}{\input{generated/frozen_system_table.tex}}
+\label{tab:frozen-system}
+\end{table*}
+
+Table~\ref{tab:frozen-system} supports an approximately 49.6 FPS algorithm-only
+operating point, and 32.79 FPS Regular / 30.68 FPS QuickRotation with software
+encoding. Average throughput above 30 FPS is not a strict deadline guarantee:
+1.54\% and 10.03\% of encoded frame-processing samples, respectively, exceed
+33.33 ms. The timer excludes acquisition/read time; these are not measured
+sensor-to-output deadline misses. Frame samples are descriptive, not independent
+experimental replicates.
+
+The completed 30-minute Regular encoded soak contains 142 complete clip runs,
+all between 32.47 and 33.04 FPS (median 32.73). First/last ten-run means are
+32.786/32.730 FPS; maximum logged sensor temperature is 54.75 degrees Celsius.
+Per-frame soak CSVs are retained. Processes restart between clips, so this
+supports repeated-file sustained throughput rather than uninterrupted live
+stream reliability. Encoded short-run memory is 114.5 MB Regular and 110.2 MB
+QuickRotation, with total board power 7.89 and 7.84 W respectively.
+
+Independent evaluation of the first encoded repetition yields 63.82\% HF
+reduction on Regular, identical with risk disabled because the guard stays
+inactive. On QuickRotation, risk activates on 70.7\% of frames and improves HF
+reduction from -6.98\% to -4.50\%, with FOV increasing from 0.926 to 0.959.
+Minimum distortion worsens from 0.944 to 0.938. This is partial mitigation,
+not successful jitter suppression on that clip. Selected zoom varies from
+1.00 to 1.08, while risk-disabled zoom remains 1.08.
+
+The offline libvidstab reference achieves 94.65\% and 56.06\% aggregate HF
+reduction on these clips, at approximately 11.2 and 11.4 wall FPS counting
+both passes. Its encoder settings and timing boundary differ from the internal
+runs, precluding an isolated algorithm-speed ratio. Synchronized frame
+inspection exposes black borders in its QuickRotation output around 7.27 s;
+its approximately 0.998 scale-based FOV is not source-valid coverage. Some
+input frames already have dark borders, so dark edges alone cannot identify
+newly exposed pixels. Sampled frames do not establish temporal wobble or pan
+lag; no blinded perceptual preference is claimed. These two development clips
+are controlled systems workloads, not an additional held-out quality study.
+
+\subsection{Matched external causal comparison}
+The completed source-frozen comparison measures the selected method against
+FFmpeg's causal \texttt{deshake} filter under the same whole-worker timing
+boundary (Table~\ref{tab:causal-system}). Five repetitions per condition show
+40.12 versus 14.01 wall FPS on Regular and 39.27 versus 10.17 wall FPS on
+QuickRotation with software encoding. Without encoding, the corresponding
+rates are 40.29 versus 17.25 and 40.18 versus 12.02 FPS. These are
+whole-run throughput rates, not per-frame deadline guarantees, and cannot be
+substituted for the historical CLI's processing-time results.
+
+\begin{table*}[t]
+\centering\small
+\caption{Matched causal 720p comparison on two development clips, five
+full-clip repetitions per method and path. Wall FPS includes initialization,
+OpenCV decode, method, common FFmpeg conversion/output, and drain. RSS is the
+maximum 20-ms-sampled process-tree sum, which can double-count shared pages
+or miss brief peaks. Board W is measured total board draw.}
+\resizebox{\textwidth}{!}{\input{generated/causal_system_table.tex}}
+\label{tab:causal-system}
+\end{table*}
+
+The independent evaluator reopens the first encoded output for each method.
+On Regular, selected reduces high-frequency path motion by 63.81\% versus
+28.51\% for \texttt{deshake}. On QuickRotation, both amplify it: selected
+scores $-4.35$\% versus $-1.76$\% for \texttt{deshake}. Selected mean
+scale-based FOV ratios are 0.926 and 0.959, versus 0.998 and 0.997 for
+\texttt{deshake}. These two clip-level quality observations are descriptive;
+there is no population-level significance claim or universal quality win.

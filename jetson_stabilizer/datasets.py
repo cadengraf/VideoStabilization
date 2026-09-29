@@ -190,8 +190,8 @@ def require_motionstab() -> MotionStabDataset:
     dataset = find_motionstab()
     if dataset is None:
         raise SystemExit(
-            "MotionStab is not installed. Run 'python3 dataset.py' once, then "
-            "run 'python3 benchmark.py'."
+            "MotionStab is not installed. Run 'make dataset' once, then "
+            "run 'make benchmark-prepare' to stage a matched benchmark."
         )
     _validate_motionstab(dataset)
     print(
@@ -332,3 +332,14 @@ def download_deepstab() -> DeepStabDataset:
     _validate_deepstab(dataset)
     archive.unlink()
     return dataset
+
+
+def main() -> int:
+    """Download or validate the official MotionStab dataset."""
+    dataset = download_motionstab()
+    print(f"Ready: {len(dataset.unstable_videos)} paired videos in {dataset.root}")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

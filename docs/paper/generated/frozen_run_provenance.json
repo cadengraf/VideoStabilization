@@ -1,0 +1,22 @@
+{
+  "bundle": "/home/megrad/VIDSTAB/jetson_legacy_bundle_v2",
+  "freeze_sha256": "5c8d93b23e47488cc65c57d9e086a77292f439ae3b6f78316152b152242a5ebf",
+  "run_manifest_sha256": "12e44e38f946decef4c85b3c85fb06a86b7f948a82e52091aefaa09892a03f97",
+  "measurement_hashes_verified": true,
+  "source_hashes_verified": true,
+  "sources": {
+    "/home/megrad/VIDSTAB/jetson_legacy_bundle_v2/freeze.json": "5c8d93b23e47488cc65c57d9e086a77292f439ae3b6f78316152b152242a5ebf",
+    "/home/megrad/VIDSTAB/jetson_legacy_bundle_v2/measurements/run.json": "12e44e38f946decef4c85b3c85fb06a86b7f948a82e52091aefaa09892a03f97",
+    "/home/megrad/VIDSTAB/jetson_legacy_bundle_v2/analysis/timing/audit.json": "88bb5c466416e63750ab168d181494cb6bdcfd73f75f523511988ab5c7dd528d",
+    "/home/megrad/VIDSTAB/jetson_legacy_bundle_v2/measurements/Regular/paper-summary.csv": "3d0cf617ba91c2f94d618306b95e2e4241800276e3a633814fad2b9ccb67d11c",
+    "/home/megrad/VIDSTAB/jetson_legacy_bundle_v2/measurements/QuickRotation/paper-summary.csv": "8ba812a0c13e72ff210b4836411b56cf999e146eacf26a1eace8fdcf3f526ce6",
+    "/home/megrad/VIDSTAB/jetson_legacy_bundle_v2/analysis/selected/per_video.csv": "0c77decc6d79bea01f66e56eac01fe95e8c80a6457096b66643d84d2f527a74b",
+    "/home/megrad/VIDSTAB/jetson_legacy_bundle_v2/analysis/risk-off/per_video.csv": "1f2ba57541e7c2c222f2d80c9f4d7853b56e5cb1efe0f1cd29ad84229ab29ce9",
+    "/home/megrad/VIDSTAB/jetson_legacy_bundle_v2/analysis/libvidstab-offline/per_video.csv": "b7a6803a7500de072dc68bef47d7d39170233160d0af194ab00b42e1cbf16539",
+    "/home/megrad/VIDSTAB/jetson_legacy_bundle_v2/measurements/soak-selected/soak/summary.txt": "323645898a728cbfb13ce5fe764671bb1386b9a6b96f76c8c10871b0833b6c4a"
+  },
+  "generated": {
+    "frozen_system_table.tex": "ef71c1c249b319b3d6135dd485b981c02d91abb1810c086466e2a2c8eeaeb998"
+  },
+  "scope": "Completed new two-clip systems run; historical corpus and held-out tables remain historical."
+}

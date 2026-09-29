@@ -13,11 +13,11 @@ import cv2
 import numpy as np
 
 from jetson_stabilizer.config import apply_overrides, load_config
-from jetson_stabilizer.geometry import (
+from jetson_stabilizer.causal_global_stabilization.transform_geometry import (
     centered_params,
     matrix_from_centered_params,
 )
-from jetson_stabilizer.pipeline import StabilizationPipeline
+from jetson_stabilizer.causal_global_stabilization.pipeline import StabilizationPipeline
 
 
 def parse_args():

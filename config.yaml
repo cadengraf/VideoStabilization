@@ -1,148 +1,19 @@
-# JetsonStab application configuration
-# Run: python3 main.py
-#
-# Change only `source` for the common input types:
-#   source: videos/input.mp4    # prerecorded file
-#   source: 0                   # default USB webcam
-#   source: /dev/video2         # a specific Linux camera
-#   source: rtsp://host/stream  # network stream
+# Edit these common settings, then run: make run
+# Other validated settings come from the installed Jetson profile.
+# You can override any profile key by adding it under the same section here.
+profile: jetson
 
 capture:
-  source: /home/megrad/Downloads/MotionStab/MotionStab/QuickRotation/0-unstab.mp4
-  backend: auto               # auto, opencv, v4l2, gst-usb-mjpeg, gst-usb-yuyv, gst-csi
-  width: 1280                 # requested camera width; ignored for a file
-  height: 720                 # requested camera height; ignored for a file
-  fps: 30                     # requested camera FPS; file FPS is detected
-  fourcc: MJPG                # USB camera format
-  buffer_size: 1              # one frame minimizes live latency
-  threaded: true              # keep only the newest live frame
-  lock_autofocus: true        # avoid lens-scale changes near foreground objects
+  source: results/videos/input.mp4    # file, camera index (0), /dev/video*, or stream URL
+  width: 1280                # requested camera size; files keep their own size
+  height: 720
+  fps: 30                    # requested camera rate; files keep their own rate
 
-# Shi--Tomasi points, LK tracking, and RANSAC global camera motion.
-motion:
-  estimate_width: 256         # estimation is small; output stays full resolution
-  estimate_height: 144
-  max_features: 240
-  max_features_per_cell: 28
-  grid_rows: 3
-  grid_cols: 4
-  quality_level: 0.012
-  min_distance: 7
-  lk_window: 19
-  lk_levels: 2
-  fb_check: true
-  fb_max_error: 1.4
-  ransac_threshold: 2.2
-  ransac_iterations: 500
-  min_tracks: 14
-  min_inliers: 11
-  min_inlier_ratio: 0.45
-  min_coverage: 0.16
-  max_reprojection_error: 2.8
-  max_translation_fraction: 0.22
-  max_rotation_degrees: 15
-  max_scale_change: 0.06
-  estimate_scale: false
-  center_ignore_fraction: 0.0
-  phase_fallback: true
-  phase_min_response: 0.18
-  scene_cut_histogram_correlation: 0.08
-  scene_cut_mean_difference: 55
-
-# Timestamp-aware causal camera-path smoothing.
-smoothing:
-  min_cutoff_hz: 0.60         # lower is smoother but adds lag
-  derivative_cutoff_hz: 1.0
-  responsiveness: 1.8        # higher follows intentional motion faster
-  confidence_floor: 0.35
-  max_correction_fraction: 0.10
-  max_correction_degrees: 7
-  max_correction_scale: 0.06
-  reset_after_failures: 7
-  prediction_decay: 0.60
-  rotation_intent_enabled: true
-  rotation_intent_start_dps: 3.0
-  rotation_intent_full_dps: 10.0
-  rotation_intent_translation_start_per_s: 0.45
-  rotation_intent_translation_full_per_s: 1.0
-  rotation_intent_cutoff_hz: 8.0
-  # Only sustained, directionally coherent motion is treated as camera intent.
-  intent_coherence_enabled: true
-  intent_velocity_cutoff_hz: 1.25
-  intent_speed_cutoff_hz: 2.5
-  intent_coherence_floor: 0.55
-
-# Field of view and source-valid border policy.
 crop:
-  min_zoom: 1.08              # 1.08 means an 8% fixed crop
-  adaptive: false             # false prevents zoom breathing
-  max_zoom: 1.20
-  padding_pixels: 4
-  release_rate: 0.03
-  border_mode: reflect        # reflect, replicate, or constant
-  constrain_correction: true
+  min_zoom: 1.08             # more zoom gives correction room but less field of view
 
-# Attenuate corrections that add shock during intentional motion.
-risk:
-  enabled: true
-  minimum_turn_intent: 0.30
-  acceleration_floor_px: 0.35
-  excess_acceleration_scale: 1.0
-  projection_pressure_weight: 0.75
-  full_strength_score: 0.15
-  score_attack_rate: 0.15
-  score_release_rate: 0.03
-  velocity_weight: 0.30
-  retention_weight: 0.04
-  minimum_retention: 0.0
-  attack_rate: 0.03
-  release_rate: 0.015
-  grid_steps: 11
-
-# Live foreground/background consensus. Disable for exact paper reproduction.
-foreground:
-  enabled: true
-  minimum_cells: 5
-  minimum_rows: 2
-  minimum_columns: 3
-  maximum_cell_fraction: 0.45
-  minimum_guarded_motion_px: 1.5
-  phase_disagreement_px: 2.5
-  minimum_tile_response: 0.08
-  tile_model_error_px: 1.75
-  tile_identity_motion_px: 0.80
-  minimum_tile_votes: 4
-  tile_vote_margin: 2
-
-# Optional unified learned/classical estimator. Install xfeat-flow first.
-# XFeat extracts every frame; the previous result is cached, so each pair needs
-# only one new extraction. Its validated matches join LK before one model fit.
-hybrid:
-  enabled: false             # XFeat fusion lost the measured Pareto comparison
-  model_path: ""              # empty uses xfeat-flow's packaged xfeat.onnx
-  device: cuda                # auto, cpu, or cuda
-  strict_device: true         # never silently call a CPU run "CUDA"
-  gpu_index: 0
-  top_k: 128                  # main speed/quality control; try 64--256
-  detection_threshold: 0.05
-  minimum_similarity: 0.82
-  maximum_matches: 64
-  maximum_matches_per_cell: 8
-  minimum_matches: 8
-  deduplication_radius: 3.0
-  local_consistency_radius: 28.0
-  maximum_displacement_disagreement: 2.0
-
-# Display, recording, telemetry, and runtime performance.
 runtime:
   preview: true
-  side_by_side: true          # raw and stabilized preview
-  preview_scale: 0.75
-  output: outputs/stabilized.mp4   # set to "" to disable recording
-  metrics_csv: outputs/metrics.csv # set to "" to disable per-frame telemetry
-  report_interval_seconds: 2
-  interpolation: linear       # linear is fastest; lanczos is higher quality
-  max_frames: 0               # 0 means file end or q
-  cv_threads: 2
-  output_backend: auto        # Jetson hardware encoder when GStreamer is available
-  output_bitrate: 5000000
+  side_by_side: true          # show raw and stabilized frames together
+  output: results/outputs/stabilized.mp4   # use "" to skip recording
+  metrics_csv: results/outputs/metrics.csv # use "" to skip per-frame metrics

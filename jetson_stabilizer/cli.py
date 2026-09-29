@@ -23,7 +23,7 @@ from .capture import (
     open_writer,
 )
 from .config import config_dict, load_config, validate_config
-from .geometry import centered_params, matrix_from_centered_params
+from .causal_global_stabilization.transform_geometry import centered_params, matrix_from_centered_params
 
 
 DEFAULT_CONFIG = profile_path("jetson")

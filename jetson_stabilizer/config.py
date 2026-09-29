@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
-from typing import Any, Dict, Mapping
+from typing import Any
 
 import yaml
 
@@ -69,10 +69,11 @@ class SmoothingConfig:
     rotation_intent_translation_start_per_s: float = 0.45
     rotation_intent_translation_full_per_s: float = 1.0
     rotation_intent_cutoff_hz: float = 8.0
-    intent_coherence_enabled: bool = True
+    intent_coherence_enabled: bool = False
     intent_velocity_cutoff_hz: float = 1.25
     intent_speed_cutoff_hz: float = 2.5
     intent_coherence_floor: float = 0.55
+    intent_coherence_min_multiplier: float = 0.5
 
 
 @dataclass
@@ -183,13 +184,22 @@ _SECTIONS = {
 }
 
 
-def _merge_section(name: str, values: Mapping[str, Any]) -> Any:
-    section_type = _SECTIONS[name]
-    valid = set(section_type.__dataclass_fields__)
-    unknown = sorted(set(values) - valid)
-    if unknown:
-        raise ValueError(f"Unknown {name} config keys: {', '.join(unknown)}")
-    return section_type(**dict(values))
+PROFILE_DIRECTORY = Path(__file__).resolve().parent / "profiles"
+PROFILE_ALIASES = {"default": "jetson", "risk": "jetson"}
+
+
+def profile_path(profile: str = "jetson") -> Path:
+    """Return the installed path for a named deployment profile."""
+    name = PROFILE_ALIASES.get(profile, profile)
+    if not name or Path(name).name != name:
+        raise ValueError(f"Invalid profile name: {profile!r}")
+    path = PROFILE_DIRECTORY / f"{name}.yaml"
+    if not path.is_file():
+        available = ", ".join(
+            item.stem for item in sorted(PROFILE_DIRECTORY.glob("*.yaml"))
+        )
+        raise ValueError(f"Unknown JetsonStab profile {profile!r}. Available: {available}")
+    return path
 
 
 def validate_config(config: StabilizerConfig) -> None:
@@ -259,6 +269,9 @@ def validate_config(config: StabilizerConfig) -> None:
         raise ValueError("Smoothing intent cutoff frequencies must be positive")
     if not 0.0 <= smoothing.intent_coherence_floor < 1.0:
         raise ValueError("smoothing.intent_coherence_floor must be in [0, 1)")
+
+    if not 0.0 < smoothing.intent_coherence_min_multiplier <= 1.0:
+        raise ValueError("smoothing.intent_coherence_min_multiplier must be in (0, 1]")
 
     if crop.min_zoom < 1.0 or crop.max_zoom < crop.min_zoom:
         raise ValueError("Crop zoom must satisfy 1 <= min_zoom <= max_zoom")
@@ -339,8 +352,14 @@ def validate_config(config: StabilizerConfig) -> None:
 
 
 def load_config(path: str | Path | None = None) -> StabilizerConfig:
-    config = StabilizerConfig()
+    """Load YAML settings, optionally inheriting an installed profile.
+
+    A top-level ``profile: jetson`` starts from the complete installed profile;
+    section keys in the file then override only the named values. Plain YAML
+    files continue to start from dataclass defaults.
+    """
     if path is None:
+        config = StabilizerConfig()
         validate_config(config)
         return config
 
@@ -349,20 +368,30 @@ def load_config(path: str | Path | None = None) -> StabilizerConfig:
         raw = yaml.safe_load(config_file) or {}
     if not isinstance(raw, dict):
         raise ValueError(f"Config {config_path} must contain a YAML mapping")
-    unknown_sections = sorted(set(raw) - set(_SECTIONS))
+    unknown_sections = sorted(set(raw) - set(_SECTIONS) - {"profile"})
     if unknown_sections:
         raise ValueError(f"Unknown config sections: {', '.join(unknown_sections)}")
 
-    for name, section_type in _SECTIONS.items():
-        values = raw.get(name, {})
+    profile = raw.get("profile")
+    if "profile" in raw and (not isinstance(profile, str) or not profile):
+        raise ValueError("profile must be a nonempty installed profile name")
+    config = load_config(profile_path(profile)) if profile else StabilizerConfig()
+    for name, values in raw.items():
+        if name == "profile":
+            continue
         if not isinstance(values, dict):
             raise ValueError(f"Config section {name!r} must be a mapping")
-        setattr(config, name, _merge_section(name, values) if values else section_type())
+        section = getattr(config, name)
+        unknown = sorted(set(values) - set(section.__dataclass_fields__))
+        if unknown:
+            raise ValueError(f"Unknown {name} config keys: {', '.join(unknown)}")
+        for key, value in values.items():
+            setattr(section, key, value)
     validate_config(config)
     return config
 
 
-def config_dict(config: StabilizerConfig) -> Dict[str, Any]:
+def config_dict(config: StabilizerConfig) -> dict[str, Any]:
     return asdict(config)
 
 
