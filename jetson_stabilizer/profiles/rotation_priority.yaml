@@ -1,0 +1,6 @@
+# Experimental crop allocation: retain angular correction before translation.
+profile: jetson
+crop:
+  rotation_priority: true
+  rotation_priority_strength: 1.0
+  rotation_priority_min_degrees: 0.1

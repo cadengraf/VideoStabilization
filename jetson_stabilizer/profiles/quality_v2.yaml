@@ -1,0 +1,43 @@
+profile: quality
+motion:
+  estimate_width: 256
+  estimate_height: 144
+  max_features: 300
+  max_features_per_cell: 36
+  motion_prior_lk: true
+  prior_seeded_retry: true
+  adaptive_resolution: true
+  hard_estimate_width: 480
+  hard_estimate_height: 270
+  retry_below_confidence: 0.55
+  retry_below_inliers: 20
+  balanced_ransac: true
+  ransac_iterations: 150
+  balanced_prior_weight: 0.02
+  zoom_detection: true
+  zoom_detection_threshold: 0.012
+  zoom_confirm_frames: 2
+smoothing:
+  x_min_cutoff_hz: 0.55
+  y_min_cutoff_hz: 0.55
+  rotation_min_cutoff_hz: 0.40
+  x_responsiveness: 1.6
+  y_responsiveness: 1.6
+  rotation_responsiveness: 2.2
+  predictive_enabled: true
+  predictive_alpha: 0.45
+  predictive_beta: 0.04
+  predictive_intent_gain: 0.20
+  intent_window_enabled: true
+  intent_window_length: 5
+crop:
+  min_zoom: 1.04
+  adaptive: true
+  max_zoom: 1.22
+  zoom_hysteresis: 0.002
+  zoom_attack_step: 0.015
+  temporal_fill: true
+  temporal_fill_zoom_cap: 1.10
+  temporal_fill_feather_pixels: 3
+foreground:
+  strong_consensus_bypass_enabled: false

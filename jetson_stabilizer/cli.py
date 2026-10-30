@@ -37,6 +37,7 @@ METRIC_FIELDS = [
     "end_to_end_ms",
     "read_ms",
     "motion_ms",
+    "resize_ms",
     "feature_detection_ms",
     "feature_tracking_ms",
     "model_fit_ms",
@@ -44,10 +45,14 @@ METRIC_FIELDS = [
     "learned_extraction_ms",
     "learned_matching_ms",
     "phase_ms",
+    "filter_ms",
+    "crop_ms",
+    "risk_ms",
     "warp_ms",
     "preview_ms",
     "fps",
     "motion_method",
+    "high_resolution_retry",
     "motion_accepted",
     "confidence",
     "tracks",
@@ -76,6 +81,13 @@ METRIC_FIELDS = [
     "correction_angle_rad",
     "rotation_intent",
     "correction_fraction",
+    "uniform_fraction",
+    "rotation_fraction",
+    "translation_fraction",
+    "turn_speed_dps",
+    "turn_score",
+    "crop_pressure",
+    "gate_retention",
     "risk_active",
     "risk_score",
     "risk_retention",
@@ -83,6 +95,7 @@ METRIC_FIELDS = [
     "risk_corrected_acceleration_px",
     "zoom",
     "valid_pixel_ratio",
+    "temporal_fill_ratio",
 ]
 
 
@@ -247,6 +260,7 @@ def metric_row(
         "end_to_end_ms": f"{latency_ms:.3f}",
         "read_ms": f"{read_ms:.3f}",
         "motion_ms": f"{result.motion_ms:.3f}",
+        "resize_ms": f"{result.resize_ms:.3f}",
         "feature_detection_ms": f"{motion.feature_detection_ms:.3f}",
         "feature_tracking_ms": f"{motion.feature_tracking_ms:.3f}",
         "model_fit_ms": f"{motion.model_fit_ms:.3f}",
@@ -254,10 +268,14 @@ def metric_row(
         "learned_extraction_ms": f"{motion.learned_extraction_ms:.3f}",
         "learned_matching_ms": f"{motion.learned_matching_ms:.3f}",
         "phase_ms": f"{motion.phase_ms:.3f}",
+        "filter_ms": f"{result.filter_ms:.3f}",
+        "crop_ms": f"{result.crop_ms:.3f}",
+        "risk_ms": f"{result.risk_ms:.3f}",
         "warp_ms": f"{result.warp_ms:.3f}",
         "preview_ms": f"{preview_ms:.3f}",
         "fps": f"{fps:.3f}",
         "motion_method": motion.method,
+        "high_resolution_retry": int(result.high_resolution_retry),
         "motion_accepted": int(motion.accepted),
         "confidence": f"{motion.confidence:.5f}",
         "tracks": motion.tracks,
@@ -286,6 +304,13 @@ def metric_row(
         "correction_angle_rad": f"{correction[2]:.7f}",
         "rotation_intent": f"{result.rotation_intent:.5f}",
         "correction_fraction": f"{result.correction_fraction:.5f}",
+        "uniform_fraction": f"{result.uniform_fraction:.5f}",
+        "rotation_fraction": f"{result.rotation_fraction:.5f}",
+        "translation_fraction": f"{result.translation_fraction:.5f}",
+        "turn_speed_dps": f"{result.turn_speed_dps:.5f}",
+        "turn_score": f"{result.turn_score:.5f}",
+        "crop_pressure": f"{result.crop_pressure:.5f}",
+        "gate_retention": f"{result.gate_retention:.5f}",
         "risk_active": int(result.risk_active),
         "risk_score": f"{result.risk_score:.5f}",
         "risk_retention": f"{result.risk_retention:.5f}",
@@ -293,6 +318,7 @@ def metric_row(
         "risk_corrected_acceleration_px": f"{result.risk_corrected_acceleration_px:.5f}",
         "zoom": f"{result.zoom:.6f}",
         "valid_pixel_ratio": f"{result.valid_ratio:.6f}",
+        "temporal_fill_ratio": f"{result.fill_ratio:.6f}",
     }
 
 
@@ -362,6 +388,7 @@ def run(config) -> None:
             print("Press q or Esc in the preview window to stop.")
 
         stabilizer = Stabilizer(config=config)
+        print(f"Warp backend: {stabilizer.pipeline.warp_backend}")
         recent_latency = deque(maxlen=300)
         recent_motion = deque(maxlen=300)
         recent_detection = deque(maxlen=300)

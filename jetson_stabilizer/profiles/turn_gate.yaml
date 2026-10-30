@@ -1,0 +1,14 @@
+# Experimental gate on the frozen jetson baseline.
+profile: jetson
+turn_gate:
+  enabled: true
+  window: 5
+  minimum_samples: 3
+  start_dps: 6.0
+  full_dps: 18.0
+  minimum_consistency: 0.75
+  crop_pressure_start: 0.35
+  crop_pressure_full: 0.65
+  minimum_retention: 0.75
+  attack_step: 0.06
+  release_step: 0.025

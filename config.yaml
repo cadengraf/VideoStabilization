@@ -1,16 +1,12 @@
-# Edit these common settings, then run: make run
-# Other validated settings come from the installed Jetson profile.
-# You can override any profile key by adding it under the same section here.
+# Edit this file, then run: python main.py
+# Profiles: jetson default; crop_slew, rotation_priority, turn_gate are experiments.
 profile: jetson
 
 capture:
-  source: results/videos/input.mp4    # file, camera index (0), /dev/video*, or stream URL
+  source: /home/megrad/VIDSTAB/jetson_legacy_bundle_v2/measurements/QuickRotation/workloads/720p.mp4                 # camera index, /dev/video*, video file, or stream URL
   width: 1280                # requested camera size; files keep their own size
   height: 720
   fps: 30                    # requested camera rate; files keep their own rate
-
-crop:
-  min_zoom: 1.08             # more zoom gives correction room but less field of view
 
 runtime:
   preview: true

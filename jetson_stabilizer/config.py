@@ -36,6 +36,21 @@ class MotionConfig:
     fb_max_error: float = 1.25
     ransac_threshold: float = 2.0
     ransac_iterations: int = 800
+    persist_features: bool = False
+    motion_prior_lk: bool = False
+    prior_seeded_retry: bool = False
+    adaptive_resolution: bool = False
+    hard_estimate_width: int = 480
+    hard_estimate_height: int = 270
+    retry_below_confidence: float = 0.55
+    retry_below_inliers: int = 20
+    balanced_ransac: bool = False
+    balanced_prior_weight: float = 0.02
+    zoom_detection: bool = False
+    zoom_detection_threshold: float = 0.012
+    zoom_confirm_frames: int = 2
+    persistence_min_fraction: float = 0.55
+    persistence_min_coverage: float = 0.50
     min_tracks: int = 18
     min_inliers: int = 14
     min_inlier_ratio: float = 0.48
@@ -57,6 +72,20 @@ class SmoothingConfig:
     min_cutoff_hz: float = 0.55
     derivative_cutoff_hz: float = 1.0
     responsiveness: float = 1.6
+    translation_min_cutoff_hz: float = 0.0
+    x_min_cutoff_hz: float = 0.0
+    y_min_cutoff_hz: float = 0.0
+    rotation_min_cutoff_hz: float = 0.0
+    translation_responsiveness: float = 0.0
+    x_responsiveness: float = 0.0
+    y_responsiveness: float = 0.0
+    rotation_responsiveness: float = 0.0
+    predictive_enabled: bool = False
+    predictive_alpha: float = 0.45
+    predictive_beta: float = 0.04
+    predictive_intent_gain: float = 0.20
+    intent_window_enabled: bool = False
+    intent_window_length: int = 5
     confidence_floor: float = 0.35
     max_correction_fraction: float = 0.12
     max_correction_degrees: float = 8.0
@@ -85,6 +114,20 @@ class CropConfig:
     release_rate: float = 0.025
     border_mode: str = "reflect"
     constrain_correction: bool = True
+    cache_fraction: bool = False
+    rotation_priority: bool = False
+    rotation_priority_strength: float = 1.0
+    rotation_priority_min_degrees: float = 0.1
+    smooth_rotation_fraction: bool = False
+    rotation_fraction_fall_step: float = 0.08
+    rotation_fraction_rise_step: float = 0.08
+    rotation_fraction_max_bonus: float = 0.20
+    zoom_hysteresis: float = 0.0
+    zoom_attack_step: float = 0.0
+    temporal_fill: bool = False
+    temporal_fill_render: bool = True
+    temporal_fill_zoom_cap: float = 0.0
+    temporal_fill_feather_pixels: int = 0
 
 
 @dataclass
@@ -108,6 +151,23 @@ class RiskConfig:
 
 
 @dataclass
+class TurnGateConfig:
+    """Optional correction attenuation during coherent turns or crop pressure."""
+
+    enabled: bool = False
+    window: int = 5
+    minimum_samples: int = 3
+    start_dps: float = 6.0
+    full_dps: float = 18.0
+    minimum_consistency: float = 0.75
+    crop_pressure_start: float = 0.35
+    crop_pressure_full: float = 0.65
+    minimum_retention: float = 0.75
+    attack_step: float = 0.06
+    release_step: float = 0.025
+
+
+@dataclass
 class ForegroundConfig:
     """Live-only background consensus; paper rendering can disable this stage."""
 
@@ -123,6 +183,10 @@ class ForegroundConfig:
     tile_identity_motion_px: float = 0.80
     minimum_tile_votes: int = 4
     tile_vote_margin: int = 2
+    strong_consensus_bypass_enabled: bool = False
+    strong_consensus_ratio: float = 0.90
+    strong_consensus_coverage: float = 0.50
+    strong_consensus_max_error: float = 1.0
 
 
 @dataclass
@@ -158,6 +222,7 @@ class RuntimeConfig:
     cv_threads: int = 2
     output_backend: str = "auto"
     output_bitrate: int = 8_000_000
+    warp_backend: str = "cpu"
 
 
 @dataclass
@@ -167,6 +232,7 @@ class StabilizerConfig:
     smoothing: SmoothingConfig = field(default_factory=SmoothingConfig)
     crop: CropConfig = field(default_factory=CropConfig)
     risk: RiskConfig = field(default_factory=RiskConfig)
+    turn_gate: TurnGateConfig = field(default_factory=TurnGateConfig)
     foreground: ForegroundConfig = field(default_factory=ForegroundConfig)
     hybrid: HybridConfig = field(default_factory=HybridConfig)
     runtime: RuntimeConfig = field(default_factory=RuntimeConfig)
@@ -178,6 +244,7 @@ _SECTIONS = {
     "smoothing": SmoothingConfig,
     "crop": CropConfig,
     "risk": RiskConfig,
+    "turn_gate": TurnGateConfig,
     "foreground": ForegroundConfig,
     "hybrid": HybridConfig,
     "runtime": RuntimeConfig,
@@ -208,6 +275,7 @@ def validate_config(config: StabilizerConfig) -> None:
     smoothing = config.smoothing
     crop = config.crop
     risk = config.risk
+    turn_gate = config.turn_gate
     foreground = config.foreground
     hybrid = config.hybrid
     runtime = config.runtime
@@ -229,18 +297,41 @@ def validate_config(config: StabilizerConfig) -> None:
 
     if motion.estimate_width < 64 or motion.estimate_height < 36:
         raise ValueError("Motion-estimation resolution is too small")
+    if motion.hard_estimate_width < motion.estimate_width or motion.hard_estimate_height < motion.estimate_height:
+        raise ValueError("Hard-frame estimation resolution must be at least the base resolution")
+    if not 0.0 <= motion.retry_below_confidence <= 1.0 or motion.retry_below_inliers < 0:
+        raise ValueError("Invalid adaptive-resolution retry threshold")
+    if motion.balanced_prior_weight < 0 or motion.zoom_detection_threshold <= 0 or motion.zoom_confirm_frames < 1:
+        raise ValueError("Invalid balanced RANSAC or zoom-detection setting")
+    if motion.ransac_iterations < 1:
+        raise ValueError("motion.ransac_iterations must be positive")
     if motion.grid_rows < 1 or motion.grid_cols < 1:
         raise ValueError("Feature grid dimensions must be positive")
     if not 0.0 <= motion.center_ignore_fraction < 0.95:
         raise ValueError("motion.center_ignore_fraction must be in [0, 0.95)")
+    if not 0.0 < motion.persistence_min_fraction <= 1.0:
+        raise ValueError("motion.persistence_min_fraction must be in (0, 1]")
+    if not 0.0 <= motion.persistence_min_coverage <= 1.0:
+        raise ValueError("motion.persistence_min_coverage must be in [0, 1]")
     for key in ("min_inlier_ratio", "min_coverage", "phase_min_response"):
         if not 0.0 <= getattr(motion, key) <= 1.0:
             raise ValueError(f"motion.{key} must be in [0, 1]")
 
     if smoothing.min_cutoff_hz <= 0 or smoothing.derivative_cutoff_hz <= 0:
         raise ValueError("Smoothing cutoff frequencies must be positive")
+    for key in (
+        "translation_min_cutoff_hz", "x_min_cutoff_hz", "y_min_cutoff_hz",
+        "rotation_min_cutoff_hz", "translation_responsiveness",
+        "x_responsiveness", "y_responsiveness", "rotation_responsiveness",
+    ):
+        if getattr(smoothing, key) < 0:
+            raise ValueError(f"smoothing.{key} must be nonnegative")
     if not 0.0 <= smoothing.confidence_floor <= 1.0:
         raise ValueError("smoothing.confidence_floor must be in [0, 1]")
+    if not 0.0 < smoothing.predictive_alpha <= 1.0 or not 0.0 <= smoothing.predictive_beta <= 1.0:
+        raise ValueError("Invalid predictive filter gain")
+    if smoothing.predictive_intent_gain < 0 or smoothing.intent_window_length < 3:
+        raise ValueError("Invalid predictive intent setting")
     if not 0.0 <= smoothing.prediction_decay <= 1.0:
         raise ValueError("smoothing.prediction_decay must be in [0, 1]")
     if smoothing.rotation_intent_start_dps < 0:
@@ -279,6 +370,24 @@ def validate_config(config: StabilizerConfig) -> None:
         raise ValueError("crop.release_rate must be in (0, 1]")
     if crop.border_mode not in {"reflect", "replicate", "constant"}:
         raise ValueError("crop.border_mode must be reflect, replicate, or constant")
+    if crop.zoom_hysteresis < 0 or crop.zoom_attack_step < 0:
+        raise ValueError("Crop zoom hysteresis and attack step must be nonnegative")
+    if not 0.0 <= crop.rotation_priority_strength <= 1.0:
+        raise ValueError("crop.rotation_priority_strength must be in [0, 1]")
+    if crop.rotation_priority_min_degrees < 0:
+        raise ValueError("crop.rotation_priority_min_degrees must be nonnegative")
+    if crop.rotation_priority and crop.smooth_rotation_fraction:
+        raise ValueError("Choose one crop rotation allocation mode")
+    if not 0.0 < crop.rotation_fraction_fall_step <= 1.0:
+        raise ValueError("crop.rotation_fraction_fall_step must be in (0, 1]")
+    if not 0.0 < crop.rotation_fraction_rise_step <= 1.0:
+        raise ValueError("crop.rotation_fraction_rise_step must be in (0, 1]")
+    if not 0.0 <= crop.rotation_fraction_max_bonus <= 1.0:
+        raise ValueError("crop.rotation_fraction_max_bonus must be in [0, 1]")
+    if crop.temporal_fill_zoom_cap and not 1.0 <= crop.temporal_fill_zoom_cap <= crop.max_zoom:
+        raise ValueError("Temporal fill zoom cap must be between 1 and crop.max_zoom")
+    if crop.temporal_fill_feather_pixels < 0:
+        raise ValueError("Temporal fill feather width must be nonnegative")
     if not 0.0 <= risk.minimum_turn_intent < 1.0:
         raise ValueError("risk.minimum_turn_intent must be in [0, 1)")
     if risk.acceleration_floor_px <= 0 or risk.excess_acceleration_scale <= 0:
@@ -299,6 +408,18 @@ def validate_config(config: StabilizerConfig) -> None:
         raise ValueError("risk attack/release rates must be in (0, 1]")
     if risk.grid_steps < 3:
         raise ValueError("risk.grid_steps must be at least 3")
+    if turn_gate.window < 1 or not 1 <= turn_gate.minimum_samples <= turn_gate.window:
+        raise ValueError("turn_gate samples must fit within its positive window")
+    if turn_gate.start_dps < 0 or turn_gate.full_dps <= turn_gate.start_dps:
+        raise ValueError("turn_gate.full_dps must exceed nonnegative start_dps")
+    if not 0.0 <= turn_gate.minimum_consistency <= 1.0:
+        raise ValueError("turn_gate.minimum_consistency must be in [0, 1]")
+    if not 0.0 <= turn_gate.crop_pressure_start < turn_gate.crop_pressure_full <= 1.0:
+        raise ValueError("turn_gate crop pressure thresholds must increase within [0, 1]")
+    if not 0.0 < turn_gate.minimum_retention <= 1.0:
+        raise ValueError("turn_gate.minimum_retention must be in (0, 1]")
+    if not 0.0 < turn_gate.attack_step <= 1.0 or not 0.0 < turn_gate.release_step <= 1.0:
+        raise ValueError("turn_gate attack/release steps must be in (0, 1]")
     if min(
         foreground.minimum_cells,
         foreground.minimum_rows,
@@ -343,8 +464,16 @@ def validate_config(config: StabilizerConfig) -> None:
         raise ValueError("foreground tile motion thresholds must be positive")
     if foreground.minimum_tile_votes < 1 or foreground.tile_vote_margin < 1:
         raise ValueError("foreground tile vote thresholds must be positive")
+    if not 0 <= foreground.strong_consensus_ratio <= 1 or not 0 <= foreground.strong_consensus_coverage <= 1:
+        raise ValueError("foreground strong-consensus thresholds must be in [0, 1]")
+    if foreground.strong_consensus_max_error <= 0:
+        raise ValueError("foreground strong-consensus error must be positive")
     if runtime.interpolation not in {"linear", "lanczos"}:
         raise ValueError("runtime.interpolation must be linear or lanczos")
+    if runtime.warp_backend not in {"cpu", "cuda", "auto"}:
+        raise ValueError("runtime.warp_backend must be cpu, cuda, or auto")
+    if runtime.warp_backend == "cuda" and runtime.interpolation == "lanczos":
+        raise ValueError("CUDA warp supports linear interpolation in this pipeline")
     if runtime.output_backend not in {"auto", "opencv", "gstreamer"}:
         raise ValueError("runtime.output_backend must be auto, opencv, or gstreamer")
     if runtime.output_bitrate <= 0:

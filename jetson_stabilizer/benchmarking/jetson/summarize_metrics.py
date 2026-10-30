@@ -65,6 +65,11 @@ def summarize(path: Path, width: int, height: int):
     latency = numeric("end_to_end_ms")
     read_ms = numeric("read_ms")
     motion_ms = numeric("motion_ms")
+    stage = lambda key: numeric(key) if key in rows[0] else np.zeros(len(rows))
+    resize_ms = stage("resize_ms")
+    filter_ms = stage("filter_ms")
+    crop_ms = stage("crop_ms")
+    risk_ms = stage("risk_ms")
     feature_detection_ms = (
         numeric("feature_detection_ms")
         if "feature_detection_ms" in rows[0]
@@ -184,6 +189,10 @@ def summarize(path: Path, width: int, height: int):
             "read_p95": percentile(read_ms, 95),
             "motion_mean": float(np.mean(motion_ms)),
             "motion_p95": percentile(motion_ms, 95),
+            "resize_p95": percentile(resize_ms, 95),
+            "filter_p95": percentile(filter_ms, 95),
+            "crop_p95": percentile(crop_ms, 95),
+            "risk_p95": percentile(risk_ms, 95),
             "feature_detection_mean": float(np.mean(feature_detection_ms)),
             "feature_detection_p95": percentile(feature_detection_ms, 95),
             "feature_tracking_mean": float(np.mean(feature_tracking_ms)),

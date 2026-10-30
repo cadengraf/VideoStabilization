@@ -268,7 +268,7 @@ class ForegroundGuardedEstimator(GridMotionEstimator):
         self.last_support = SpatialSupport(0, 0, 0, 1.0)
         self.last_tile_consensus = TileConsensus(0, 0, 0, 0, 0)
         estimate = super().estimate(previous, current, frame_size)
-        if not estimate.accepted or estimate.method not in {"features", "hybrid"}:
+        if not estimate.accepted or estimate.method not in {"features", "hybrid", "prior-retry"}:
             return estimate
 
         params = centered_params(estimate.matrix, frame_size)
@@ -312,6 +312,19 @@ class ForegroundGuardedEstimator(GridMotionEstimator):
             and consensus.candidate >= self.guard.minimum_tile_votes
             and consensus.candidate >= consensus.identity + self.guard.tile_vote_margin
             and consensus.candidate_corners >= 2
+        ):
+            return estimate
+
+        if (
+            self.guard.strong_consensus_bypass_enabled
+            and estimate.inlier_ratio >= self.guard.strong_consensus_ratio
+            and estimate.coverage >= self.guard.strong_consensus_coverage
+            and estimate.reprojection_error <= self.guard.strong_consensus_max_error
+            and self._has_global_support()
+            and not (
+                enough_tiles
+                and consensus.identity >= self.guard.minimum_tile_votes
+            )
         ):
             return estimate
 

@@ -1,0 +1,4 @@
+# QuickRotation ablation winner: quality_v2 with fixed 1.04x crop.
+profile: quality_v2
+crop:
+  adaptive: false

@@ -80,6 +80,11 @@ class StabilizationPipeline:
             correction_guard=self._engine.risk,
         )
 
+    @property
+    def warp_backend(self) -> str:
+        """Backend selected for rendering after checking OpenCV capabilities."""
+        return self._engine.warp_backend
+
     def reset(self) -> None:
         """Reset every stateful stage at a stream boundary."""
         self._engine.reset()

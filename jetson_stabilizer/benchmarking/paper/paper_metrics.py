@@ -39,6 +39,7 @@ RESULT_FIELDS = [
     "temporal_registration_fraction_output",
     "spatial_registration_fraction",
     "stability_score",
+    "paper_style_stability_score",
     "input_stability_score",
     "reference_stability_score",
     "independent_hf_reduction_percent",
@@ -56,6 +57,7 @@ SUMMARY_METRICS = [
     "temporal_registration_fraction_output",
     "spatial_registration_fraction",
     "stability_score",
+    "paper_style_stability_score",
     "input_stability_score",
     "reference_stability_score",
     "independent_hf_reduction_percent",
@@ -238,6 +240,22 @@ def stability_score(path: Optional[np.ndarray]) -> float:
             [_fft_low_frequency_ratio(translation), _fft_low_frequency_ratio(rotation)]
         )
     )
+
+
+def paper_style_stability_score(path: Optional[np.ndarray]) -> float:
+    """LightStab-style S: low-frequency FFT energy, weaker motion component.
+
+    The published description does not specify its exact translation scalar;
+    this implementation uses the norm of the estimated x/y camera path.
+    """
+    if path is None or len(path) < 12:
+        return float("nan")
+    ratios = []
+    for signal in (np.linalg.norm(path[:, :2], axis=1), path[:, 2]):
+        energy = np.abs(np.fft.rfft(np.asarray(signal, dtype=np.float64))) ** 2
+        total = float(np.sum(energy[1:]))
+        ratios.append(1.0 if total <= 1e-24 else float(np.sum(energy[1:6]) / total))
+    return float(np.clip(min(ratios), 0.0, 1.0))
 
 
 def high_frequency_residual(
@@ -468,6 +486,7 @@ def evaluate_triplet(
         "temporal_registration_fraction_output": valid_output / max(len(temporal_output), 1),
         "spatial_registration_fraction": valid_spatial / max(len(spatial), 1),
         "stability_score": stability_score(output_path_values),
+        "paper_style_stability_score": paper_style_stability_score(output_path_values),
         "input_stability_score": stability_score(input_path_values),
         "reference_stability_score": stability_score(reference_path_values),
         "independent_hf_reduction_percent": float(reduction),
@@ -640,7 +659,7 @@ def main() -> None:
         with per_video.open(newline="", encoding="utf-8") as handle:
             existing = {
                 row["id"]: row for row in csv.DictReader(handle)
-                if row.get("status") == "ok"
+                if row.get("status") == "ok" and row.get("paper_style_stability_score")
             }
         if existing:
             print(f"Resuming with {len(existing)} successful videos", flush=True)

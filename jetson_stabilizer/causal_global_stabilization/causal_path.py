@@ -8,6 +8,7 @@ from typing import Tuple
 import numpy as np
 
 from ..config import StabilizerConfig
+from .quality_filter import AlphaBetaPose, WindowIntent
 from .transform_geometry import (
     IDENTITY_3,
     as_homogeneous,
@@ -35,6 +36,12 @@ class OneEuroTrajectory:
         self.intent_speed = np.zeros(4, dtype=np.float64)
         self.rotation_intent = 0.0
         self.initialized = False
+        self.window_intent = WindowIntent(self.config.intent_window_length)
+        self.predictor = AlphaBetaPose(
+            self.config.predictive_alpha,
+            self.config.predictive_beta,
+            self.config.predictive_intent_gain,
+        )
 
     @staticmethod
     def _alpha(cutoff: np.ndarray | float, dt: float) -> np.ndarray:
@@ -60,12 +67,15 @@ class OneEuroTrajectory:
             self.intent_velocity.fill(0.0)
             self.intent_speed.fill(0.0)
             self.initialized = True
+            if self.config.predictive_enabled:
+                self.predictor.update(pose, dt, confidence, np.zeros(4))
         else:
             normalization = np.array(
                 [self.diagonal, self.diagonal, pi, 0.10],
                 dtype=np.float64,
             )
             derivative = (pose - self.previous_pose) / max(dt, 1e-4) / normalization
+            window_intent = self.window_intent.update(derivative)
             derivative_alpha = self._alpha(self.config.derivative_cutoff_hz, dt)
             self.filtered_derivative = (
                 derivative_alpha * derivative
@@ -100,13 +110,36 @@ class OneEuroTrajectory:
                 ) * coherence
             else:
                 coherence = np.ones(4, dtype=np.float64)
+            if self.config.intent_window_enabled:
+                coherence = self.config.intent_coherence_min_multiplier + (
+                    1.0 - self.config.intent_coherence_min_multiplier
+                ) * window_intent
             effective_confidence = max(
                 self.config.confidence_floor,
                 min(1.0, confidence),
             )
-            cutoff = self.config.min_cutoff_hz + (
-                self.config.responsiveness
-                * np.abs(self.filtered_derivative)
+            base_cutoff = np.array([
+                self.config.x_min_cutoff_hz
+                or self.config.translation_min_cutoff_hz
+                or self.config.min_cutoff_hz,
+                self.config.y_min_cutoff_hz
+                or self.config.translation_min_cutoff_hz
+                or self.config.min_cutoff_hz,
+                self.config.rotation_min_cutoff_hz or self.config.min_cutoff_hz,
+                self.config.min_cutoff_hz,
+            ])
+            responsiveness = np.array([
+                self.config.x_responsiveness
+                or self.config.translation_responsiveness
+                or self.config.responsiveness,
+                self.config.y_responsiveness
+                or self.config.translation_responsiveness
+                or self.config.responsiveness,
+                self.config.rotation_responsiveness or self.config.responsiveness,
+                self.config.responsiveness,
+            ])
+            cutoff = base_cutoff + (
+                responsiveness * np.abs(self.filtered_derivative)
                 * coherence
                 * effective_confidence
             )
@@ -171,6 +204,12 @@ class OneEuroTrajectory:
                     translation_coherence = 1.0
                 translation_target = translation_magnitude * translation_coherence
                 target_intent = max(rotation_target, translation_target)
+                if self.config.intent_window_enabled:
+                    target_intent = float(max(
+                        window_intent[2] * min(1.0, abs(self.filtered_derivative[2]) * 30.0),
+                        max(window_intent[0], window_intent[1])
+                        * min(1.0, np.linalg.norm(self.filtered_derivative[:2])),
+                    ))
                 gate_cutoff = (
                     self.config.rotation_intent_cutoff_hz
                     if target_intent > self.rotation_intent
@@ -180,15 +219,18 @@ class OneEuroTrajectory:
                 self.rotation_intent += gate_alpha * (
                     target_intent - self.rotation_intent
                 )
-                intent_cutoff = self.config.min_cutoff_hz + self.rotation_intent * (
-                    self.config.rotation_intent_cutoff_hz
-                    - self.config.min_cutoff_hz
+                intent_cutoff = base_cutoff + self.rotation_intent * np.maximum(
+                    self.config.rotation_intent_cutoff_hz - base_cutoff, 0.0
                 )
                 cutoff = np.maximum(cutoff, intent_cutoff)
             pose_alpha = self._alpha(cutoff, dt)
             self.filtered_pose = (
                 pose_alpha * pose + (1.0 - pose_alpha) * self.filtered_pose
             )
+            if self.config.predictive_enabled:
+                self.filtered_pose = self.predictor.update(
+                    pose, dt, effective_confidence, window_intent
+                )
             self.previous_pose = pose.copy()
 
         smooth_path = matrix_from_centered_params(self.filtered_pose, self.frame_size)

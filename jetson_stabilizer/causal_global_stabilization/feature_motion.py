@@ -17,6 +17,7 @@ from .transform_geometry import (
     centered_params,
     matrix_from_centered_params,
 )
+from .quality_motion import fit_balanced_similarity
 
 
 @dataclass
@@ -64,6 +65,7 @@ class FeatureCorrespondences:
     fb_error: float = 0.0
     classical_tracks: int = 0
     learned_tracks: int = 0
+    confidence: Optional[np.ndarray] = None
 
     @property
     def count(self) -> int:
@@ -77,6 +79,19 @@ class GridMotionEstimator:
         self.config = config.motion
         self._hann: Optional[np.ndarray] = None
         self._hann_shape: Optional[Tuple[int, int]] = None
+        self._persistent_points: Optional[np.ndarray] = None
+        self._prior_matrix: Optional[np.ndarray] = None
+        self._prior_frame_size: Tuple[int, int] = (1, 1)
+        self._tracked_destination: Optional[np.ndarray] = None
+        self._fit_inlier_destination: Optional[np.ndarray] = None
+        self._zoom_votes = 0
+
+    def reset(self) -> None:
+        self._persistent_points = None
+        self._prior_matrix = None
+        self._tracked_destination = None
+        self._fit_inlier_destination = None
+        self._zoom_votes = 0
 
     def prepare(self, frame: np.ndarray) -> Tuple[np.ndarray, float]:
         height, width = frame.shape[:2]
@@ -101,13 +116,19 @@ class GridMotionEstimator:
         frame_size: Tuple[int, int],
     ) -> MotionEstimate:
         if previous.shape != current.shape:
+            self.reset()
             return MotionEstimate.identity("resolution-change")
         if self._is_scene_cut(previous, current):
+            self.reset()
             return MotionEstimate.identity("scene-cut", scene_cut=True)
 
         detection_start = perf_counter()
-        points = self._distributed_features(previous)
-        detection_ms = (perf_counter() - detection_start) * 1000.0
+        points = self._persistent_points if self._can_reuse(previous.shape) else None
+        if points is None:
+            points = self._distributed_features(previous)
+            detection_ms = (perf_counter() - detection_start) * 1000.0
+        else:
+            detection_ms = 0.0
 
         tracking_start = perf_counter()
         feature_estimate = self._estimate_features(
@@ -121,7 +142,31 @@ class GridMotionEstimator:
             perf_counter() - tracking_start
         ) * 1000.0
         if feature_estimate.accepted:
+            self._prior_matrix = feature_estimate.matrix.copy()
+            self._prior_frame_size = frame_size
+            self._persistent_points = (
+                self._tracked_destination
+                if self.config.persist_features else None
+            )
             return feature_estimate
+        self._persistent_points = None
+        if self.config.prior_seeded_retry and self._prior_matrix is not None:
+            retry_start = perf_counter()
+            retry_points = self._distributed_features(previous)
+            retry_detection_ms = (perf_counter() - retry_start) * 1000.0
+            retry = self._estimate_features(previous, current, retry_points, frame_size)
+            retry.feature_detection_ms += detection_ms + retry_detection_ms
+            retry.feature_tracking_ms += feature_estimate.feature_tracking_ms
+            retry.model_fit_ms += feature_estimate.model_fit_ms
+            retry.tracking_model_ms += feature_estimate.tracking_model_ms
+            if retry.accepted:
+                retry.method = "prior-retry"
+                self._prior_matrix = retry.matrix.copy()
+                self._prior_frame_size = frame_size
+                self._persistent_points = self._tracked_destination if self.config.persist_features else None
+                return retry
+            feature_estimate = retry
+        self._prior_matrix = None
         if self.config.phase_fallback:
             phase_estimate = self._timed_phase(previous, current, frame_size)
             if phase_estimate.accepted:
@@ -133,7 +178,7 @@ class GridMotionEstimator:
                     feature_estimate.reprojection_error
                 )
                 phase_estimate.fb_error = feature_estimate.fb_error
-                phase_estimate.feature_detection_ms = detection_ms
+                phase_estimate.feature_detection_ms = feature_estimate.feature_detection_ms
                 phase_estimate.feature_tracking_ms = (
                     feature_estimate.feature_tracking_ms
                 )
@@ -156,6 +201,19 @@ class GridMotionEstimator:
             feature_estimate.phase_response = phase_estimate.phase_response
             feature_estimate.phase_ms = phase_estimate.phase_ms
         return feature_estimate
+
+    def _can_reuse(self, shape: Tuple[int, int]) -> bool:
+        points = self._persistent_points
+        return bool(
+            self.config.persist_features
+            and points is not None
+            and len(points) >= max(
+                self.config.min_tracks,
+                round(self.config.max_features * self.config.persistence_min_fraction),
+            )
+            and self._coverage(points.reshape(-1, 2), shape)
+            >= self.config.persistence_min_coverage
+        )
 
     def _timed_phase(
         self,
@@ -228,6 +286,7 @@ class GridMotionEstimator:
         )
         tracking_ms = (perf_counter() - tracking_start) * 1000.0
         if correspondences is None:
+            self._tracked_destination = None
             failure.feature_tracking_ms = tracking_ms
             failure.tracking_model_ms = tracking_ms
             return failure
@@ -242,6 +301,10 @@ class GridMotionEstimator:
         estimate.model_fit_ms = (perf_counter() - model_start) * 1000.0
         estimate.tracking_model_ms = (
             estimate.feature_tracking_ms + estimate.model_fit_ms
+        )
+        self._tracked_destination = (
+            self._fit_inlier_destination
+            if estimate.accepted else None
         )
         return estimate
 
@@ -262,11 +325,24 @@ class GridMotionEstimator:
             estimate.classical_tracks = estimate.tracks
             return None, estimate
 
+        initial_points = None
+        flags = 0
+        if cfg.motion_prior_lk and self._prior_matrix is not None:
+            small_height, small_width = previous.shape
+            full_width = max(self._prior_frame_size[0], 1)
+            full_height = max(self._prior_frame_size[1], 1)
+            to_small = np.diag([small_width / full_width, small_height / full_height, 1.0])
+            small_prior = to_small @ self._prior_matrix @ np.linalg.inv(to_small)
+            initial_points = cv2.perspectiveTransform(
+                previous_points.astype(np.float32), small_prior.astype(np.float32)
+            )
+            flags = cv2.OPTFLOW_USE_INITIAL_FLOW
         current_points, status, _ = cv2.calcOpticalFlowPyrLK(
             previous,
             current,
             previous_points,
-            None,
+            initial_points,
+            flags=flags,
             winSize=(cfg.lk_window, cfg.lk_window),
             maxLevel=cfg.lk_levels,
             criteria=(
@@ -279,6 +355,7 @@ class GridMotionEstimator:
             return None, MotionEstimate.identity("lk-failed")
         good = status.ravel().astype(bool)
         fb_mean = 0.0
+        fb_errors = np.zeros(len(previous_points), dtype=np.float32)
 
         if cfg.fb_check:
             back_points, back_status, _ = cv2.calcOpticalFlowPyrLK(
@@ -321,6 +398,7 @@ class GridMotionEstimator:
                 destination=destination,
                 fb_error=fb_mean,
                 classical_tracks=tracks,
+                confidence=np.exp(-fb_errors[good] / max(cfg.fb_max_error, 1e-6)),
             ),
             MotionEstimate.identity("tracked"),
         )
@@ -346,15 +424,27 @@ class GridMotionEstimator:
             estimate.fb_error = fb_mean
             return estimate
 
-        small_matrix, inlier_mask = cv2.estimateAffinePartial2D(
-            source,
-            destination,
-            method=cv2.RANSAC,
-            ransacReprojThreshold=cfg.ransac_threshold,
-            maxIters=cfg.ransac_iterations,
-            confidence=0.995,
-            refineIters=10,
-        )
+        if cfg.balanced_ransac:
+            prior = None
+            if self._prior_matrix is not None:
+                h, w = estimation_shape
+                fw, fh = self._prior_frame_size
+                to_small = np.diag([w / max(fw, 1), h / max(fh, 1), 1.0])
+                prior = (to_small @ self._prior_matrix @ np.linalg.inv(to_small))[:2]
+            fitted = fit_balanced_similarity(
+                source, destination, estimation_shape,
+                rows=cfg.grid_rows, columns=cfg.grid_cols,
+                threshold=cfg.ransac_threshold, iterations=cfg.ransac_iterations,
+                confidence=correspondences.confidence, prior=prior,
+                prior_weight=cfg.balanced_prior_weight,
+            )
+            small_matrix, inlier_mask = (fitted.matrix, fitted.inliers) if fitted else (None, None)
+        else:
+            small_matrix, inlier_mask = cv2.estimateAffinePartial2D(
+                source, destination, method=cv2.RANSAC,
+                ransacReprojThreshold=cfg.ransac_threshold,
+                maxIters=cfg.ransac_iterations, confidence=0.995, refineIters=10,
+            )
         if small_matrix is None or inlier_mask is None:
             estimate = MotionEstimate.identity("ransac-failed")
             estimate.tracks = tracks
@@ -364,6 +454,9 @@ class GridMotionEstimator:
             return estimate
 
         inlier_good = inlier_mask.ravel().astype(bool)
+        self._fit_inlier_destination = (
+            destination[inlier_good].reshape(-1, 1, 2).copy()
+        )
         inliers = int(np.count_nonzero(inlier_good))
         ratio = inliers / max(tracks, 1)
         coverage = self._coverage(source[inlier_good], estimation_shape)
@@ -419,7 +512,9 @@ class GridMotionEstimator:
             + 0.20 * error_score
         )
 
-        if not cfg.estimate_scale:
+        if cfg.zoom_detection:
+            self._zoom_votes = self._zoom_votes + 1 if scale_change >= cfg.zoom_detection_threshold and plausible and quality_ok else 0
+        if not cfg.estimate_scale and not (cfg.zoom_detection and self._zoom_votes >= cfg.zoom_confirm_frames):
             params[3] = 0.0
             full_matrix = matrix_from_centered_params(params, frame_size)
 

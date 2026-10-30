@@ -1,0 +1,8 @@
+# Experimental: smooth rotation allocation while keeping the fixed jetson crop.
+profile: jetson
+crop:
+  smooth_rotation_fraction: true
+  rotation_priority_min_degrees: 0.1
+  rotation_fraction_fall_step: 0.08
+  rotation_fraction_rise_step: 0.08
+  rotation_fraction_max_bonus: 0.20
