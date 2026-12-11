@@ -1,0 +1,14 @@
+# Declared 2026-12-08 before running. Descriptive benchmark table, NO default
+# change: NUS 143 (exposed in August mesh test and 2026-12-01 guard tests).
+# Arms (paper renderer, guard on, results/ranking_20261201/current_config.yaml):
+#   current        reused from results/combo_20261202/nus/current (identical
+#                  config and code path)
+#   cand_L0        window sigma 10, past 30, L0, intent coherence hard (0.05)
+#   cand_L3        same, lookahead 3 (opt-in profile lookahead_100ms)
+#   cand_L0_free   cand_L0 with crop.min_zoom=1.0, constrain_correction=false,
+#                  border_mode=constant (black border)
+# Report: HF %, valid coverage, paired delta vs current with clip bootstrap 95%
+# CI (10,000, seed 20261130), overall and per NUS category.
+# Amendment 2026-12-08, before any NUS result of this test: add libvidstab
+# (jetson_stabilizer/benchmarking/paper/run_vidstab_baseline.py, two-pass,
+# offline, black border) as a report-only external row.

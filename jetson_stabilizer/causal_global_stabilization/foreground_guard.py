@@ -67,6 +67,8 @@ class ForegroundGuardedEstimator(GridMotionEstimator):
 
     def _distributed_features(self, gray: np.ndarray) -> Optional[np.ndarray]:
         cfg = self.config
+        if cfg.backend == "dis":
+            return self._dense_grid_points(gray)
         candidates = cv2.goodFeaturesToTrack(
             gray,
             maxCorners=max(cfg.max_features * 3, cfg.max_features),
@@ -248,11 +250,11 @@ class ForegroundGuardedEstimator(GridMotionEstimator):
         method: str,
         phase_response: float,
     ) -> MotionEstimate:
+        hold_path = self.guard.rejection_mode != "reset" or (
+            method == "foreground-ambiguous" and self.guard.hold_ambiguous_motion
+        )
         rejected = self._copy_feature_telemetry(
-            # Reuse the engine's hard-reset path instead of its missing-motion
-            # predictor. Otherwise one bad foreground step can be extrapolated
-            # for several frames after the guard begins rejecting it.
-            MotionEstimate.identity(method, scene_cut=True),
+            MotionEstimate.identity(method, scene_cut=not hold_path),
             source,
         )
         rejected.phase_response = phase_response
@@ -268,6 +270,8 @@ class ForegroundGuardedEstimator(GridMotionEstimator):
         self.last_support = SpatialSupport(0, 0, 0, 1.0)
         self.last_tile_consensus = TileConsensus(0, 0, 0, 0, 0)
         estimate = super().estimate(previous, current, frame_size)
+        if not self.guard.guard_decisions:
+            return estimate
         if not estimate.accepted or estimate.method not in {"features", "hybrid", "prior-retry"}:
             return estimate
 
@@ -279,10 +283,13 @@ class ForegroundGuardedEstimator(GridMotionEstimator):
         if feature_motion < self.guard.minimum_guarded_motion_px:
             return estimate
 
+        model = estimate.matrix
+        if self.guard.consensus_model == "fitted" and estimate.fitted_matrix is not None:
+            model = estimate.fitted_matrix
         consensus = self._tile_consensus(
             previous,
             current,
-            estimate.matrix,
+            model,
             frame_size,
         )
         self.last_tile_consensus = consensus

@@ -1,0 +1,27 @@
+# Freeze this protocol before rendering. One existing candidate; no parameter sweep.
+hypothesis: >-
+  The existing confidence-adaptive constant-velocity Kalman filter can reduce
+  rendered QuickRotation shake with the 1.08 crop and foreground guard held fixed,
+  without materially degrading ordinary camera movement. Heavy-tailed residuals
+  in the saved noise audit make this an uncertain hypothesis, not an assumed improvement.
+clips: [QuickRotation/27, QuickRotation/28, Regular/0, Crowd/0, Zooming/0]
+overrides: [smoothing.adaptive_kalman_enabled=true]
+reported_metrics:
+  - independent_hf_reduction_percent
+  - translation_hf_reduction_percent
+  - rotation_hf_reduction_percent
+  - fov_normalized_hf_reduction_percent
+  - output_motion_shock_p95_px
+  - distortion_score_min
+  - tile_correlation_mean
+  - retained_source_area_mean
+gates:
+  # Engineering screening thresholds; not literature standards or significance tests.
+  quickrotation_mean_hf_gain_points: 2.0
+  control_mean_hf_loss_points: 2.0
+  per_clip_hf_loss_points: 5.0
+  distortion_loss: 0.005
+  correlation_loss: 0.005
+  retained_source_area_loss: 0.005
+  minimum_registration_fraction: 0.95
+  minimum_internal_valid_ratio: 0.999

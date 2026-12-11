@@ -61,3 +61,55 @@ class AlphaBetaPose:
         self.pose = predicted + gain * residual
         self.velocity += velocity_gain * residual / interval
         return self.pose.copy()
+
+
+class AdaptiveKalmanPose:
+    """Four independent causal constant-velocity filters in normalized pose units.
+
+    The acceleration prior is Gaussian; measurement variance grows when the
+    motion estimator reports low confidence. Consistent motion raises process
+    variance so intentional pans and turns can pass through faster.
+    """
+
+    def __init__(self, process_std: np.ndarray, measurement_std: np.ndarray,
+                 turn_gain: float):
+        self.process_std = np.asarray(process_std, dtype=np.float64)
+        self.measurement_std = np.asarray(measurement_std, dtype=np.float64)
+        self.turn_gain = float(turn_gain)
+        self.reset()
+
+    def reset(self) -> None:
+        self.state = np.zeros((4, 2), dtype=np.float64)
+        self.covariance = np.zeros((4, 2, 2), dtype=np.float64)
+        self.initialized = False
+
+    def update(self, measurement: np.ndarray, dt: float, confidence: float,
+               intent: np.ndarray) -> np.ndarray:
+        observed = np.asarray(measurement, dtype=np.float64)
+        if not np.all(np.isfinite(observed)):
+            return self.state[:, 0].copy()
+        interval = float(np.clip(dt, 1e-4, 0.2))
+        if not self.initialized:
+            self.state[:, 0] = observed
+            self.covariance[:, 0, 0] = self.measurement_std**2
+            self.covariance[:, 1, 1] = (self.process_std * interval)**2
+            self.initialized = True
+            return observed.copy()
+        intent = np.clip(np.asarray(intent, dtype=np.float64), 0.0, 1.0)
+        acceleration_variance = (self.process_std * (1.0 + self.turn_gain * intent))**2
+        transition = np.array([[1.0, interval], [0.0, 1.0]])
+        drive = np.array([0.5 * interval**2, interval])
+        self.state = self.state @ transition.T
+        self.covariance = (
+            transition @ self.covariance @ transition.T
+            + acceleration_variance[:, None, None] * np.outer(drive, drive)
+        )
+        trust = float(np.clip(confidence, 0.05, 1.0))
+        measurement_variance = (self.measurement_std / trust)**2
+        innovation = observed - self.state[:, 0]
+        denominator = self.covariance[:, 0, 0] + measurement_variance
+        gain = self.covariance[:, :, 0] / denominator[:, None]
+        self.state += gain * innovation[:, None]
+        self.covariance -= gain[:, :, None] * self.covariance[:, 0, :][:, None, :]
+        self.covariance = 0.5 * (self.covariance + self.covariance.transpose(0, 2, 1))
+        return self.state[:, 0].copy()

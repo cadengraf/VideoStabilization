@@ -93,6 +93,14 @@ class StabilizationPipeline:
         self,
         frame: np.ndarray,
         dt: Optional[float] = None,
-    ) -> StabilizationResult:
-        """Process one frame through every stage in causal order."""
+    ) -> Optional[StabilizationResult]:
+        """Process one frame through every stage in causal order.
+
+        None while a smoothing lookahead buffer fills (smoothing.mode=window,
+        window_lookahead_frames > 0); flush() returns the held frames.
+        """
         return self._engine.process(frame, dt)
+
+    def flush(self) -> list:
+        """Return frames still held by a lookahead buffer, in order."""
+        return self._engine.flush()

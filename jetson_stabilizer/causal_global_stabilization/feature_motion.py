@@ -44,6 +44,9 @@ class MotionEstimate:
     classical_tracks: int = 0
     learned_tracks: int = 0
     learned_used: bool = False
+    # Model as fitted, before scale is dropped for correction. Image evidence
+    # (the foreground guard's tile votes) should be checked against this.
+    fitted_matrix: Optional[np.ndarray] = None
 
     @classmethod
     def identity(cls, method: str, scene_cut: bool = False) -> "MotionEstimate":
@@ -85,6 +88,16 @@ class GridMotionEstimator:
         self._tracked_destination: Optional[np.ndarray] = None
         self._fit_inlier_destination: Optional[np.ndarray] = None
         self._zoom_votes = 0
+        self._dense_flow = None
+        self._dense_grid: Optional[np.ndarray] = None
+        self._dense_grid_shape: Optional[Tuple[int, int]] = None
+        if self.config.backend == "dis":
+            preset = {
+                "ultrafast": cv2.DISOPTICAL_FLOW_PRESET_ULTRAFAST,
+                "fast": cv2.DISOPTICAL_FLOW_PRESET_FAST,
+                "medium": cv2.DISOPTICAL_FLOW_PRESET_MEDIUM,
+            }[self.config.dense_preset]
+            self._dense_flow = cv2.DISOpticalFlow_create(preset)
 
     def reset(self) -> None:
         self._persistent_points = None
@@ -229,18 +242,70 @@ class GridMotionEstimator:
 
     def _feature_mask(self, gray: np.ndarray) -> Optional[np.ndarray]:
         fraction = self.config.center_ignore_fraction
-        if fraction <= 0:
+        bottom = self.config.bottom_ignore_fraction
+        if fraction <= 0 and bottom <= 0:
             return None
         height, width = gray.shape
-        ignore_width = round(width * fraction)
-        ignore_height = round(height * fraction)
-        left = (width - ignore_width) // 2
-        top = (height - ignore_height) // 2
         mask = np.full_like(gray, 255)
-        mask[top : top + ignore_height, left : left + ignore_width] = 0
+        if fraction > 0:
+            ignore_width = round(width * fraction)
+            ignore_height = round(height * fraction)
+            left = (width - ignore_width) // 2
+            top = (height - ignore_height) // 2
+            mask[top : top + ignore_height, left : left + ignore_width] = 0
+        if bottom > 0:
+            # Near ground and foreground subjects usually occupy the bottom of
+            # handheld footage; detect new features only above this band.
+            mask[height - round(height * bottom) :] = 0
         return mask
 
+    def _dense_grid_points(self, gray: np.ndarray) -> np.ndarray:
+        """Regular sample grid (Nx1x2 float32) for the dense-flow backend."""
+        height, width = gray.shape[:2]
+        if self._dense_grid is None or self._dense_grid_shape != (height, width):
+            step = self.config.dense_grid_step
+            ys, xs = np.mgrid[step // 2:height:step, step // 2:width:step]
+            points = np.stack([xs.ravel(), ys.ravel()], 1).astype(np.float32)
+            mask = self._feature_mask(gray)
+            if mask is not None:
+                keep = mask[points[:, 1].astype(int), points[:, 0].astype(int)] > 0
+                points = points[keep]
+            self._dense_grid = points.reshape(-1, 1, 2)
+            self._dense_grid_shape = (height, width)
+        return self._dense_grid
+
+    def _track_dense(
+        self,
+        previous: np.ndarray,
+        current: np.ndarray,
+        previous_points: Optional[np.ndarray],
+    ) -> tuple[Optional[FeatureCorrespondences], MotionEstimate]:
+        """Correspondences from DIS dense flow sampled at the grid points."""
+        if previous_points is None or len(previous_points) < self.config.min_tracks:
+            estimate = MotionEstimate.identity("insufficient-features")
+            estimate.tracks = 0 if previous_points is None else len(previous_points)
+            return None, estimate
+        flow = self._dense_flow.calc(previous, current, None)
+        source = previous_points.reshape(-1, 2)
+        xs = np.clip(np.rint(source[:, 0]).astype(int), 0, flow.shape[1] - 1)
+        ys = np.clip(np.rint(source[:, 1]).astype(int), 0, flow.shape[0] - 1)
+        destination = source + flow[ys, xs]
+        finite = np.isfinite(destination).all(axis=1)
+        source, destination = source[finite], destination[finite].astype(np.float32)
+        tracks = int(len(source))
+        return (
+            FeatureCorrespondences(
+                source=source,
+                destination=destination,
+                classical_tracks=tracks,
+                confidence=np.ones(tracks, dtype=np.float32),
+            ),
+            MotionEstimate.identity("tracked"),
+        )
+
     def _distributed_features(self, gray: np.ndarray) -> Optional[np.ndarray]:
+        if self.config.backend == "dis":
+            return self._dense_grid_points(gray)
         cfg = self.config
         candidates = cv2.goodFeaturesToTrack(
             gray,
@@ -317,6 +382,8 @@ class GridMotionEstimator:
         allow_partial: bool = False,
     ) -> tuple[Optional[FeatureCorrespondences], MotionEstimate]:
         """Track classical points without fitting a camera-motion model."""
+        if self.config.backend == "dis":
+            return self._track_dense(previous, current, previous_points)
         cfg = self.config
         minimum_input_tracks = 2 if allow_partial else cfg.min_tracks
         if previous_points is None or len(previous_points) < minimum_input_tracks:
@@ -514,6 +581,7 @@ class GridMotionEstimator:
 
         if cfg.zoom_detection:
             self._zoom_votes = self._zoom_votes + 1 if scale_change >= cfg.zoom_detection_threshold and plausible and quality_ok else 0
+        fitted_matrix = full_matrix.copy()
         if not cfg.estimate_scale and not (cfg.zoom_detection and self._zoom_votes >= cfg.zoom_confirm_frames):
             params[3] = 0.0
             full_matrix = matrix_from_centered_params(params, frame_size)
@@ -531,6 +599,7 @@ class GridMotionEstimator:
             coverage=float(coverage),
             reprojection_error=reprojection,
             fb_error=fb_mean,
+            fitted_matrix=fitted_matrix if plausible and quality_ok else None,
         )
 
     def _coverage(self, points: np.ndarray, shape: Tuple[int, int]) -> float:

@@ -61,10 +61,21 @@ class MotionConfig:
     max_scale_change: float = 0.06
     estimate_scale: bool = False
     center_ignore_fraction: float = 0.0
+    # Fraction of frame height at the bottom where new features are not detected.
+    bottom_ignore_fraction: float = 0.0
     phase_fallback: bool = True
     phase_min_response: float = 0.16
     scene_cut_histogram_correlation: float = 0.08
     scene_cut_mean_difference: float = 55.0
+    # Correspondence source. "features": sparse corners tracked with pyramidal
+    # LK (default). "dis": OpenCV DIS dense optical flow sampled on a regular
+    # grid every dense_grid_step estimate pixels; everything after the
+    # correspondences (RANSAC fit, quality gates, phase fallback, guard) is
+    # shared. Selected on development data by
+    # configs/dev_learned_motion_jetson.yaml.
+    backend: str = "features"
+    dense_preset: str = "ultrafast"
+    dense_grid_step: int = 8
 
 
 @dataclass
@@ -84,6 +95,14 @@ class SmoothingConfig:
     predictive_alpha: float = 0.45
     predictive_beta: float = 0.04
     predictive_intent_gain: float = 0.20
+    adaptive_kalman_enabled: bool = False
+    kalman_translation_process_std: float = 0.50
+    kalman_rotation_process_std: float = 0.35
+    kalman_scale_process_std: float = 0.25
+    kalman_translation_measurement_std: float = 0.002
+    kalman_rotation_measurement_std: float = 0.003
+    kalman_scale_measurement_std: float = 0.004
+    kalman_turn_process_gain: float = 3.0
     intent_window_enabled: bool = False
     intent_window_length: int = 5
     confidence_floor: float = 0.35
@@ -103,6 +122,20 @@ class SmoothingConfig:
     intent_speed_cutoff_hz: float = 2.5
     intent_coherence_floor: float = 0.55
     intent_coherence_min_multiplier: float = 0.5
+    # "one-euro" (default) filters the path causally. "window" replaces the
+    # filtered pose with a Gaussian average of the raw path over
+    # window_past_frames past and window_lookahead_frames future frames; with
+    # lookahead L the output is delayed by L frames (StabilizationPipeline
+    # returns None while filling and flush() emits the tail). The one-euro
+    # state still runs so rotation_intent feeds the risk controller.
+    # window_intent_adaptive narrows sigma during turns the way one-euro raises
+    # its cutoff (towards rotation_intent_cutoff_hz).
+    # configs/dev_engine_window_smoother.yaml
+    mode: str = "one-euro"
+    window_sigma_frames: float = 10.0
+    window_past_frames: int = 30
+    window_lookahead_frames: int = 0
+    window_intent_adaptive: bool = False
 
 
 @dataclass
@@ -172,6 +205,24 @@ class ForegroundConfig:
     """Live-only background consensus; paper rendering can disable this stage."""
 
     enabled: bool = True
+    # False keeps the guard estimator's round-robin feature selection but skips
+    # its rejections. It lowered HF on NUS Running and NUS Crowd
+    # (configs/guard_rejection_mode.yaml), so the default stays on.
+    guard_decisions: bool = True
+    hold_ambiguous_motion: bool = False
+    # What a guard rejection does to the camera path. "reset" (before
+    # 2026-12-01) restarts it like a scene cut; "hold" keeps it with a zero
+    # step; "predict" treats the rejection like a tracking failure (decayed
+    # constant-velocity step, reset only after smoothing.reset_after_failures
+    # in a row). predict passed the NUS held-out test
+    # (configs/guard_rejection_mode.yaml).
+    rejection_mode: str = "predict"
+    # Model the tile votes are checked against. "applied" is the step used for
+    # correction (scale dropped unless motion.estimate_scale); "fitted" is the
+    # similarity as estimated, so a real zoom is not mistaken for foreground.
+    # fitted gained +8 HF on MotionStab Zooming but had no detectable effect on
+    # NUS held-out (configs/guard_consensus_model.yaml), so applied stays default.
+    consensus_model: str = "applied"
     minimum_cells: int = 5
     minimum_rows: int = 2
     minimum_columns: int = 3
@@ -305,10 +356,18 @@ def validate_config(config: StabilizerConfig) -> None:
         raise ValueError("Invalid balanced RANSAC or zoom-detection setting")
     if motion.ransac_iterations < 1:
         raise ValueError("motion.ransac_iterations must be positive")
+    if motion.backend not in {"features", "dis"}:
+        raise ValueError("motion.backend must be 'features' or 'dis'")
+    if motion.dense_preset not in {"ultrafast", "fast", "medium"}:
+        raise ValueError("motion.dense_preset must be ultrafast, fast, or medium")
+    if motion.dense_grid_step < 2:
+        raise ValueError("motion.dense_grid_step must be at least 2")
     if motion.grid_rows < 1 or motion.grid_cols < 1:
         raise ValueError("Feature grid dimensions must be positive")
     if not 0.0 <= motion.center_ignore_fraction < 0.95:
         raise ValueError("motion.center_ignore_fraction must be in [0, 0.95)")
+    if not 0.0 <= motion.bottom_ignore_fraction <= 0.5:
+        raise ValueError("motion.bottom_ignore_fraction must be in [0, 0.5]")
     if not 0.0 < motion.persistence_min_fraction <= 1.0:
         raise ValueError("motion.persistence_min_fraction must be in (0, 1]")
     if not 0.0 <= motion.persistence_min_coverage <= 1.0:
@@ -332,8 +391,25 @@ def validate_config(config: StabilizerConfig) -> None:
         raise ValueError("Invalid predictive filter gain")
     if smoothing.predictive_intent_gain < 0 or smoothing.intent_window_length < 3:
         raise ValueError("Invalid predictive intent setting")
+    if smoothing.adaptive_kalman_enabled and smoothing.predictive_enabled:
+        raise ValueError("Select either adaptive Kalman or predictive alpha-beta smoothing")
+    for key in (
+        "kalman_translation_process_std", "kalman_rotation_process_std",
+        "kalman_scale_process_std", "kalman_translation_measurement_std",
+        "kalman_rotation_measurement_std", "kalman_scale_measurement_std",
+    ):
+        if getattr(smoothing, key) <= 0:
+            raise ValueError(f"smoothing.{key} must be positive")
+    if smoothing.kalman_turn_process_gain < 0:
+        raise ValueError("smoothing.kalman_turn_process_gain must be nonnegative")
     if not 0.0 <= smoothing.prediction_decay <= 1.0:
         raise ValueError("smoothing.prediction_decay must be in [0, 1]")
+    if smoothing.mode not in {"one-euro", "window"}:
+        raise ValueError("smoothing.mode must be one-euro or window")
+    if smoothing.window_sigma_frames <= 0:
+        raise ValueError("smoothing.window_sigma_frames must be positive")
+    if smoothing.window_past_frames < 0 or not 0 <= smoothing.window_lookahead_frames <= 30:
+        raise ValueError("smoothing window frames must be >= 0 and lookahead <= 30")
     if smoothing.rotation_intent_start_dps < 0:
         raise ValueError("smoothing.rotation_intent_start_dps must be nonnegative")
     if smoothing.rotation_intent_full_dps <= smoothing.rotation_intent_start_dps:
@@ -466,6 +542,10 @@ def validate_config(config: StabilizerConfig) -> None:
         raise ValueError("foreground tile vote thresholds must be positive")
     if not 0 <= foreground.strong_consensus_ratio <= 1 or not 0 <= foreground.strong_consensus_coverage <= 1:
         raise ValueError("foreground strong-consensus thresholds must be in [0, 1]")
+    if foreground.consensus_model not in {"applied", "fitted"}:
+        raise ValueError("foreground.consensus_model must be applied or fitted")
+    if foreground.rejection_mode not in {"reset", "hold", "predict"}:
+        raise ValueError("foreground.rejection_mode must be reset, hold or predict")
     if foreground.strong_consensus_max_error <= 0:
         raise ValueError("foreground strong-consensus error must be positive")
     if runtime.interpolation not in {"linear", "lanczos"}:

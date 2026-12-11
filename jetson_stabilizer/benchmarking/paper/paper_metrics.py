@@ -43,10 +43,23 @@ RESULT_FIELDS = [
     "input_stability_score",
     "reference_stability_score",
     "independent_hf_reduction_percent",
+    "input_hf_rms",
+    "output_hf_rms",
+    "fov_normalized_output_hf_rms",
+    "fov_normalized_hf_reduction_percent",
     "translation_hf_reduction_percent",
     "rotation_hf_reduction_percent",
+    "input_motion_shock_p95_px",
+    "output_motion_shock_p95_px",
+    "fov_normalized_output_motion_shock_p95_px",
+    "motion_shock_reduction_percent",
+    "fov_normalized_motion_shock_reduction_percent",
     "fov_ratio_mean",
     "fov_ratio_p05",
+    "valid_output_coverage_mean",
+    "valid_output_coverage_p05",
+    "retained_source_area_mean",
+    "retained_source_area_p05",
     "distortion_score_min",
     "distortion_score_p05",
     "tile_correlation_mean",
@@ -61,10 +74,23 @@ SUMMARY_METRICS = [
     "input_stability_score",
     "reference_stability_score",
     "independent_hf_reduction_percent",
+    "input_hf_rms",
+    "output_hf_rms",
+    "fov_normalized_output_hf_rms",
+    "fov_normalized_hf_reduction_percent",
     "translation_hf_reduction_percent",
     "rotation_hf_reduction_percent",
+    "input_motion_shock_p95_px",
+    "output_motion_shock_p95_px",
+    "fov_normalized_output_motion_shock_p95_px",
+    "motion_shock_reduction_percent",
+    "fov_normalized_motion_shock_reduction_percent",
     "fov_ratio_mean",
     "fov_ratio_p05",
+    "valid_output_coverage_mean",
+    "valid_output_coverage_p05",
+    "retained_source_area_mean",
+    "retained_source_area_p05",
     "distortion_score_min",
     "distortion_score_p05",
     "tile_correlation_mean",
@@ -119,13 +145,17 @@ class IndependentHomographyEstimator:
         to_small = np.diag([scale, scale, 1.0]).astype(np.float64)
         return gray, to_small
 
+    def describe(self, frame: np.ndarray):
+        gray, scale = self._prepare(frame)
+        points, descriptors = self.orb.detectAndCompute(gray, None)
+        return points, descriptors, scale
+
     def estimate(self, source: np.ndarray, destination: np.ndarray) -> Optional[Registration]:
-        source_gray, source_scale = self._prepare(source)
-        destination_gray, destination_scale = self._prepare(destination)
-        source_points, source_desc = self.orb.detectAndCompute(source_gray, None)
-        destination_points, destination_desc = self.orb.detectAndCompute(
-            destination_gray, None
-        )
+        return self.match(self.describe(source), self.describe(destination))
+
+    def match(self, source, destination) -> Optional[Registration]:
+        source_points, source_desc, source_scale = source
+        destination_points, destination_desc, destination_scale = destination
         if source_desc is None or destination_desc is None:
             return None
         pairs = self.matcher.knnMatch(source_desc, destination_desc, k=2)
@@ -216,6 +246,124 @@ def camera_path(registrations: list[Optional[Registration]], frame_size: tuple[i
     return np.vstack([np.zeros((1, 3)), np.cumsum(steps, axis=0)])
 
 
+def composed_similarity_path(registrations: list[Optional[Registration]],
+                             frame_size: tuple[int, int]) -> Optional[np.ndarray]:
+    """Compose local similarities derived from independent homographies."""
+    center = np.asarray(frame_size, dtype=float) / 2
+    diagonal = float(np.hypot(*frame_size))
+    steps = np.full((len(registrations), 4), np.nan)
+    for index, registration in enumerate(registrations):
+        if registration is None:
+            continue
+        h = registration.homography
+        mapped = h @ np.r_[center, 1.]
+        if abs(mapped[2]) < 1e-10:
+            continue
+        destination = mapped[:2] / mapped[2]
+        jacobian = (h[:2, :2] - np.outer(destination, h[2, :2])) / mapped[2]
+        # Orthogonal projection onto the matrices representing oriented
+        # similarities. Discard perspective and shear before chaining.
+        a = (jacobian[0, 0] + jacobian[1, 1]) / 2
+        b = (jacobian[1, 0] - jacobian[0, 1]) / 2
+        scale = np.hypot(a, b)
+        if np.linalg.det(jacobian) <= 0 or scale < 1e-10:
+            continue
+        steps[index] = [*(destination - center), np.arctan2(b, a), np.log(scale)]
+    steps = _fill_missing(steps)
+    if steps is None:
+        return None
+    point = np.zeros(2)
+    path = np.zeros((len(steps) + 1, 3))
+    for index, (x, y, angle, log_scale) in enumerate(steps, start=1):
+        cosine, sine = np.cos(angle), np.sin(angle)
+        linear = np.array([[cosine, -sine], [sine, cosine]]) * np.exp(log_scale)
+        point = linear @ point + [x, y]
+        path[index] = [*(point / diagonal), path[index - 1, 2] + angle]
+    return path
+
+
+def _similarity_steps(registrations: list[Optional[Registration]],
+                      frame_size: tuple[int, int]) -> np.ndarray:
+    """Per-step oriented similarity (dx, dy, angle, log scale) about the frame center."""
+    center = np.asarray(frame_size, dtype=float) / 2
+    steps = np.full((len(registrations), 4), np.nan)
+    for index, registration in enumerate(registrations):
+        if registration is None:
+            continue
+        h = registration.homography
+        mapped = h @ np.r_[center, 1.]
+        if abs(mapped[2]) < 1e-10:
+            continue
+        destination = mapped[:2] / mapped[2]
+        jacobian = (h[:2, :2] - np.outer(destination, h[2, :2])) / mapped[2]
+        a = (jacobian[0, 0] + jacobian[1, 1]) / 2
+        b = (jacobian[1, 0] - jacobian[0, 1]) / 2
+        scale = np.hypot(a, b)
+        if np.linalg.det(jacobian) <= 0 or scale < 1e-10:
+            continue
+        steps[index] = [*(destination - center), np.arctan2(b, a), np.log(scale)]
+    return steps
+
+
+def local_composed_path_metrics(registrations: list[Optional[Registration]],
+                                frame_size: tuple[int, int], fps: float) -> dict[str, float]:
+    """Frame-local composed-similarity jitter, free of the global path's lever arm.
+
+    ``composed_similarity_path`` expresses every pose in frame-0 pixels. After a
+    long pan or accumulated scale drift, small per-step rotation/scale estimates
+    move that far-away point by tens to thousands of pixels, so jitter depends on
+    where the clip started. Here each frame k is scored in its own coordinates:
+    the poses of the frames in its smoothing window (same Gaussian kernel and
+    reflected ends as ``high_frequency_residual``) and its two neighbours (shock)
+    are composed relative to frame k. Rotation coupling is kept; the lever arm is
+    bounded by the motion within half a second.
+    """
+    nan = {"hf": float("nan"), "translation_hf": float("nan"),
+           "rotation_hf": float("nan"), "shock_p95_px": float("nan")}
+    steps = _fill_missing(_similarity_steps(registrations, frame_size))
+    if steps is None or len(steps) + 1 < 12:
+        return nan
+    diagonal = float(np.hypot(*frame_size))
+    count = len(steps) + 1
+    poses = np.empty((count, 3, 3))
+    poses[0] = np.eye(3)
+    for index, (x, y, angle, log_scale) in enumerate(steps, start=1):
+        step = np.eye(3)
+        cosine, sine = np.cos(angle), np.sin(angle)
+        step[:2, :2] = np.array([[cosine, -sine], [sine, cosine]]) * np.exp(log_scale)
+        step[:2, 2] = [x, y]
+        poses[index] = step @ poses[index - 1]
+    inverses = np.linalg.inv(poses)
+    radius = max(2, round(max(fps, 1.0) * 0.5))
+    offsets = np.arange(-radius, radius + 1)
+    sigma = max(radius / 2.5, 1.0)
+    kernel = np.exp(-(offsets * offsets) / (2.0 * sigma * sigma))
+    kernel /= np.sum(kernel)
+
+    def reflect(index):
+        index = np.abs(index)
+        return np.where(index >= count, 2 * (count - 1) - index, index)
+
+    residual = np.empty((count, 3))
+    shocks = []
+    for k in range(count):
+        relative = poses[reflect(k + offsets)] @ inverses[k]
+        local = np.column_stack([relative[:, 0, 2] / diagonal, relative[:, 1, 2] / diagonal,
+                                 np.arctan2(relative[:, 1, 0], relative[:, 0, 0])])
+        residual[k] = -(kernel @ local)
+        if 0 < k < count - 1:
+            acceleration = local[radius + 1] + local[radius - 1]
+            shocks.append(float(np.linalg.norm([acceleration[0], acceleration[1],
+                                                0.5 * acceleration[2]]) * diagonal))
+    equivalent = np.column_stack([residual[:, :2], residual[:, 2] * 0.5])
+    return {
+        "hf": float(np.sqrt(np.mean(np.sum(equivalent * equivalent, axis=1)))),
+        "translation_hf": float(np.sqrt(np.mean(np.sum(residual[:, :2] ** 2, axis=1)))),
+        "rotation_hf": float(np.sqrt(np.mean((residual[:, 2] * 0.5) ** 2))),
+        "shock_p95_px": float(np.percentile(shocks, 95)),
+    }
+
+
 def _fft_low_frequency_ratio(signal: np.ndarray) -> float:
     """Ratio of FFT components 2--6 to all non-DC components."""
     if len(signal) < 12:
@@ -296,6 +444,18 @@ def high_frequency_path_rms(path: Optional[np.ndarray], fps: float) -> float:
     # Rotation is converted to an approximate normalized edge displacement.
     equivalent = np.column_stack([residual[:, :2], residual[:, 2] * 0.5])
     return float(np.sqrt(np.mean(np.sum(equivalent * equivalent, axis=1))))
+
+
+def motion_shock_p95_px(path: Optional[np.ndarray], frame_size: tuple[int, int]) -> float:
+    """P95 frame-to-frame path acceleration, with rotation in edge pixels."""
+    if path is None or len(path) < 3:
+        return float("nan")
+    acceleration = np.diff(path, n=2, axis=0)
+    diagonal = max(float(np.hypot(*frame_size)), 1.0)
+    edge_equivalent = np.column_stack(
+        [acceleration[:, :2], 0.5 * acceleration[:, 2]]
+    ) * diagonal
+    return float(np.percentile(np.linalg.norm(edge_equivalent, axis=1), 95))
 
 
 def fov_and_distortion(homography: np.ndarray) -> tuple[float, float]:
@@ -408,6 +568,8 @@ def evaluate_triplet(
     temporal_reference: list[Optional[Registration]] = []
     spatial: list[Optional[Registration]] = []
     fov_values: list[float] = []
+    valid_output_values: list[float] = []
+    retained_source_values: list[float] = []
     distortion_values: list[float] = []
     correlations: list[float] = []
     previous_input = previous_output = previous_reference = None
@@ -439,6 +601,17 @@ def evaluate_triplet(
                     fov, distortion = fov_and_distortion(registration.homography)
                     fov_values.append(fov)
                     distortion_values.append(distortion)
+                    try:
+                        valid_output, retained_source = geometric_coverage(
+                            registration.homography,
+                            input_size,
+                            (output_frame.shape[1], output_frame.shape[0]),
+                        )
+                        if np.isfinite(valid_output) and np.isfinite(retained_source):
+                            valid_output_values.append(valid_output)
+                            retained_source_values.append(retained_source)
+                    except (cv2.error, np.linalg.LinAlgError, ValueError):
+                        pass
                     correlations.append(
                         tile_correlation(
                             input_frame,
@@ -465,6 +638,21 @@ def evaluate_triplet(
     reference_path_values = camera_path(temporal_reference, input_size)
     input_hf = high_frequency_path_rms(input_path_values, fps)
     output_hf = high_frequency_path_rms(output_path_values, fps)
+    # Pure zoom changes measured translation in output pixels. Express it in
+    # approximate source-image coordinates as a separate diagnostic. The median
+    # spatial FOV is appropriate for fixed-zoom variants; it is not an exact
+    # correction for time-varying zoom or perspective.
+    median_fov = float(np.nanmedian(fov_values)) if fov_values else float("nan")
+    source_scaled_output_path = None
+    if output_path_values is not None and np.isfinite(median_fov):
+        source_scaled_output_path = output_path_values.copy()
+        source_scaled_output_path[:, :2] *= median_fov
+    source_scaled_output_hf = high_frequency_path_rms(source_scaled_output_path, fps)
+    input_shock = motion_shock_p95_px(input_path_values, input_size)
+    output_shock = motion_shock_p95_px(output_path_values, input_size)
+    source_scaled_output_shock = motion_shock_p95_px(
+        source_scaled_output_path, input_size
+    )
     input_translation_hf, input_rotation_hf = high_frequency_path_components(
         input_path_values, fps
     )
@@ -490,14 +678,33 @@ def evaluate_triplet(
         "input_stability_score": stability_score(input_path_values),
         "reference_stability_score": stability_score(reference_path_values),
         "independent_hf_reduction_percent": float(reduction),
+        "input_hf_rms": float(input_hf),
+        "output_hf_rms": float(output_hf),
+        "fov_normalized_output_hf_rms": float(source_scaled_output_hf),
+        "fov_normalized_hf_reduction_percent": float(
+            100.0 * (1.0 - source_scaled_output_hf / max(input_hf, 1e-12))
+        ),
         "translation_hf_reduction_percent": float(
             100.0 * (1.0 - output_translation_hf / max(input_translation_hf, 1e-12))
         ),
         "rotation_hf_reduction_percent": float(
             100.0 * (1.0 - output_rotation_hf / max(input_rotation_hf, 1e-12))
         ),
+        "input_motion_shock_p95_px": float(input_shock),
+        "output_motion_shock_p95_px": float(output_shock),
+        "fov_normalized_output_motion_shock_p95_px": float(source_scaled_output_shock),
+        "motion_shock_reduction_percent": float(
+            100.0 * (1.0 - output_shock / max(input_shock, 1e-12))
+        ),
+        "fov_normalized_motion_shock_reduction_percent": float(
+            100.0 * (1.0 - source_scaled_output_shock / max(input_shock, 1e-12))
+        ),
         "fov_ratio_mean": float(np.nanmean(fov_values)) if fov_values else float("nan"),
         "fov_ratio_p05": float(np.nanpercentile(fov_values, 5)) if fov_values else float("nan"),
+        "valid_output_coverage_mean": float(np.mean(valid_output_values)) if valid_output_values else float("nan"),
+        "valid_output_coverage_p05": float(np.percentile(valid_output_values, 5)) if valid_output_values else float("nan"),
+        "retained_source_area_mean": float(np.mean(retained_source_values)) if retained_source_values else float("nan"),
+        "retained_source_area_p05": float(np.percentile(retained_source_values, 5)) if retained_source_values else float("nan"),
         "distortion_score_min": float(np.nanmin(distortion_values)) if distortion_values else float("nan"),
         "distortion_score_p05": float(np.nanpercentile(distortion_values, 5)) if distortion_values else float("nan"),
         "tile_correlation_mean": float(np.nanmean(correlations)) if correlations else float("nan"),
@@ -560,7 +767,9 @@ def summarize(rows: list[dict], seed: int = 2026, samples: int = 5000) -> dict:
         "videos_successful": sum(row.get("status") == "ok" for row in rows),
         "metric_protocol": (
             "Output videos reopened; ORB+RANSAC homographies; frequency-domain "
-            "stability uses non-DC FFT components 2--6; video is statistical unit."
+            "stability uses non-DC FFT components 2--6; video is statistical unit. "
+            "Source-scale HF and shock diagnostics use median spatial FOV; "
+            "shock is p95 framewise path acceleration in edge-equivalent pixels."
         ),
     }
     rng = np.random.default_rng(seed)
@@ -660,6 +869,10 @@ def main() -> None:
             existing = {
                 row["id"]: row for row in csv.DictReader(handle)
                 if row.get("status") == "ok" and row.get("paper_style_stability_score")
+                and row.get("valid_output_coverage_mean")
+                and row.get("fov_normalized_hf_reduction_percent")
+                and row.get("output_motion_shock_p95_px")
+                and row.get("fov_normalized_output_motion_shock_p95_px")
             }
         if existing:
             print(f"Resuming with {len(existing)} successful videos", flush=True)

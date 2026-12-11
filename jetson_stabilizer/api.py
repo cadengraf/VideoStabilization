@@ -8,6 +8,7 @@ can stabilize frames without depending on the command-line implementation.
 from __future__ import annotations
 
 import json
+from collections import deque
 from copy import deepcopy
 from dataclasses import dataclass
 from pathlib import Path
@@ -74,6 +75,11 @@ class Stabilizer:
     ) -> None:
         self.config = create_config(config, profile=profile, overrides=overrides)
         cv2.setNumThreads(self.config.runtime.cv_threads)
+        smoothing = self.config.smoothing
+        #: Frames of display delay (33 ms each at 30 fps); see process_result.
+        self.lookahead = (
+            int(smoothing.window_lookahead_frames) if smoothing.mode == "window" else 0
+        )
         self.pipeline = StabilizationPipeline(
             self.config,
             foreground_guard=foreground_guard,
@@ -106,8 +112,15 @@ class Stabilizer:
         dt: Optional[float] = None,
         *,
         timestamp: Optional[float] = None,
-    ) -> StabilizationResult:
+    ) -> Optional[StabilizationResult]:
         """Stabilize one frame and return the frame plus full telemetry.
+
+        With smoothing lookahead (``self.lookahead > 0``) the returned result
+        belongs to the frame supplied ``lookahead`` calls earlier: the first
+        frame of a stream is returned at once, the next ``lookahead`` calls
+        return None while the buffer fills; call :meth:`flush`
+        at end of stream for the held frames. Without lookahead every call
+        returns the result for the frame just supplied.
 
         Supply either the elapsed seconds since the prior frame (``dt``) or a
         monotonic source ``timestamp``. When neither is supplied, the configured
@@ -127,8 +140,16 @@ class Stabilizer:
             )
             self._previous_timestamp = timestamp
         result = self.pipeline.process(frame, dt)
-        self.last_result = result
+        if result is not None:
+            self.last_result = result
         return result
+
+    def flush(self) -> list[StabilizationResult]:
+        """Return the frames still held by the lookahead buffer, in order."""
+        results = list(self.pipeline.flush())
+        if results:
+            self.last_result = results[-1]
+        return results
 
     def process(
         self,
@@ -136,9 +157,13 @@ class Stabilizer:
         dt: Optional[float] = None,
         *,
         timestamp: Optional[float] = None,
-    ) -> np.ndarray:
-        """Stabilize one frame and return only its BGR/grayscale image."""
-        return self.process_result(frame, dt, timestamp=timestamp).frame
+    ) -> Optional[np.ndarray]:
+        """Stabilize one frame and return only its BGR/grayscale image.
+
+        Returns None while a lookahead buffer fills (see :meth:`process_result`).
+        """
+        result = self.process_result(frame, dt, timestamp=timestamp)
+        return None if result is None else result.frame
 
     __call__ = process
 
@@ -213,6 +238,11 @@ class StabilizedCapture:
         self.last_read_ms = 0.0
         self.frame_count = 0
         self._released = False
+        # Raw frames and capture data waiting for their delayed result, and
+        # flushed results waiting to be returned (smoothing lookahead only).
+        self._held: deque = deque()
+        self._drained: deque = deque()
+        self._exhausted = False
 
     def is_opened(self) -> bool:
         """Return whether this stream is still available for reading."""
@@ -230,15 +260,26 @@ class StabilizedCapture:
         """Read and stabilize the next frame, including telemetry."""
         if self._released:
             return False, None
-        ok, frame, timestamp, sequence, read_ms = self._reader.read()
-        if not ok or frame is None:
-            return False, None
-
-        if self.backend == "file":
-            dt = 1.0 / max(self.fps, 1.0)
-            result = self.stabilizer.process_result(frame, dt=dt)
-        else:
-            result = self.stabilizer.process_result(frame, timestamp=timestamp)
+        result = None
+        while result is None:
+            if self._exhausted:
+                if not self._drained:
+                    return False, None
+                result = self._drained.popleft()
+                break
+            ok, frame, timestamp, sequence, read_ms = self._reader.read()
+            if not ok or frame is None:
+                # End of stream: hand back frames held by lookahead, if any.
+                self._exhausted = True
+                self._drained.extend(self.stabilizer.flush())
+                continue
+            self._held.append((frame, timestamp, sequence, read_ms))
+            if self.backend == "file":
+                dt = 1.0 / max(self.fps, 1.0)
+                result = self.stabilizer.process_result(frame, dt=dt)
+            else:
+                result = self.stabilizer.process_result(frame, timestamp=timestamp)
+        frame, timestamp, sequence, read_ms = self._held.popleft()
         self.last_raw_frame = frame
         self.last_result = result
         self.last_timestamp = float(timestamp)

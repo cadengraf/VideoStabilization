@@ -1,0 +1,28 @@
+# Declared 2026-12-06 before running. Diagnostic (no default change): would a
+# learned motion estimator improve stabilization at zero delay? User asked
+# 2026-12-06; context: target is zero delay, >= 30 fps, Jetson (GPU allowed)
+# or Pi Zero 2 W.
+#
+# Upper-bound design: replace ONLY the camera path. Two path sources, the same
+# smoother and renderer for both:
+#   classical  the shipped engine's raw path (results/gap_20261202
+#              offline_render engine pass, guard on, with its resets)
+#   raft       torchvision RAFT-large (pretrained C_T_SKHT_V2 weights) dense
+#              flow previous->current at native 640x360, sampled on an 8 px
+#              grid, fitted with cv2.estimateAffinePartial2D RANSAC (2.2 px,
+#              500 iterations, same as motion.ransac_threshold/iterations),
+#              scale removed (motion.estimate_scale false), composed exactly
+#              as the engine composes its raw path. No resets.
+# Smoother: causal Gaussian window, sigma 10, past 30, lookahead 0 (the
+# zero-delay candidate's window). Renders, each path source:
+#   budget  AdaptiveCrop at 1.08 with clamp (shipped crop)
+#   free    no zoom, no clamp, black border
+# RAFT runs offline on the desktop GPU; this measures the quality headroom of
+# better motion, not deployable speed.
+# Data: MotionStab 220 (development). Paired delta HF (raft - classical) per
+# render kind, clip bootstrap 95% CI (10,000, seed 20261130), overall and per
+# category.
+# Reading: if raft - classical is < +2 HF overall and in every category, a
+# learned estimator is not worth building for this pipeline. If it is >= +2 in
+# some category, a Jetson-only learned/fallback estimator goes to a separately
+# declared development test. Thresholds fixed here, before results.

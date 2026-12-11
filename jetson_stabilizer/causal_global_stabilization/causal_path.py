@@ -8,7 +8,7 @@ from typing import Tuple
 import numpy as np
 
 from ..config import StabilizerConfig
-from .quality_filter import AlphaBetaPose, WindowIntent
+from .quality_filter import AdaptiveKalmanPose, AlphaBetaPose, WindowIntent
 from .transform_geometry import (
     IDENTITY_3,
     as_homogeneous,
@@ -36,11 +36,29 @@ class OneEuroTrajectory:
         self.intent_speed = np.zeros(4, dtype=np.float64)
         self.rotation_intent = 0.0
         self.initialized = False
+        # Raw poses of the current path segment (window mode). A new list per
+        # reset, so frames still waiting in a lookahead buffer keep theirs.
+        self.segment: list = []
         self.window_intent = WindowIntent(self.config.intent_window_length)
         self.predictor = AlphaBetaPose(
             self.config.predictive_alpha,
             self.config.predictive_beta,
             self.config.predictive_intent_gain,
+        )
+        self.kalman = AdaptiveKalmanPose(
+            np.array([
+                self.config.kalman_translation_process_std,
+                self.config.kalman_translation_process_std,
+                self.config.kalman_rotation_process_std,
+                self.config.kalman_scale_process_std,
+            ]),
+            np.array([
+                self.config.kalman_translation_measurement_std,
+                self.config.kalman_translation_measurement_std,
+                self.config.kalman_rotation_measurement_std,
+                self.config.kalman_scale_measurement_std,
+            ]),
+            self.config.kalman_turn_process_gain,
         )
 
     @staticmethod
@@ -69,6 +87,8 @@ class OneEuroTrajectory:
             self.initialized = True
             if self.config.predictive_enabled:
                 self.predictor.update(pose, dt, confidence, np.zeros(4))
+            if self.config.adaptive_kalman_enabled:
+                self.kalman.update(self._normalize_pose(pose), dt, confidence, np.zeros(4))
         else:
             normalization = np.array(
                 [self.diagonal, self.diagonal, pi, 0.10],
@@ -231,12 +251,57 @@ class OneEuroTrajectory:
                 self.filtered_pose = self.predictor.update(
                     pose, dt, effective_confidence, window_intent
                 )
+            if self.config.adaptive_kalman_enabled:
+                self.filtered_pose = self._denormalize_pose(self.kalman.update(
+                    self._normalize_pose(pose), dt, confidence, window_intent,
+                ))
             self.previous_pose = pose.copy()
 
+        if self.config.mode == "window":
+            self.segment.append(pose.copy())
+            if self.config.window_lookahead_frames == 0:
+                correction, smooth = self.window_correction(
+                    self.segment, len(self.segment) - 1, dt
+                )
+                return correction, pose.copy(), smooth
         smooth_path = matrix_from_centered_params(self.filtered_pose, self.frame_size)
         correction = smooth_path @ np.linalg.inv(self.raw_path)
         correction = self._clamp_correction(correction)
         return correction, pose.copy(), self.filtered_pose.copy()
+
+    def window_sigma(self, dt: float) -> float:
+        """Window sigma in frames; narrowed by rotation intent if enabled."""
+        sigma = float(self.config.window_sigma_frames)
+        if not self.config.window_intent_adaptive or self.rotation_intent <= 0.0:
+            return sigma
+        # Gaussian -3 dB cutoff ~ 0.1325 / (sigma * dt); raise it towards
+        # rotation_intent_cutoff_hz exactly as the one-euro intent path does.
+        base = 0.1325 / (sigma * max(dt, 1e-4))
+        cutoff = base + self.rotation_intent * max(
+            self.config.rotation_intent_cutoff_hz - base, 0.0
+        )
+        return max(0.1325 / (cutoff * max(dt, 1e-4)), 0.25)
+
+    def window_correction(
+        self, segment: list, index: int, dt: float
+    ) -> Tuple[np.ndarray, np.ndarray]:
+        """Gaussian-window correction for segment[index] using poses available now."""
+        sigma = self.window_sigma(dt)
+        lo = max(0, index - self.config.window_past_frames)
+        hi = min(len(segment), index + self.config.window_lookahead_frames + 1)
+        offsets = np.arange(lo, hi) - index
+        weights = np.exp(-0.5 * (offsets / sigma) ** 2)
+        poses = np.asarray(segment[lo:hi])
+        smooth = (weights[:, None] * poses).sum(0) / weights.sum()
+        raw = matrix_from_centered_params(segment[index], self.frame_size)
+        correction = matrix_from_centered_params(smooth, self.frame_size) @ np.linalg.inv(raw)
+        return self._clamp_correction(correction), smooth
+
+    def _normalize_pose(self, pose: np.ndarray) -> np.ndarray:
+        return pose / np.array([self.diagonal, self.diagonal, pi, 0.10])
+
+    def _denormalize_pose(self, pose: np.ndarray) -> np.ndarray:
+        return pose * np.array([self.diagonal, self.diagonal, pi, 0.10])
 
     def _clamp_correction(self, correction: np.ndarray) -> np.ndarray:
         params = centered_params(correction, self.frame_size)

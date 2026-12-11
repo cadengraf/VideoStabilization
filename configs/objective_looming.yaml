@@ -1,0 +1,47 @@
+# Declared 2026-12-01 before running. Safety suite for
+# configs/guard_consensus_model.yaml: the standard suite has no zoom, so
+# fitted and applied consensus produced bit-identical outputs there.
+# looming_foreground adds a centred object growing 20% -> 50% of the frame
+# width every two seconds over a shaken pan. Limits copied unchanged from
+# configs/objective_landmarks.yaml. Rule: with the guard on, fitted must not
+# fail any check that applied passes, on either seed.
+resolution:
+- 640
+- 360
+fps: 30.0
+frames: 240
+warmup_frames: 15
+seeds:
+- 73
+- 137
+guard_modes:
+- false
+- true
+cases:
+- id: moving_foreground
+  motion: pan
+  effect: foreground
+  shake: true
+- id: looming_foreground
+  motion: pan
+  effect: looming
+  shake: true
+limits:
+  min_registration_fraction: 0.95
+  max_input_observer_error_px: 1.0
+  max_target_error_p95_px: 10.0
+  max_rotation_error_p95_deg: 2.0
+  max_heldout_residual_p95_px: 4.0
+  min_match_coverage: 0.25
+  min_distortion: 0.97
+  min_aligned_psnr_db: 20.0
+  min_source_coverage: 0.999
+  min_retained_source_area: 0.8
+  min_comparison_area: 0.45
+  min_acceleration_reduction_percent: 50.0
+  min_intent_gain: 0.75
+  max_intent_gain: 1.25
+  max_introduced_motion_rms_px: 0.3
+  max_recovery_frames: 10
+  max_landmark_residual_p95_px: 4.0
+  min_landmark_support: 0.65

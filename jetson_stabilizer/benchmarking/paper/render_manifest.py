@@ -109,6 +109,28 @@ def render_jetsonstab(input_path, output_path, config, max_frames, codec, foregr
     estimates_accepted = 0
     learned_activated = 0
     learned_used = 0
+    def record(result):
+        nonlocal risk_active, estimates_accepted, learned_activated, learned_used
+        writer.write(result.frame)
+        valid_ratios.append(result.valid_ratio)
+        risk_active += int(result.risk_active)
+        risk_retentions.append(result.risk_retention)
+        risk_scores.append(result.risk_score)
+        gate_retentions.append(result.gate_retention)
+        turn_speeds.append(result.turn_speed_dps)
+        crop_pressures.append(result.crop_pressure)
+        crop_fractions.append(result.correction_fraction)
+        uniform_fractions.append(result.uniform_fraction)
+        rotation_fractions.append(result.rotation_fraction)
+        translation_fractions.append(result.translation_fraction)
+        estimates_accepted += int(result.motion.accepted)
+        learned_activated += int(
+            result.motion.learned_extraction_ms
+            + result.motion.learned_matching_ms
+            > 0.0
+        )
+        learned_used += int(result.motion.learned_used)
+
     started = perf_counter()
     try:
         while True:
@@ -116,28 +138,13 @@ def render_jetsonstab(input_path, output_path, config, max_frames, codec, foregr
             if not ok or frame is None:
                 break
             result = stabilizer.process(frame, 1.0 / max(fps, 1.0))
-            writer.write(result.frame)
-            valid_ratios.append(result.valid_ratio)
-            risk_active += int(result.risk_active)
-            risk_retentions.append(result.risk_retention)
-            risk_scores.append(result.risk_score)
-            gate_retentions.append(result.gate_retention)
-            turn_speeds.append(result.turn_speed_dps)
-            crop_pressures.append(result.crop_pressure)
-            crop_fractions.append(result.correction_fraction)
-            uniform_fractions.append(result.uniform_fraction)
-            rotation_fractions.append(result.rotation_fraction)
-            translation_fractions.append(result.translation_fraction)
-            estimates_accepted += int(result.motion.accepted)
-            learned_activated += int(
-                result.motion.learned_extraction_ms
-                + result.motion.learned_matching_ms
-                > 0.0
-            )
-            learned_used += int(result.motion.learned_used)
+            if result is not None:
+                record(result)
             frames += 1
             if max_frames and frames >= max_frames:
                 break
+        for result in stabilizer.flush():
+            record(result)
     finally:
         writer.release()
         capture.release()

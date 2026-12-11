@@ -15,3 +15,14 @@ comparison. The code behind that command is
 Routine commands are listed by `make help`. The [benchmark guide](../../docs/guides/BENCHMARKING.md)
 explains the data and hardware requirements. The actual stabilization stages are
 in [`../causal_global_stabilization/`](../causal_global_stabilization/README.md).
+
+For the current source snapshot, declared five-clip experiment and continuous
+camera measurement, use the [research cycle guide](../../docs/research/NEXT_STEPS.md).
+`research_cycle.py` freezes/verifies source, builds the experiment index, and
+runs the pilot from the snapshot; `jetson/continuous_run.py` measures a single
+uninterrupted frozen CLI process and retains its complete frame log.
+
+`benchmark_objective.py` generates known camera motion and evaluates actual
+rendered pixels through `synthetic_render_metrics.py`. It tests both foreground
+guard modes and has no dependency on the stabilizer's reported correction.
+See [automatic validation](../../docs/guides/OBJECTIVE_VALIDATION.md).

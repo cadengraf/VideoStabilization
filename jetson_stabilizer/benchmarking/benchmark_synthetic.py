@@ -36,6 +36,8 @@ def parse_args():
         help="typed research override; repeatable for controlled ablations",
     )
     parser.add_argument("--moving-foreground", action="store_true")
+    parser.add_argument("--foreground-guard", action=argparse.BooleanOptionalAction,
+                        default=False, help="Explicit guard mode; default preserves historical engine tests")
     parser.add_argument(
         "--stress-profile",
         choices=("none", "blur", "parallax", "rolling-shutter", "feature-loss", "crop-saturation", "combined"),
@@ -237,6 +239,7 @@ def run_benchmark(
     moving_foreground,
     motion_profile="handheld",
     stress_profile="none",
+    foreground_guard=False,
 ):
     config = deepcopy(config)
     cv2.setNumThreads(config.runtime.cv_threads)
@@ -245,7 +248,7 @@ def run_benchmark(
     config.capture.fps = 30.0
     rng = np.random.default_rng(seed)
     texture = make_texture(width, height, rng)
-    stabilizer = StabilizationPipeline(config, foreground_guard=False)
+    stabilizer = StabilizationPipeline(config, foreground_guard=foreground_guard)
     frame_size = (width, height)
     raw_poses = []
     intended_poses = []
@@ -357,6 +360,7 @@ def run_benchmark(
         "frames": frame_count,
         "resolution": [width, height],
         "moving_foreground": moving_foreground,
+        "foreground_guard": foreground_guard,
         "motion_profile": motion_profile,
         "stress_profile": stress_profile,
         "processing_fps": frame_count / max(elapsed, 1e-9),
@@ -409,6 +413,7 @@ def main():
         args.moving_foreground,
         args.motion_profile,
         args.stress_profile,
+        args.foreground_guard,
     )
     output = json.dumps(result, indent=2)
     print(output)

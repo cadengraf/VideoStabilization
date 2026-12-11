@@ -1,0 +1,36 @@
+# Declared 2026-12-06 BEFORE any LaSOT training-split clip is encoded,
+# rendered or scored. Third confirmatory test of the candidates from
+# configs/dev_turn_only_risk.yaml. User instruction (2026-12-06): try more
+# datasets, and adopt the candidate if it seems better.
+#
+# Why a new statistic: configs/test_lasot_pooled.yaml used a sum-pooled HF
+# ratio; one clip (kite-4, input HF ~1700x the median) carried 85% of the
+# pooled input and decided the result (post-hoc diagnosis, verdicts unchanged).
+# This test uses a per-clip, scale-free paired statistic so no clip can
+# dominate. Fixed now, before data.
+#
+# Data: LaSOT training split (training_set.txt, 1120 sequences, 70 classes x
+# 16), /media/megrad/Data/LaSOT, disjoint from the 280 test-split videos used
+# in configs/test_lasot_pooled.yaml, never used in this repo. Clip = first 300
+# frames, 30 fps, libx264 crf 12 yuv420p, native resolution (wider than 1280
+# resized to width 1280). Inclusion: input_hf_rms >= 0.002 (input only, same
+# for all arms). Other candidate datasets checked and rejected before
+# declaring: LVOS (frames stored every 5th frame, ~6 fps, cannot measure
+# shake), Test_Videos (Google Earth Studio renders, no real camera shake).
+#
+# Arms: identical to configs/test_fresh_footage.yaml (current, cand_L0, cand_L3).
+#
+# Primary statistic, per candidate and clip: r = ln(output_hf_rms(candidate) /
+# output_hf_rms(current)); r < 0 means the candidate leaves less shake.
+# Median of r over included clips; 95% CI by clip bootstrap (10,000, seed
+# 20261130). Reported also as a ratio exp(median r).
+# Harm check: per LaSOT class (16 clips), median r with the same bootstrap;
+# harm = class CI lower bound > 0 (candidate clearly worse in that class).
+# Decision, per candidate:
+#   CONFIRMED if overall median-r CI upper bound < 0 AND no class harmed.
+#   INSUFFICIENT DATA if fewer than 40 clips are included.
+#   NOT CONFIRMED otherwise. No retuning on this data.
+# Adoption: cand_L0 CONFIRMED -> becomes the shipped default (smoothing.mode
+# window, sigma 10, past 30, lookahead 0, intent_coherence_enabled true, min
+# multiplier 0.05). cand_L3 CONFIRMED -> added as an opt-in profile (99 ms
+# delay), not the default.

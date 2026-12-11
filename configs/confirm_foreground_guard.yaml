@@ -1,0 +1,44 @@
+# Declared 2026-11-30 before running. Confirmatory follow-up to
+# configs/diagnostic_foreground_categories.yaml.
+#
+# Held-out data (never used for any guard, zoom or smoothing decision):
+#   primary:   NUS Running, 22 clips (Downloads/NUS_dataset/NUS_dataset/Running/
+#              original/videos), referenced nowhere in the repo before today.
+#   secondary: DAVIS 2017 val, 30 clips (results/roadmap_20261130/davis-inputs),
+#              same packing and declared 30 FPS as davis-val. Known evaluator
+#              noise (zoom-only scored -30% at 1.08 where a crop predicts ~-8%),
+#              which widens intervals and makes harm harder to detect.
+# Development data for H2 only: the five MotionStab categories (220 clips).
+#
+# Snapshot: results/foreground_confirm_20261130/reference, frozen from
+# results/roadmap_20261130/reference/effective_config.yaml with
+# motion.bottom_ignore_fraction added (default 0). Equivalence check before
+# use: baseline and guard_inert outputs on 10 development clips must be
+# pixel-identical to the earlier snapshot's.
+arms:
+  baseline: {overrides: []}
+  guard_inert: {overrides: [foreground.minimum_guarded_motion_px=1000000000.0]}
+  guard_inert_bottom: {overrides: [foreground.minimum_guarded_motion_px=1000000000.0,
+                                   motion.bottom_ignore_fraction=0.33]}
+  guard_off: {overrides: [foreground.enabled=false]}   # reported, no rule
+# All rules at 1.08 (primary; 1.04 reported). Paired per-clip mean difference,
+# 10,000-sample clip bootstrap 95% CI, seed 20261130.
+#   harm:        composed HF CI below 0, or shock p95 CI above 0
+#   improvement: composed HF CI above 0 and shock CI not above 0
+#
+# H1 guard_inert vs baseline. Supported (recommend removing the guard's
+#   decisions) if improvement on NUS Running and no harm on DAVIS. No harm on
+#   both but no improvement = safe but unconfirmed benefit. With 22 clips the
+#   primary test has limited power.
+# H2 guard_inert_bottom vs guard_inert. 0.33 = the bottom grid row the
+#   accidental truncation starved. Supported if improvement on NUS Running and
+#   no harm on DAVIS or on any MotionStab category; the MotionStab categories
+#   (development) must also show the Crowd/Parallax gain seen with guard_off.
+
+# CORRECTION 2026-12-01 (added after the run): NUS was not unused. All 143 NUS
+# clips (all six categories, including these) were the fresh-test set of the
+# event-triggered mesh experiment, results/mesh_nus_fresh_20260824_101032, read
+# from datasets/NUS/; the index already lists NUS as spent test data. The
+# overlap check here only searched the ~/Downloads path. That experiment tested a
+# mesh warp, not the foreground guard, so it did not tune these decisions, but
+# this set is previously exposed test data, not a pristine held-out set.

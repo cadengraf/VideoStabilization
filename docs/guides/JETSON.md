@@ -60,7 +60,15 @@ or a stream URL, then run `python3 main.py`. The public API and this entry point
 enable the lightweight foreground guard.
 It uses balanced grid sampling, equal-weight tile motion, static corner anchors,
 and whole-frame phase consensus to prevent a nearby hand or person from becoming
-the camera-motion model. For supported USB webcams it also locks continuous
+the camera-motion model. A rejected frame is treated like a tracking failure
+(`foreground.rejection_mode: predict`): the path continues on a decaying
+prediction and resets only after several rejections in a row. `reset` restores
+the earlier behaviour, where every rejection restarted the path; `predict` cut
+shock and raised HF reduction on 121 NUS clips not used for guard tuning (previously exposed in an
+August mesh experiment). `foreground.guard_decisions:
+false` skips rejections entirely; it lowered quality on NUS Crowd and Running,
+so it is not the default.
+See [the experiment index](../research/EXPERIMENT_INDEX.md). For supported USB webcams it also locks continuous
 autofocus at the current position. The frozen paper engine and its recorded
 results do not use this deployment-only guard. Any new paper run after the
 methodology-file refactor must pass the repository's fresh implementation-hash

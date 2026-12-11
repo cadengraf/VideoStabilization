@@ -1,0 +1,49 @@
+# Declared 2026-11-30 before rendering, together with its sibling protocol
+# (research_pilot_kalman_bandwidth.yaml / research_pilot_kalman_range.yaml).
+# Both are reported regardless of outcome; neither promotes a deployment change.
+#
+# Why: the 2026-11-04 pilot (research_pilot.yaml) used the default Kalman noise
+# ratio q/r = 250 (translation), whose steady-state response has a ~4.5 Hz -3 dB
+# point and +16% gain at 2 Hz, versus the baseline 0.6 Hz first-order low-pass.
+# That pilot compared an unsmoothed path to a smoothed one, not two smoothers.
+#
+# Derivation (analytic, no video data): steady-state discrete constant-velocity
+# Kalman filter at dt = 1/30 s, confidence = 1. Its -3 dB frequency depends only
+# on q/r. q/r = 3.4813 gives 0.600 Hz. Each axis uses process_std =
+# 3.4813 * measurement_std (measurement stds unchanged), so all axes share the
+# baseline min_cutoff_hz = 0.6. Effective process std is multiplied by
+# (1 + turn_gain * intent).
+clips: [QuickRotation/27, QuickRotation/28, Regular/0, Crowd/0, Zooming/0]
+#
+# Variant A (bandwidth only): turn gain unchanged at 3.0, so full intent raises
+# the cutoff only to ~1.18 Hz (baseline intent ceiling: 8 Hz). Expected risk:
+# lag on deliberate turns.
+hypothesis: >-
+  With its base bandwidth matched to the baseline 0.6 Hz smoother and its turn
+  gain unchanged, the confidence-adaptive constant-velocity Kalman filter can
+  reduce rendered QuickRotation shake at the fixed 1.08 crop and foreground
+  guard without materially degrading ordinary camera movement.
+overrides:
+  - smoothing.adaptive_kalman_enabled=true
+  - smoothing.kalman_translation_process_std=0.0069626
+  - smoothing.kalman_rotation_process_std=0.0104440
+  - smoothing.kalman_scale_process_std=0.0139253
+reported_metrics:
+  - independent_hf_reduction_percent
+  - translation_hf_reduction_percent
+  - rotation_hf_reduction_percent
+  - fov_normalized_hf_reduction_percent
+  - output_motion_shock_p95_px
+  - distortion_score_min
+  - tile_correlation_mean
+  - retained_source_area_mean
+gates:
+  # Identical to configs/research_pilot.yaml. Engineering screening thresholds.
+  quickrotation_mean_hf_gain_points: 2.0
+  control_mean_hf_loss_points: 2.0
+  per_clip_hf_loss_points: 5.0
+  distortion_loss: 0.005
+  correlation_loss: 0.005
+  retained_source_area_loss: 0.005
+  minimum_registration_fraction: 0.95
+  minimum_internal_valid_ratio: 0.999

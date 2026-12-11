@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections import deque
 from dataclasses import dataclass
 from copy import deepcopy
 from time import perf_counter
@@ -19,6 +20,11 @@ from .causal_path import OneEuroTrajectory
 from .quality_fill import TemporalBorderFiller
 from .quality_resolution import grayscale_at, needs_high_resolution
 from .turn_gate import SelectiveCorrectionGate
+
+# Methods the foreground guard uses for a rejected (untrusted) step.
+GUARD_REJECTIONS = frozenset(
+    {"foreground-ambiguous", "foreground-static-background", "foreground-rejected"}
+)
 
 
 @dataclass
@@ -74,6 +80,7 @@ class CausalGlobalStabilizer:
         self.turn_gate: Optional[SelectiveCorrectionGate] = None
         self.failures = 0
         self.predicted_step = np.zeros(4, dtype=np.float64)
+        self._pending: deque = deque()
         cuda_available = (
             hasattr(cv2, "cuda")
             and hasattr(cv2.cuda, "warpAffine")
@@ -98,6 +105,7 @@ class CausalGlobalStabilizer:
         self.filler.reset()
         self.failures = 0
         self.predicted_step.fill(0.0)
+        self._pending.clear()
         if self.trajectory is not None:
             self.trajectory.reset()
         if self.crop is not None:
@@ -121,6 +129,7 @@ class CausalGlobalStabilizer:
         self.turn_gate = SelectiveCorrectionGate(self.config.turn_gate, self.frame_size)
         self.failures = 0
         self.predicted_step.fill(0.0)
+        self._pending.clear()
         self.previous_gray, _ = self.estimator.prepare(frame)
         self.previous_frame = frame.copy() if self.config.motion.adaptive_resolution else None
         self.filler.reset()
@@ -129,8 +138,12 @@ class CausalGlobalStabilizer:
         self,
         frame: np.ndarray,
         dt: Optional[float] = None,
-    ) -> StabilizationResult:
-        """Estimate, plan, constrain, guard, and render one frame."""
+    ) -> Optional[StabilizationResult]:
+        """Estimate, plan, constrain, guard, and render one frame.
+
+        Returns None while a window lookahead buffer fills; call flush() at the
+        end of the stream for the remaining frames.
+        """
         if dt is None or not np.isfinite(dt) or dt <= 0:
             dt = 1.0 / max(self.config.capture.fps, 1.0)
         height, width = frame.shape[:2]
@@ -185,6 +198,47 @@ class CausalGlobalStabilizer:
             dt,
             motion.confidence,
         )
+        self.previous_gray = current_gray
+        self.previous_frame = frame.copy() if cfg.adaptive_resolution else None
+        timing = (motion_start, filter_start, resize_ms, high_retry)
+        lookahead = self._lookahead()
+        if lookahead == 0:
+            return self._finish(
+                frame, step, dt, motion, reset, correction, raw_pose, smooth_pose, timing
+            )
+        self._pending.append((
+            frame, step, dt, motion, reset,
+            self.trajectory.segment, len(self.trajectory.segment) - 1, timing,
+        ))
+        if len(self._pending) <= lookahead:
+            return None
+        return self._emit_pending()
+
+    def _lookahead(self) -> int:
+        smoothing = self.config.smoothing
+        return smoothing.window_lookahead_frames if smoothing.mode == "window" else 0
+
+    def _emit_pending(self) -> StabilizationResult:
+        frame, step, dt, motion, reset, segment, index, timing = self._pending.popleft()
+        correction, smooth_pose = self.trajectory.window_correction(segment, index, dt)
+        return self._finish(
+            frame, step, dt, motion, reset, correction,
+            np.asarray(segment[index], dtype=np.float64).copy(), smooth_pose, timing,
+        )
+
+    def flush(self) -> list:
+        """Emit frames still held by a window lookahead (end of stream)."""
+        results = []
+        while self._pending:
+            results.append(self._emit_pending())
+        return results
+
+    def _finish(
+        self, frame, step, dt, motion, reset, correction, raw_pose, smooth_pose, timing,
+    ) -> StabilizationResult:
+        """Gate, crop, guard, and render one frame from its path correction."""
+        motion_start, filter_start, resize_ms, high_retry = timing
+        height, width = frame.shape[:2]
         correction = self.turn_gate.update(
             correction,
             step,
@@ -223,8 +277,6 @@ class CausalGlobalStabilizer:
                 feather_pixels=self.config.crop.temporal_fill_feather_pixels,
             )
         warp_ms = (perf_counter() - warp_start) * 1000.0
-        self.previous_gray = current_gray
-        self.previous_frame = frame.copy() if cfg.adaptive_resolution else None
         return StabilizationResult(
             frame=stabilized,
             correction=correction,
@@ -268,6 +320,20 @@ class CausalGlobalStabilizer:
             self.failures = 0
             self.predicted_step = centered_params(motion.matrix, self.frame_size)
             return motion.matrix, False
+
+        guard = self.config.foreground
+        guard_rejection = motion.method in GUARD_REJECTIONS
+        if (guard_rejection and guard.rejection_mode == "hold") or (
+            motion.method == "foreground-ambiguous"
+            and guard.hold_ambiguous_motion
+        ):
+            # An ambiguous foreground vote is neither a scene cut nor a trusted
+            # motion step. Preserve the path, but never extrapolate the rejected
+            # estimate or reuse its LK prior on the next frame.
+            self.failures = 0
+            self.predicted_step.fill(0.0)
+            self.estimator.reset()
+            return IDENTITY_3, False
 
         self.failures += 1
         self.predicted_step *= self.config.smoothing.prediction_decay

@@ -71,6 +71,30 @@ dotted `overrides={"crop.min_zoom": 1.05}` for another operating point. Set
 `foreground_guard=False` only when reproducing the paper's frozen engine; the
 live API enables that guard by default.
 
+## Choose a deployment profile
+
+Select an installed profile with `Stabilizer(profile="...")` or a top-level
+`profile:` line in your YAML. Each profile file records the test that selected it.
+
+| Profile | Delay | Field of view | Use |
+|---|---|---|---|
+| `jetson` (default) | 0 frames | 1.08 crop, no borders | Shipped default; foreground guard on |
+| `zero_delay_wide` | 0 frames | full frame, black borders | Most field of view; guard off |
+| `pi_zero` | 0 frames | full frame, black borders | Low compute (160x90 motion); Raspberry Pi Zero 2 W |
+| `lookahead_100ms` | 3 frames (~99 ms) | 1.08 crop | Smoother output when delay is acceptable |
+
+Measure per-frame compute on the target device (decode excluded):
+
+```bash
+python -m jetson_stabilizer.benchmarking.jetson.profile_timing input.mp4 \
+  --profile jetson --profile zero_delay_wide --profile pi_zero \
+  --width 854 --height 480 --repeats 3 > timing.jsonl
+```
+
+The optional `motion.backend: dis` (dense optical flow) works with every profile
+but is off by default: it did not improve shake on fresh clips
+(`configs/test_relaxed_gates_fresh.yaml`).
+
 ## Find the method
 
 Start at [the method pipeline](jetson_stabilizer/causal_global_stabilization/pipeline.py) to see how the
@@ -96,6 +120,15 @@ ignored by Git. The installable wheel contains the runtime package and profile,
 not benchmarking tools or local results.
 
 ## Benchmarks and paper
+
+The [current research cycle](docs/research/NEXT_STEPS.md) links the frozen
+working baseline, [experiment index](docs/research/EXPERIMENT_INDEX.md),
+five-paper review, completed development pilot and continuous camera harness.
+For decisions without playback preference, use the
+[automatic known-motion validation](docs/guides/OBJECTIVE_VALIDATION.md).
+`make objective-evaluate OBJECTIVE_OUTPUT=results/new-run` records the full
+pixel-based suite; `make objective-check` also returns nonzero when a declared
+criterion fails or a measurement is inconclusive.
 
 A new matched Jetson run uses [configs/benchmark.yaml](configs/benchmark.yaml)
 for the bundle path, input clips, clock proof, and repetitions. Edit that file

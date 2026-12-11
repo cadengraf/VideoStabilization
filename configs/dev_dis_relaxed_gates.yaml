@@ -1,0 +1,26 @@
+# Declared 2026-12-09 before running configs/diagnostic_dis_gate_ablation.yaml.
+# Development check: does DIS with relaxed motion gates beat the shipped
+# zero_delay_wide (classical features, all gates) on all development data?
+# Paper renderer, results/ranking_20261201/current_config.yaml + wide settings
+# (window sigma 10, past 30, L0, coherence 0.05, no crop, black border, guard
+# off). Data: MotionStab 220 + DeepStab 60. Paired delta HF, clip bootstrap
+# 95% CI (10,000, seed 20261130).
+# Arms:
+#   wide            reused: results/lowcompute_20261208/*/pi_full
+#   wide_dis        reused: results/dis_dev_20261209/*/wide_dis (report only)
+#   dis_relaxed     wide_dis + the relaxed gate set chosen by the ablation
+#                   rule (skipped if identical to dis_all)
+#   dis_all         wide_dis + every gate relaxed (g_all)
+#   feat_all        wide (classical features) + every gate relaxed
+#                   (report only: is the effect DIS-specific?)
+#   crop_dis_all    cand_L0 (1.08 crop, guard on) + DIS + every gate relaxed
+#                   vs crop_cand (results/turn_risk_20261204/*/cohhard_L0)
+# Wide rule (vs wide): an arm passes if MotionStab delta >= +3.7 with CI lower
+# > 0, no MotionStab category harmed (CI upper < 0), DeepStab not harmed (CI
+# upper < 0). Among passing dis arms, the higher mean delta over the two
+# datasets goes to a declared fresh-data test (LaSOT train + UAV123 +
+# VisDrone, median ln-ratio rule) as a zero_delay_wide candidate.
+# Crop rule (vs crop_cand): MotionStab CI lower > 0, no category or DeepStab
+# harmed; if it passes it joins the fresh-data test.
+# Caveat fixed now: Zooming was used to pick the relaxed set, so Zooming
+# deltas here are optimistic; the fresh-data test is the decision.

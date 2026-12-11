@@ -376,7 +376,8 @@ def run(config) -> None:
         print(
             f"Estimator {config.motion.estimate_width}x"
             f"{config.motion.estimate_height}, FB={config.motion.fb_check}, "
-            f"foreground guard={'on' if config.foreground.enabled else 'off'}, "
+            f"foreground guard={'on' if config.foreground.enabled else 'off'}"
+            f"{'' if not config.foreground.enabled or config.foreground.guard_decisions else ' (decisions off)'}, "
             f"hybrid={hybrid_description}, "
             f"adaptive crop={config.crop.adaptive}, min zoom={config.crop.min_zoom:.3f}"
         )
@@ -409,6 +410,7 @@ def run(config) -> None:
         report_start = monotonic()
         fps_start = perf_counter()
         pending = (first, first_timestamp, first_sequence, first_read_ms)
+        held: deque = deque()
 
         while True:
             if pending is None:
@@ -428,7 +430,18 @@ def run(config) -> None:
                 metric_timestamp = timestamp
             dropped = max(0, sequence - previous_sequence - 1)
             total_dropped += dropped
+            previous_timestamp = timestamp
+            previous_sequence = sequence
             result = stabilizer.process_result(frame, dt)
+            # With smoothing lookahead the result belongs to a frame read
+            # earlier; report it against that frame's capture data so latency
+            # includes the lookahead delay.
+            held.append((frame, timestamp, sequence, read_ms, dt, dropped, metric_timestamp))
+            if result is None:
+                if config.runtime.max_frames and frame_index + len(held) >= config.runtime.max_frames:
+                    break
+                continue
+            frame, timestamp, sequence, read_ms, dt, dropped, metric_timestamp = held.popleft()
             if writer is not None:
                 writer.write(result.frame)
 
@@ -489,8 +502,6 @@ def run(config) -> None:
                 motion_attempts += 1
                 accepted += int(result.motion.accepted)
             frame_index += 1
-            previous_timestamp = timestamp
-            previous_sequence = sequence
 
             now = monotonic()
             if now - report_start >= config.runtime.report_interval_seconds:
@@ -533,9 +544,15 @@ def run(config) -> None:
                     f"dropped {total_dropped}"
                 )
                 report_start = now
-            if config.runtime.max_frames and frame_index >= config.runtime.max_frames:
+            # Count frames read (emitted + held) so lookahead does not read extra.
+            if config.runtime.max_frames and frame_index + len(held) >= config.runtime.max_frames:
                 break
 
+        # Frames still held by a lookahead buffer at end of stream.
+        for result in stabilizer.flush():
+            if writer is not None:
+                writer.write(result.frame)
+            frame_index += 1
         if frame_index:
             elapsed = max(perf_counter() - fps_start, 1e-6)
             if backend == "file":

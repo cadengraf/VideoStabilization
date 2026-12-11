@@ -26,7 +26,8 @@ from jetson_stabilizer.workflows import REPO_ROOT, use_project_environment
 FIELDS = (
     "frame", "time_s", "process_ms", "motion_accepted", "motion_method",
     "confidence", "inliers", "inlier_ratio", "spatial_coverage",
-    "reprojection_error", "step_rotation_dps", "raw_angle_deg",
+    "reprojection_error", "step_rotation_dps", "step_x_px", "step_y_px",
+    "raw_x_px", "raw_y_px", "raw_angle_deg",
     "smooth_angle_deg", "filter_lag_deg", "output_angle_deg",
     "correction_angle_deg", "raw_angle_accel_deg_per_frame2",
     "output_angle_accel_deg_per_frame2", "acceleration_valid", "crop_fraction", "crop_pressure",
@@ -41,6 +42,7 @@ def arguments() -> argparse.Namespace:
     parser.add_argument("--config", type=Path, default=REPO_ROOT / "config.yaml")
     parser.add_argument("--dataset-root", type=Path)
     parser.add_argument("--clip", type=int, action="append", help="repeat to select clips; default: 27, 2, 4")
+    parser.add_argument("--all", action="store_true", help="inspect every QuickRotation video")
     parser.add_argument(
         "--output-dir", type=Path,
         default=REPO_ROOT / "results" / "diagnostics" / "quick_rotation",
@@ -52,7 +54,64 @@ def percentile(rows: list[dict], field: str, amount: int = 95) -> float:
     return float(np.percentile([row[field] for row in rows], amount)) if rows else 0.0
 
 
-def summarize(rows: list[dict], source: Path, config_path: Path) -> dict:
+def _noise_statistics(values: np.ndarray, indices: np.ndarray) -> dict:
+    """Describe centered residuals without assuming they are Gaussian."""
+    if len(values) < 8:
+        return {"samples": int(len(values))}
+    values = values - np.median(values)
+    std = float(np.std(values))
+    mad_std = float(1.4826 * np.median(np.abs(values)))
+    adjacent = np.diff(indices) == 1
+    lag_one = (
+        float(np.corrcoef(values[:-1][adjacent], values[1:][adjacent])[0, 1])
+        if std > 1e-9 and np.count_nonzero(adjacent) >= 8 else 0.0
+    )
+    return {
+        "samples": int(len(values)),
+        "std": std,
+        "robust_mad_std": mad_std,
+        "lag_one_correlation": lag_one if np.isfinite(lag_one) else 0.0,
+        "fraction_beyond_3_std": float(np.mean(np.abs(values) > 3.0 * std)) if std > 0 else 0.0,
+        "excess_kurtosis": float(np.mean((values / std) ** 4) - 3.0) if std > 1e-9 else 0.0,
+    }
+
+
+def noise_summary(rows: list[dict], fps: float) -> dict:
+    """Offline diagnostics: remove local motion trend, then inspect shake residuals.
+
+    The centered 11-frame median uses future samples only in this diagnostic;
+    it does not enter the live stabilizer or candidate filter.
+    """
+    if len(rows) < 12:
+        return {}
+    accepted = np.array([bool(row["motion_accepted"]) and not bool(row["state_reset"])
+                         for row in rows], dtype=bool)
+    turn = np.array([abs(row["step_rotation_dps"]) >= 10.0 for row in rows])
+    high_confidence = np.array([row["confidence"] >= 0.70 for row in rows])
+    answer = {"detrend_window_frames": 11, "turn_threshold_dps": 10.0,
+              "expected_gaussian_fraction_beyond_3_std": 0.0027}
+    groups = {
+        "all_accepted": accepted,
+        "calm_high_confidence": accepted & ~turn & high_confidence,
+        "turn_high_confidence": accepted & turn & high_confidence,
+        "low_confidence": accepted & ~high_confidence,
+    }
+    for axis, key in (("x_px", "step_x_px"), ("y_px", "step_y_px"),
+                      ("rotation_deg_per_frame", "step_rotation_dps")):
+        steps = np.asarray([row[key] for row in rows], dtype=np.float64)
+        if key == "step_rotation_dps":
+            steps /= fps
+        padded = np.pad(steps, (5, 5), mode="edge")
+        trend = np.asarray([np.median(padded[i:i + 11]) for i in range(len(steps))])
+        residual = steps - trend
+        answer[axis] = {
+            name: _noise_statistics(residual[mask], np.flatnonzero(mask))
+            for name, mask in groups.items()
+        }
+    return answer
+
+
+def summarize(rows: list[dict], source: Path, config_path: Path, fps: float) -> dict:
     measured = rows[1:]
     if not measured:
         raise RuntimeError(f"Need at least two readable frames: {source}")
@@ -105,6 +164,7 @@ def summarize(rows: list[dict], source: Path, config_path: Path) -> dict:
             }
             for row in excess
         ],
+        "motion_noise": noise_summary(rows, fps),
     }
 
 
@@ -126,6 +186,7 @@ def inspect_clip(source: Path, config_path: Path, output_dir: Path) -> dict:
     previous_output = None
     previous_raw_velocity = None
     previous_output_velocity = None
+    previous_raw_xy = None
     last_reset_frame = -100
     try:
         while True:
@@ -139,6 +200,8 @@ def inspect_clip(source: Path, config_path: Path, output_dir: Path) -> dict:
             motion = result.motion
             correction_angle = float(np.degrees(centered_params(result.correction, size)[2]))
             raw_angle = float(np.degrees(result.raw_pose[2]))
+            raw_xy = np.asarray(result.raw_pose[:2], dtype=np.float64)
+            step_xy = raw_xy - previous_raw_xy if previous_raw_xy is not None else np.zeros(2)
             smooth_angle = float(np.degrees(result.smooth_pose[2]))
             output_angle = raw_angle + correction_angle
             raw_velocity = raw_angle - previous_raw if previous_raw is not None else 0.0
@@ -160,6 +223,10 @@ def inspect_clip(source: Path, config_path: Path, output_dir: Path) -> dict:
                 "spatial_coverage": motion.coverage,
                 "reprojection_error": motion.reprojection_error,
                 "step_rotation_dps": float(np.degrees(centered_params(motion.matrix, size)[2]) / dt) if motion.accepted else 0.0,
+                "step_x_px": float(step_xy[0]),
+                "step_y_px": float(step_xy[1]),
+                "raw_x_px": float(raw_xy[0]),
+                "raw_y_px": float(raw_xy[1]),
                 "raw_angle_deg": raw_angle,
                 "smooth_angle_deg": smooth_angle,
                 "filter_lag_deg": smooth_angle - raw_angle,
@@ -181,6 +248,7 @@ def inspect_clip(source: Path, config_path: Path, output_dir: Path) -> dict:
                 "state_reset": int(result.reset),
             })
             previous_raw, previous_output = raw_angle, output_angle
+            previous_raw_xy = raw_xy.copy()
             previous_raw_velocity, previous_output_velocity = raw_velocity, output_velocity
     finally:
         capture.release()
@@ -190,7 +258,7 @@ def inspect_clip(source: Path, config_path: Path, output_dir: Path) -> dict:
         writer = csv.DictWriter(handle, fieldnames=FIELDS)
         writer.writeheader()
         writer.writerows(rows)
-    summary = summarize(rows, source, config_path)
+    summary = summarize(rows, source, config_path, fps)
     summary["effective_config_hash"] = config_hash
     json_path = csv_path.with_suffix(".json")
     json_path.write_text(json.dumps(summary, indent=2) + "\n", encoding="utf-8")
@@ -209,12 +277,46 @@ def main() -> int:
     )
     if dataset is None:
         raise SystemExit("MotionStab dataset not found; provide --dataset-root")
-    clips = args.clip if args.clip is not None else [27, 2, 4]
+    if args.all and args.clip:
+        raise SystemExit("Use either --all or --clip")
+    clips = (
+        sorted(int(video.stem.removesuffix("-unstab"))
+               for video in dataset.unstable_videos if video.parent.name == "QuickRotation")
+        if args.all else args.clip if args.clip is not None else [27, 2, 4]
+    )
+    summaries = []
     for clip in clips:
         source = dataset.root / "QuickRotation" / f"{clip}-unstab.mp4"
         if not source.is_file():
             raise SystemExit(f"QuickRotation clip not found: {source}")
-        inspect_clip(source, args.config.expanduser().resolve(), args.output_dir.expanduser().resolve())
+        summaries.append(inspect_clip(
+            source, args.config.expanduser().resolve(), args.output_dir.expanduser().resolve()
+        ))
+    if summaries:
+        overview = {"videos": len(summaries), "axes": {}}
+        for axis in ("x_px", "y_px", "rotation_deg_per_frame"):
+            overview["axes"][axis] = {}
+            for group in ("calm_high_confidence", "turn_high_confidence", "low_confidence"):
+                values = [item["motion_noise"][axis][group]
+                          for item in summaries
+                          if item.get("motion_noise") and item["motion_noise"][axis][group].get("samples", 0) >= 8]
+                if values:
+                    overview["axes"][axis][group] = {
+                        "videos": len(values),
+                        "median_std": float(np.median([row["std"] for row in values])),
+                        "std_p10_p90": [float(value) for value in np.percentile(
+                            [row["std"] for row in values], [10, 90]
+                        )],
+                        "median_excess_kurtosis": float(np.median(
+                            [row["excess_kurtosis"] for row in values]
+                        )),
+                        "median_lag_one_correlation": float(np.median(
+                            [row["lag_one_correlation"] for row in values]
+                        )),
+                    }
+        destination = args.output_dir.expanduser().resolve() / "noise_overview.json"
+        destination.write_text(json.dumps(overview, indent=2) + "\n", encoding="utf-8")
+        print(f"Noise overview: {destination}")
     return 0
 
 

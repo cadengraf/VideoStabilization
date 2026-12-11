@@ -1,0 +1,48 @@
+# Declared 2026-11-30 before running. Fast-pan extension of objective_landmarks.yaml.
+# Resolution, frames, seeds, guard modes, warmup and every limit are copied
+# unchanged from objective_landmarks.yaml; only the cases differ.
+#
+# Why: the MotionStab QuickRotation failure regime is fast horizontal (yaw)
+# panning, not in-plane roll. Measured with the independent ORB estimator on the
+# 640x360, 30 FPS inputs (median over clips of each clip's statistic):
+#   QuickRotation (44 clips): 9-frame sustained pan speed p95 658 px/s,
+#     acceleration p95 2119 px/s^2, 38% of frames above 100 px/s;
+#     in-plane rotation rate p95 only 5.9 deg/s.
+#   Regular (52 clips): speed p95 94 px/s, acceleration p95 1248 px/s^2.
+# The legacy pan_shake case pans at 9.6 px/s, below both.
+#
+# pan_burst: rest 1 s, pan 1.5 s, rest 1 s, pan back 1.5 s, rest 3 s. Each pan
+# uses a trapezoidal velocity profile with the declared peak speed and
+# acceleration. The added jitter is the existing i.i.d. shake model, so the
+# intended motion is the only change from pan_shake.
+# Diagnostic ablation arms (resets, crop constraint, risk) reuse this protocol
+# with recorded --override settings; they are diagnosis, not candidates.
+resolution: [640, 360]
+fps: 30.0
+frames: 240
+warmup_frames: 15
+seeds: [73, 137]
+guard_modes: [false, true]
+cases:
+  - {id: regular_pan, motion: pan_burst, speed_px_s: 94.0, accel_px_s2: 1250.0, effect: none, shake: true}
+  - {id: fast_pan, motion: pan_burst, speed_px_s: 660.0, accel_px_s2: 2120.0, effect: none, shake: true}
+limits:
+  min_registration_fraction: 0.95
+  max_input_observer_error_px: 1.0
+  max_target_error_p95_px: 10.0
+  max_rotation_error_p95_deg: 2.0
+  max_heldout_residual_p95_px: 4.0
+  min_match_coverage: 0.25
+  min_distortion: 0.97
+  min_aligned_psnr_db: 20.0
+  min_source_coverage: 0.999
+  min_retained_source_area: 0.80
+  min_comparison_area: 0.45
+  min_acceleration_reduction_percent: 50.0
+  min_intent_gain: 0.75
+  max_intent_gain: 1.25
+  max_introduced_motion_rms_px: 0.30
+  max_recovery_frames: 10
+  # Held-out point tracking after fitting a global similarity. ORB residual is diagnostic.
+  max_landmark_residual_p95_px: 4.0
+  min_landmark_support: 0.65

@@ -17,6 +17,7 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           python -m pip install opencv-python-headless
+          python -m pip install pytest
           python -m pip install --editable ".[datasets]"
       - name: Compile and import
         run: |
@@ -29,7 +30,16 @@ jobs:
             --moving-foreground \
             --check \
             --output-json synthetic-results.json
+      - name: Independent observer and runtime tests
+        run: python -m pytest -q tests
+      - name: Synthetic live foreground guard
+        run: |
+          python -m jetson_stabilizer.benchmarking.benchmark_synthetic \
+            --frames 120 --moving-foreground --foreground-guard --check \
+            --output-json synthetic-guard-results.json
       - uses: actions/upload-artifact@v4
         with:
           name: synthetic-results
-          path: synthetic-results.json
+          path: |
+            synthetic-results.json
+            synthetic-guard-results.json

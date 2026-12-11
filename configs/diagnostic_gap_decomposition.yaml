@@ -1,0 +1,45 @@
+# Declared 2026-12-02 before running. Diagnostic: where do the gaps to
+# libvidstab (DeepStab: 76.73 vs current 8.60 HF) and NNDVS (MotionStab: 46.19
+# vs 36.45) come from? Descriptive only: NO default change follows from this.
+#
+# Why: results/ranking_20261201 compares methods under different budgets.
+# libvidstab ran two-pass (smoothing=30, i.e. +-30 frames, non-causal) with
+# optzoom=0:crop=black: no crop, unlimited correction, black borders. The
+# paper evaluator's FOV is scale-only, so black borders are not penalised
+# (libvidstab FOV 0.998). Current default: causal one-euro path, fixed 1.08
+# crop, correction clamped to what 1.08 can hide (crop.constrain_correction),
+# risk controller shrinking correction further.
+#
+# Factors separated (all guard on, current config
+# results/ranking_20261201/current_config.yaml, paper renderer/evaluator):
+#   risk:      risk.enabled true -> false
+#   budget:    correction clamped to the 1.08 crop -> unclamped, zoom 1.0,
+#              black borders (libvidstab's setup)
+#   lookahead: causal one-euro -> offline Gaussian window (sigma 15 frames)
+#              over the engine's own raw path, past 30 frames + L future,
+#              L in {0, 5, 15, 30}; L=30 approximates libvidstab smoothing=30
+#   estimator/rest: what remains between offline_free_L30 and libvidstab
+# Arms:
+#   current           reuse results/ranking_20261201 (DeepStab, MotionStab)
+#   causal_norisk     --set risk.enabled=false
+#   causal_free       --set risk.enabled=false crop.constrain_correction=false
+#                     crop.min_zoom=1.0 crop.border_mode=constant
+#   offline_budget_L  offline window, then AdaptiveCrop (1.08, clamped,
+#                     reflect border); no risk controller
+#   offline_free_L    offline window, no zoom, no clamp, black border
+#   libvidstab        stored DeepStab outputs, re-scored with today's evaluator
+#   nndvs             stored MotionStab outputs, re-scored with today's evaluator
+# Offline raw path: the engine's raw_pose per frame (guard on, predict), split
+# into segments at engine path resets; each segment smoothed independently.
+# Harness check before use: replaying the engine's own warp through the
+# harness renderer must reproduce the engine render pixel-identically on 2 clips.
+#
+# Data: DeepStab 60 (exposed), MotionStab 220 (development). Both previously
+# used; this is a diagnostic, not a test.
+# Reported per arm: independent HF reduction %, LF ratio, FOV (scale-only),
+# valid_output_coverage_mean (share of output pixels with real image; exposes
+# black borders), retained_source_area_mean, distortion. Paired delta HF vs
+# current, clip bootstrap 95% CI (10,000, seed 20261130).
+# Use: say which factor accounts for most of each gap, and whether a short
+# lookahead (5 or 15 frames) under the shipped crop budget is worth a
+# declared test on fresh data.

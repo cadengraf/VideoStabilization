@@ -1,0 +1,48 @@
+# Declared 2026-12-04 BEFORE any footage exists. Confirmatory test of the
+# candidates selected on development data by configs/dev_turn_only_risk.yaml.
+#
+# Data: new clips never used for any selection or tuning in this repo
+# (MotionStab, DeepStab and NUS are all exposed). Intended source: the user's
+# drone footage at 30 fps. Listed in results/fresh_20261204/manifest.csv
+# (columns id,input,reference,split,category; reference may be empty;
+# category = scene type, e.g. hover / pan / fast-turn / tracking). Minimum 20
+# clips of at least 5 s each; all clips recorded go in, none dropped after
+# seeing results (only unreadable files are excluded, and that is reported).
+#
+# Arms (base config results/ranking_20261201/current_config.yaml, guard on,
+# paper renderer and evaluator):
+#   current   shipped one-euro 0.6/1.8, risk on
+#   cand_L0   smoothing.mode=window, sigma 10, past 30, lookahead 0,
+#             intent_coherence_enabled=true, intent_coherence_min_multiplier=0.05
+#   cand_L3   same with lookahead 3 (99 ms display delay)
+# Primary metric: independent_hf_reduction_percent. Paired delta vs current,
+# clip bootstrap 95% CI (10,000, seed 20261130).
+# Decision, per candidate:
+#   CONFIRMED if delta CI lower bound > 0 overall AND no category with
+#     >= 5 clips has its CI upper bound < 0.
+#   NOT CONFIRMED otherwise (no retuning on this data; a failed candidate
+#     stays failed).
+# Adoption: cand_L0 confirmed -> it may become the default (zero delay).
+# cand_L3 confirmed -> offered as an opt-in low-latency-quality profile;
+# the 99 ms delay is a product choice, not decided by this test. Secondary,
+# reported only: LF stability, coverage, distortion, per-frame compute.
+#
+# AMENDMENT 2026-12-04, before any rendering or scoring of fresh data. The
+# user has no drone clips of their own; the test uses two public UAV datasets
+# already on disk and never used in this repo:
+#   UAV123 (~/Downloads/Dataset_UAV123/UAV123/data_seq/UAV123): all 84 real
+#     sequences (the 7 simulator sequences *_s excluded: rendered, no real
+#     camera shake). 1280x720, 30 fps. category = sequence class (bike, bird,
+#     boat, building, car, group, person, truck, uav, wakeboard).
+#   VisDrone2019-MOT-train (~/Downloads/DATASET/VisDrone2019-MOT-train/
+#     sequences): all sequences with >= 150 frames (50 of 56; 5 s minimum as
+#     declared above). Resized to width 1280 (aspect kept, even height) to
+#     match the 720p pipeline. category = visdrone.
+#   Each clip = first 300 frames (10 s; fewer if the sequence is shorter),
+#     encoded once at 30 fps with libx264 crf 12 yuv420p; all arms read the
+#     same files. No clip is dropped after seeing results.
+# Both datasets mostly use gimbal-stabilized cameras, so shake is milder than
+# a raw drone camera; this makes the test harder to pass, not easier.
+# Decision rule unchanged and applied to the pooled 134 clips (categories with
+# >= 5 clips checked for harm). UAV123 and VisDrone are also reported
+# separately (report only).

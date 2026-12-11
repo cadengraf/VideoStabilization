@@ -1,6 +1,18 @@
 # Edit this file, then run: python main.py
-# Profiles: jetson default; crop_slew, rotation_priority, turn_gate are experiments.
+# Profiles: jetson default; zero_delay_wide, pi_zero, lookahead_100ms are opt-in (see README); crop_slew, rotation_priority, turn_gate are experiments.
 profile: jetson
+
+# Confidence-adaptive Gaussian motion filter.
+smoothing:
+  adaptive_kalman_enabled: false
+
+# Keep 1.08: the lower-zoom QuickRotation outputs looked worse on visual review.
+crop:
+  min_zoom: 1.08
+
+# Experimental path hold; the two-clip visual review showed wiggling.
+foreground:
+  hold_ambiguous_motion: false
 
 capture:
   source: /home/megrad/VIDSTAB/jetson_legacy_bundle_v2/measurements/QuickRotation/workloads/720p.mp4                 # camera index, /dev/video*, video file, or stream URL

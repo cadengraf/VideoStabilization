@@ -7,6 +7,13 @@ spatially varying motion for parallax and rolling-shutter artifacts
 past-only smoothing and one-frame latency \cite{liu2016meshflow}. These methods
 motivate our composed-path and crop constraints, while our portable global
 similarity model targets a smaller, deterministic compute envelope.
+LSstab is a particularly close classical online comparison: it estimates a
+global similarity transformation with parallel AC-RANSAC and uses a recursive
+least-squares solver for cinematographic path smoothing \cite{ke2023lsstab}.
+Its SURF/FLANN matching and robust fitting use a desktop GPU; our CPU
+grid/KLT estimator and correction constraints target a measured Jetson operating
+point. A shared global model alone does not establish equivalent quality or
+runtime, so published workstation timings are not used as a Jetson baseline.
 
 \paragraph{Online stabilization.}
 Deep online methods learn motion and smoothing from paired video

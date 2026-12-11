@@ -7,7 +7,7 @@ make paper
 pdfinfo docs/paper/main.pdf | grep Pages
 ```
 
-`make paper` checks the saved asset hashes and compiles the existing manuscript. It does not rerun experiments or claim that the reorganized current source is byte-identical to the frozen study implementation. The current draft is 10 pages; check the page count again after final editing. The journal limit is 12 double-column pages including references and bio.
+`make paper` checks the saved asset hashes and compiles the existing manuscript. It does not rerun experiments or claim that the reorganized current source is byte-identical to the frozen study implementation. The current draft is 11 pages after adding LSstab; check the page count again after final editing. The journal limit is 12 double-column pages including references and bio.
 
 ## Remaining submission work
 

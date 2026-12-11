@@ -1,0 +1,46 @@
+# Declared 2026-11-30 before running. Motion-blur extension of
+# objective_fast_pan.yaml; settings and every limit are copied unchanged.
+#
+# Question: do pan-induced exposure blur and fast motion together produce the
+# resets/rejections seen on real QuickRotation clips (77% of top-spike windows
+# overlapped a reset there), which the clean fast_pan case never triggered?
+#
+# pan-blur: horizontal box blur of length shutter_fraction x intended pixels
+# moved in that frame (the i.i.d. jitter adds no blur). At 660 px/s and 30 FPS
+# the camera moves 22 px per frame: shutter 0.5 (a 180-degree shutter) gives an
+# 11 px blur and 1.0 gives 22 px. The shutter of the MotionStab cameras is
+# unknown; the two levels bracket it. fast_pan repeats the unblurred control.
+#
+# Declared arms: baseline and no resets (smoothing.reset_after_failures=1000000).
+# Resets are implicated only if blurred cases show resets/rejections and the
+# no-reset arm lowers output residual acceleration on those cases.
+resolution: [640, 360]
+fps: 30.0
+frames: 240
+warmup_frames: 15
+seeds: [73, 137]
+guard_modes: [false, true]
+cases:
+  - {id: fast_pan, motion: pan_burst, speed_px_s: 660.0, accel_px_s2: 2120.0, effect: none, shake: true}
+  - {id: fast_pan_blur_half, motion: pan_burst, speed_px_s: 660.0, accel_px_s2: 2120.0, effect: pan-blur, shutter_fraction: 0.5, shake: true}
+  - {id: fast_pan_blur_full, motion: pan_burst, speed_px_s: 660.0, accel_px_s2: 2120.0, effect: pan-blur, shutter_fraction: 1.0, shake: true}
+limits:
+  min_registration_fraction: 0.95
+  max_input_observer_error_px: 1.0
+  max_target_error_p95_px: 10.0
+  max_rotation_error_p95_deg: 2.0
+  max_heldout_residual_p95_px: 4.0
+  min_match_coverage: 0.25
+  min_distortion: 0.97
+  min_aligned_psnr_db: 20.0
+  min_source_coverage: 0.999
+  min_retained_source_area: 0.80
+  min_comparison_area: 0.45
+  min_acceleration_reduction_percent: 50.0
+  min_intent_gain: 0.75
+  max_intent_gain: 1.25
+  max_introduced_motion_rms_px: 0.30
+  max_recovery_frames: 10
+  # Held-out point tracking after fitting a global similarity. ORB residual is diagnostic.
+  max_landmark_residual_p95_px: 4.0
+  min_landmark_support: 0.65
