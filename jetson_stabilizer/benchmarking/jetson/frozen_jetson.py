@@ -43,7 +43,7 @@ def prepare(destination: Path) -> None:
                 shutil.copy2(path, target)
     for name in ("pyproject.toml",):
         shutil.copy2(ROOT / name, source / name)
-    selected = config_dict(load_config(ROOT / "configs/jetson_risk_aware.yaml"))
+    selected = config_dict(load_config(ROOT / "configs/hardware/jetson_risk_aware.yaml"))
     selected["smoothing"]["intent_coherence_enabled"] = False
     selected["hybrid"]["enabled"] = False
     selected["foreground"]["enabled"] = False

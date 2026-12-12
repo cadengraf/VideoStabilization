@@ -47,7 +47,7 @@ def parse_args():
         choices=["identity", "reference", "reencode", "fixed-zoom", "jetsonstab"],
         required=True,
     )
-    parser.add_argument("--config", default="configs/jetson_nano.yaml")
+    parser.add_argument("--config", default="configs/hardware/jetson_nano.yaml")
     parser.add_argument("--output-dir", required=True)
     parser.add_argument("--split", default="")
     parser.add_argument("--category", default="")

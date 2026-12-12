@@ -1,0 +1,31 @@
+# Declared 2026-12-08 before running. Development selection: a deployable
+# dense / learned motion estimator for the Jetson (and possibly the Pi).
+# Motivation: configs/experiments/diagnostic_learned_motion_bound.yaml (RAFT-large path
+# +9.88 free) and configs/experiments/diagnostic_zoom_path.yaml (guard, resets and scale
+# explain < 50% of the Zooming gap -> motion accuracy).
+# Path-only harness as in the RAFT bound: same causal window (sigma 10, past
+# 30, L0), same renderer (budget 1.08 clamp, free black border); per-frame
+# similarity step = RANSAC (2.2 px at full res, 500 iterations) on dense flow
+# sampled on an 8 px grid at the flow resolution, mapped to full resolution,
+# scale removed, composed as the engine does, no resets.
+# Arms (speed measured 2026-12-08 before quality, gpu_timing.jsonl and the
+# DIS console timing recorded in cpu_timing.jsonl):
+#   dis_uf_320       DIS ultrafast at 320x180 (CPU, ~0.3 ms flow)
+#   dis_fast_320     DIS fast at 320x180 (~0.7 ms)
+#   dis_fast_640     DIS fast at 640x360 (~2.4 ms)
+#   dis_med_320      DIS medium at 320x180 (~3.1 ms)
+#   raft_s_320_6     RAFT-small C_T_V2, 320x184, 6 updates (GPU 4.3 ms, 4090)
+#   raft_l_320_6     RAFT-large C_T_SKHT_V2, 320x184, 6 updates (GPU 6.0 ms)
+# References (not selectable): classical engine path guard on, classical
+# guard off (results/zoom_path_20261208 engine / noguard), RAFT-large full
+# 640x360 12 updates (results/learned_motion_20261206).
+# Data: MotionStab 220 (development).
+# Budget: CPU arms <= 3.5 ms per frame on one desktop core (flow + fit);
+# GPU arms <= 6.5 ms per pair on the 4090 (fp32).
+# Primary: free render. Delta vs classical guard off (the better classical
+# path), paired clip bootstrap 95% CI (10,000, seed 20261130).
+# Eligible: within budget, overall delta >= +2, no category harmed (CI upper
+# < 0). Selection: highest overall delta; ties within 0.5 -> faster.
+# Outcome: the selected estimator is implemented as an opt-in motion backend
+# and must then pass a declared fresh-data test and on-device timing before
+# any profile uses it. If none is eligible, the learned route is closed for now.

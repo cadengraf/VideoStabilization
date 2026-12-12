@@ -1,0 +1,32 @@
+# Declared 2026-12-03 before running. Development selection, POST-HOC
+# MOTIVATED by configs/experiments/dev_low_latency_smoother.yaml: the Gaussian window
+# (sigma 10) beat the shipped one-euro on MotionStab overall and DeepStab at
+# every lookahead 0-3, but failed eligibility only on MotionStab QuickRotation
+# (-1.46 to -1.83 HF). Those window arms ran outside the engine. This tests the
+# window inside the engine (smoothing.mode=window), where the shipped stack
+# applies to it: smoothing max-correction clamp, risk controller (fed by the
+# one-euro rotation_intent, which still runs), crop. The turn gate is disabled
+# in the shipped config, so it does not take part.
+#
+# A second family narrows the window during turns (window_intent_adaptive):
+# the window's -3 dB cutoff (~0.1325 / (sigma * dt)) is raised towards
+# smoothing.rotation_intent_cutoff_hz by rotation_intent, the same rule the
+# one-euro uses. No new tuned parameter.
+#
+# Code: jetson_stabilizer smoothing.mode / window_* (default one-euro).
+# Equivalence: default renders of 10 development clips (first two per
+# MotionStab category) are pixel-identical to results/ranking_20261201
+# current (checked 2026-12-03, all 10 identical), so current is reused.
+#
+# Arms (config results/ranking_20261201/current_config.yaml, guard on, paper
+# renderer and evaluator), all with smoothing.mode=window,
+# window_sigma_frames=10, window_past_frames=30:
+#   win_L{0,1,2,3}         window_lookahead_frames = L
+#   win_intent_L{0,1,2,3}  same + window_intent_adaptive=true
+# Data: MotionStab 220 and DeepStab 60 (both development).
+# Statistics and rule unchanged from configs/experiments/dev_low_latency_smoother.yaml:
+# paired delta HF vs current, clip bootstrap 95% CI (10,000, seed 20261130).
+# Eligible: no MotionStab category with HF CI below 0, DeepStab CI not below 0.
+# Tier 0 (L=0) and tier 1 (L<=3): eligible arm with the largest mean of
+# (MotionStab delta, DeepStab delta). Tier winners go to a separately declared
+# test on fresh footage; no default change from this file.

@@ -1,0 +1,20 @@
+# Declared 2026-12-02 before running. Descriptive comparison; NO default change.
+#
+# Question: can the historical paper controller's settings plus the 2026-12-01
+# guard fixes beat both it and the current default?
+# Finding before running: the historical controller's effective configuration
+# equals the current one in every shared key; it differs only by having the
+# foreground guard off (plus newer, default-off features). The 2026-12-01 fixes
+# act only with the guard on. Arms (current code, paper renderer and evaluator):
+#   current:   guard on, rejection_mode=predict, consensus_model=applied
+#   guard_off: guard off (= historical controller on today's code)
+#   fitted:    guard on, predict, consensus_model=fitted
+# Data: MotionStab 220 (development), DeepStab 60 (exposed), NUS 143 (exposed:
+# August mesh test, and the 2026-12-01 guard tests). No unused data remains, so
+# nothing here can change a default. fitted already failed its declared NUS test
+# (configs/experiments/guard_consensus_model.yaml) and is not re-litigated on this metric.
+# Reproduction check: guard_off on MotionStab should match the stored historical
+# controller (38.753% HF); report the per-clip difference.
+# Report: paper-evaluator HF reduction (plus LF ratio, FOV, distortion) per set
+# and category; paired arm - current with 10,000-sample clip bootstrap 95% CI.
+# Use: name the candidate to confirm when a genuinely unused dataset exists.

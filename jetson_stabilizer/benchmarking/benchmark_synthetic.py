@@ -22,7 +22,7 @@ from jetson_stabilizer.causal_global_stabilization.pipeline import Stabilization
 
 def parse_args():
     parser = argparse.ArgumentParser()
-    parser.add_argument("--config", default="configs/jetson_balanced.yaml")
+    parser.add_argument("--config", default="configs/hardware/jetson_balanced.yaml")
     parser.add_argument("--frames", type=int, default=240)
     parser.add_argument("--width", type=int, default=640)
     parser.add_argument("--height", type=int, default=360)

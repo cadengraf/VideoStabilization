@@ -1,0 +1,31 @@
+# Declared 2026-12-09 before running. POST-HOC diagnostic (not a test): why
+# the engine DIS backend (configs/experiments/dev_dis_backend.yaml, wide_dis: Zooming
+# +3.01) keeps so little of the path-only DIS gain (Zooming +45.59,
+# configs/experiments/dev_learned_motion_jetson.yaml). No decision or profile change can
+# come from this run; it only says where to look next.
+# Data: MotionStab Zooming (31 clips, development).
+# Common: wide_dis engine settings (results/ranking_20261201/current_config.yaml
+# + window sigma 10 / past 30 / L0 / coherence, no crop, guard off,
+# motion.backend=dis ultrafast grid 8 at 320x180). Every recorded-step arm is
+# composed without resets, scale removed, and smoothed by the path-only
+# harness smoother (gap.smooth_segments, L0, sigma 10), free render, so arms
+# differ only in the per-frame steps.
+# Arms:
+#   harness   path-only DIS steps (reused: learned_dev_20261208/dis_uf_320_free)
+#   engine    engine native output (reused: dis_dev_20261209 wide_dis)
+#   rec       engine path steps (_select_path_step output)
+#   swap_rej  rec, with every frame the engine did not accept replaced by
+#             the harness step (cost of rejections / phase / prediction)
+#   swap_acc  rec, with every accepted frame replaced by the harness step
+#             (cost of the engine fit on frames it accepts)
+#   nogate    engine with plausibility and quality gates disabled
+#             (min_inliers 3, min_inlier_ratio 0, min_coverage 0,
+#             max_reprojection_error 1e3, max_scale_change 1, max translation
+#             fraction 1, max rotation 90, phase_fallback off), steps recorded
+# Reported: Zooming mean HF per arm, paired delta vs rec (bootstrap 10,000,
+# seed 20261130); per-clip share of frames by engine method; median per-frame
+# step disagreement engine vs harness on accepted frames (px, translation +
+# rotation x half diagonal).
+# Reading (descriptive): the gap share closed by an arm = (arm - rec) /
+# (harness - rec). engine vs rec shows the cost of the engine's smoother,
+# resets and gates on the path, separately from the steps.

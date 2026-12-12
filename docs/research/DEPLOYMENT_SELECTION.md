@@ -1,6 +1,6 @@
 # Deployment selection audit
 
-Selected: `configs/jetson_risk_aware.yaml`, also shipped as
+Selected: `configs/hardware/jetson_risk_aware.yaml`, also shipped as
 `jetson_stabilizer/profiles/jetson.yaml`. The root `config.yaml` shares its
 motion, smoothing, crop, risk, foreground, and hybrid settings; capture and
 output settings intentionally differ.

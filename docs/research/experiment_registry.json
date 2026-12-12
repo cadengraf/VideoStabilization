@@ -141,7 +141,7 @@
   "decision": "Rejected: QuickRotation improves about 4.4 points, but Regular/Crowd/Zooming controls lose about 69/69/43 points; distortion gate also fails.",
   "provenance_note": "Runs from verified snapshot source. Protocol, exact input hashes, effective configurations and outputs are recorded before/after execution. Five selected clips cannot establish population performance.",
   "artifacts": [
-   "configs/research_pilot.yaml",
+   "configs/experiments/research_pilot.yaml",
    "results/research_cycle_20261104/kalman_pilot/request.json",
    "results/research_cycle_20261104/kalman_pilot/report.md",
    "results/research_cycle_20261104/kalman_pilot/decision.json"
@@ -154,8 +154,8 @@
   "decision": "Both rejected by the unchanged gates. A is close to the baseline (QuickRotation +0.34/+1.58, controls +0.91/+2.63/-0.95 points) but misses the +2-point QuickRotation gate and the distortion gate. B repeats the original pattern (QuickRotation about +4.2, controls -63/-63/-38): window intent opens the filter on ordinary jitter. A matched-bandwidth Kalman is not a lever for QuickRotation.",
   "provenance_note": "Two candidates were screened on the same five clips. Development observations only. The distortion gate uses a per-clip single-frame minimum.",
   "artifacts": [
-   "configs/research_pilot_kalman_bandwidth.yaml",
-   "configs/research_pilot_kalman_range.yaml",
+   "configs/experiments/research_pilot_kalman_bandwidth.yaml",
+   "configs/experiments/research_pilot_kalman_range.yaml",
    "results/research_cycle_20261130/kalman_bandwidth_pilot/report.md",
    "results/research_cycle_20261130/kalman_bandwidth_pilot/decision.json",
    "results/research_cycle_20261130/kalman_range_pilot/report.md",
@@ -169,7 +169,7 @@
   "decision": "Diagnosis only. No resets or rejected motion occurred, and disabling resets or risk changed nothing. 83% of fast-pan top spikes fall in pan start/stop windows, where output residual acceleration is 9.1 px versus raw 11.7 px. Removing the crop constraint reduces that only to 8.2 px while doubling lag. The intent gate opens the smoother during fast pans (intent >0.5 on 92% of cruise frames) and passes jitter; disabling it is worse (38% crop-saturated frames). All 8 runs fail the unchanged 10 px target-error limit (lag 16.6 px even at Regular speed).",
   "provenance_note": "Snapshot stabilizer source and effective configuration match the 32/32 landmark run; legacy pan_shake and stationary_shake input/output hashes and metrics reproduce exactly. Real-video resets presumably arise from image effects absent here (blur, parallax, foreground), not from pan kinematics alone.",
   "artifacts": [
-   "configs/objective_fast_pan.yaml",
+   "configs/experiments/objective_fast_pan.yaml",
    "results/fast_pan_20261130/reference/freeze.json",
    "results/fast_pan_20261130/invariance/results.json",
    "results/fast_pan_20261130/baseline/report.md",
@@ -182,9 +182,9 @@
   "data_role": "Same snapshot, protocol and generated inputs as the fast-pan baseline arm",
   "hypothesis": "A constant-velocity Kalman smoother (variant A, 0.6 Hz base cutoff) follows steady pans with less lag. Declared rule: lower target error p95 and no higher residual acceleration on every fast_pan run.",
   "decision": "Not supported on 0/8 runs. fast_pan residual acceleration RMS 5.54 to 7.72 px, target error p95 19.7 to 21.2 px, crop-saturated frames 15% to 63%; settling-window target error 4.7 to 20.5 px (overshoot after pan stops, the declared risk). Target error is bounded by the about 24 px crop margin in both arms, so acceleration and crop share are the more sensitive measures.",
-  "provenance_note": "Declared in configs/diagnostic_fast_pan_kalman.yaml before running. Diagnostic only.",
+  "provenance_note": "Declared in configs/experiments/diagnostic_fast_pan_kalman.yaml before running. Diagnostic only.",
   "artifacts": [
-   "configs/diagnostic_fast_pan_kalman.yaml",
+   "configs/experiments/diagnostic_fast_pan_kalman.yaml",
    "results/fast_pan_20261130/kalman_bandwidth/request.json",
    "results/fast_pan_20261130/attribution_kalman/report.md"
   ]
@@ -196,7 +196,7 @@
   "decision": "Not supported: 0 resets and 0 rejected estimates in all 24 runs; the no-reset arm is identical and blur changes residual acceleration by under 0.1 px. In the existing real-clip telemetry, foreground-phase estimates are 22% of the 8 frames before resets versus 4.8% overall, which points to the foreground guard's phase fallback (plausibly parallax) rather than blur.",
   "provenance_note": "fast_pan control hashes and metrics reproduce the earlier fast-pan baseline exactly. Uniform blur of a textured planar scene; no parallax, rolling shutter or low-texture content. The real-clip enrichment is descriptive.",
   "artifacts": [
-   "configs/objective_fast_pan_blur.yaml",
+   "configs/experiments/objective_fast_pan_blur.yaml",
    "results/fast_pan_blur_20261130/reference/freeze.json",
    "results/fast_pan_blur_20261130/attribution/report.md"
   ]
@@ -208,7 +208,7 @@
   "decision": "Mechanism confirmed: all 245 reference reset onsets occur on guard rejections (234 foreground-ambiguous); guard off removes all of them, hold_ambiguous leaves 33. Declared rule: improvement for both arms. Guard off at 1.08: composed HF +3.45 points [2.49, 4.51], shock p95 21.5 -> 11.6 px, 37/44 clips improved; hold_ambiguous: +1.65 [0.69, 2.71], shock p95 -> 13.7 px. In-sample only: no default change until control categories are checked. Synthetic moving_foreground passes with the guard on and off (guard on lowers residual acceleration by ~0.35 px).",
   "provenance_note": "Snapshot results/roadmap_20261130/reference (same as rotation-full). Declared before running; analysis script saved beside results. Supersedes the 2026-11-30 blur-entry reading that foreground-phase estimates cause resets: they neighbour reset frames but are accepted estimates.",
   "artifacts": [
-   "configs/diagnostic_foreground_resets.yaml",
+   "configs/experiments/diagnostic_foreground_resets.yaml",
    "results/foreground_resets_20261130/guard_off/request.json",
    "results/foreground_resets_20261130/hold_ambiguous/request.json",
    "results/foreground_resets_20261130/analyze.py",
@@ -223,7 +223,7 @@
   "decision": "Not reproduced: 0 resets and 0 foreground-ambiguous estimates in all 24 runs; the hold_ambiguous arm is identical. Parallax raises output residual acceleration (guard-on 5.4-5.6 -> 6.3-7.1 px). Seed 73 parallax runs are measurement_invalid (oracle match coverage 0.21-0.24 < 0.25 with the band masked); limits unchanged. Real-clip ambiguity more plausibly comes from features concentrated in one textured region (the guard's 'localized' branch), which uniformly textured fixtures cannot produce.",
   "provenance_note": "New snapshot results/fast_pan_parallax_20261130/reference adds only the parallax effect; fast_pan control reproduces the earlier fast-pan baseline.",
   "artifacts": [
-   "configs/objective_fast_pan_parallax.yaml",
+   "configs/experiments/objective_fast_pan_parallax.yaml",
    "results/fast_pan_parallax_20261130/reference/freeze.json",
    "results/fast_pan_parallax_20261130/baseline/report.md",
    "results/fast_pan_parallax_20261130/hold_ambiguous/report.md",
@@ -237,7 +237,7 @@
   "decision": "Declared rule: no harm in any category for guard_off or hold_ambiguous at 1.08; both are candidate defaults pending a confirmatory run. guard_off: Crowd +2.93 [-0.22, +6.50], Parallax +4.56 [+1.21, +8.38], Regular -0.48 [-1.56, +0.45], Zooming +14.45 [+12.39, +16.69] composed HF points. POST-HOC decomposition (guard_inert = guard estimator, guard never acts): guard decisions cost QuickRotation 3.24 and Zooming 14.91 points (326 resets on all 32 Zooming clips) and have no detectable benefit anywhere (Crowd shock +0.75 [-0.05, +1.79] without them is the only hint). foreground.enabled=false also swaps feature selection to image-order fill truncated at 240 of 336 slots (bottom grid row ~16 of 84); that change alone adds +3.29 [+0.44, +6.63] on Crowd and +4.40 [+1.02, +8.27] on Parallax.",
   "provenance_note": "Snapshot results/roadmap_20261130/reference. guard_inert was added after seeing results and is labelled post-hoc. The selection effect is an unintended confound of the guard_off arm, not a designed intervention; the bottom-row mechanism is an interpretation, not tested.",
   "artifacts": [
-   "configs/diagnostic_foreground_categories.yaml",
+   "configs/experiments/diagnostic_foreground_categories.yaml",
    "results/foreground_categories_20261130/run.sh",
    "results/foreground_categories_20261130/analyze.py",
    "results/foreground_categories_20261130/combined_table.md",
@@ -252,9 +252,9 @@
   "data_role": "Held-out: NUS Running 22 clips (never used before), DAVIS 2017 val 30 clips (never used for guard decisions; noisy evaluator). Development: MotionStab five categories, 220 clips, for H2 only.",
   "hypothesis": "H1: removing the guard's decisions (guard_inert) improves held-out video. H2: masking feature detection in the bottom third (motion.bottom_ignore_fraction=0.33) reproduces the accidental Crowd/Parallax gain and generalizes.",
   "decision": "H1 safe but unconfirmed: NUS Running +2.00 [-0.36, +5.09] composed HF points (13/22 clips better), shock p95 -11.97 [-24.75, -2.64] px; DAVIS -1.70 [-5.42, +0.83], no harm (guard rarely acts there). H2 not supported: development improvement on Crowd +2.43 [+0.45, +4.67] and Parallax +5.58 [+2.26, +9.25], no harm on QuickRotation, Regular or Zooming; but held-out NUS Running -2.54 [-7.29, +0.92] and DAVIS +17.87 [-3.89, +57.10] show no detectable effect. Three NUS Running clips (0, 8, 9) have composed-path shock p95 of 172-5859 px with full registration, which dominates their means.",
-  "provenance_note": "Declared in configs/confirm_foreground_guard.yaml before running. New snapshot adds only motion.bottom_ignore_fraction (default 0); baseline and guard_inert on 10 development clips are pixel-identical to the earlier snapshot (40/40 streams). Bottom mask applies to feature detection only; tracked features may persist into the band. CORRECTION 2026-12-01: NUS (all 143 clips, all categories) was previously the test set of the August mesh experiment (results/mesh_nus_fresh_20260824_101032), so it is exposed test data, not untouched; it was not used to tune the guard.",
+  "provenance_note": "Declared in configs/experiments/confirm_foreground_guard.yaml before running. New snapshot adds only motion.bottom_ignore_fraction (default 0); baseline and guard_inert on 10 development clips are pixel-identical to the earlier snapshot (40/40 streams). Bottom mask applies to feature detection only; tracked features may persist into the band. CORRECTION 2026-12-01: NUS (all 143 clips, all categories) was previously the test set of the August mesh experiment (results/mesh_nus_fresh_20260824_101032), so it is exposed test data, not untouched; it was not used to tune the guard.",
   "artifacts": [
-   "configs/confirm_foreground_guard.yaml",
+   "configs/experiments/confirm_foreground_guard.yaml",
    "results/foreground_confirm_20261130/reference/freeze.json",
    "results/foreground_confirm_20261130/equivalence/baseline/per_video.csv",
    "results/foreground_confirm_20261130/equivalence/guard_inert/per_video.csv",
@@ -269,9 +269,9 @@
   "data_role": "Held-out NUS Running 22 and DAVIS 2017 val 30; development MotionStab five categories, 220 clips. Same pixel outputs as the 2026-11-30 runs.",
   "hypothesis": "The global composed path's frame-0 lever arm (211,477 px reach and 0.14x-87x cumulative scale on NUS Running clip 9/8) distorts HF/shock; a frame-local composition fixes it. Under it, removing the guard's decisions (foreground.guard_decisions=false) causes no harm anywhere.",
   "decision": "Default change reverted by the declared rule: held-out NUS Running local HF -0.79 [-1.54, -0.16] (harm) although local shock improves -2.36 [-3.13, -1.64]; DAVIS no detectable effect. Development, decisions off: QuickRotation +2.92 [+2.18, +3.68], Crowd +1.99 [+1.20, +2.87], Zooming +15.84 [+13.68, +18.06], Parallax and Regular no detectable effect. foreground.guard_decisions remains available, default true. Bottom mask (on top of decisions off) improves NUS Running +0.33 [+0.04, +0.62] with no DAVIS harm, but its development check used the old metric and the guard-on combination is untested. Local-metric zoom-only calibration: -7.9 to -8.1 on MotionStab, -6.6 on NUS Running, -26.2 on DAVIS (DAVIS error is not the lever arm).",
-  "provenance_note": "Declared in configs/rescore_local_metric.yaml before running; the metric fix itself was motivated by the 2026-11-30 Running outliers and is labelled post-hoc. 3240/3240 stabilized and control streams and old composed metrics identical to the earlier runs. Old composed columns are retained unchanged. CORRECTION 2026-12-01: NUS (all 143 clips, all categories) was previously the test set of the August mesh experiment (results/mesh_nus_fresh_20260824_101032), so it is exposed test data, not untouched; it was not used to tune the guard.",
+  "provenance_note": "Declared in configs/experiments/rescore_local_metric.yaml before running; the metric fix itself was motivated by the 2026-11-30 Running outliers and is labelled post-hoc. 3240/3240 stabilized and control streams and old composed metrics identical to the earlier runs. Old composed columns are retained unchanged. CORRECTION 2026-12-01: NUS (all 143 clips, all categories) was previously the test set of the August mesh experiment (results/mesh_nus_fresh_20260824_101032), so it is exposed test data, not untouched; it was not used to tune the guard.",
   "artifacts": [
-   "configs/rescore_local_metric.yaml",
+   "configs/experiments/rescore_local_metric.yaml",
    "results/rescore_20261201/reference/freeze.json",
    "results/rescore_20261201/run.sh",
    "results/rescore_20261201/analyze.py",
@@ -298,7 +298,7 @@
   "decision": "Completed: 26/32 runs pass; six held-out correspondence-residual flags remain. All sampled known-correct controls pass. No full-contract pass or deployment promotion.",
   "provenance_note": "Uses frozen reference_v4 and fixed engineering limits. Prior observer-development runs are explicitly invalidated/superseded. The current runtime settings are preserved; synthetic acceleration reduction is not the real-video HF metric.",
   "artifacts": [
-   "configs/objective_validation.yaml",
+   "configs/experiments/objective_validation.yaml",
    "results/objective_validation_20261111/reference_v4/freeze.json",
    "results/objective_validation_20261111/evaluation_v4/request.json",
    "results/objective_validation_20261111/evaluation_v4/report.md",
@@ -313,7 +313,7 @@
   "decision": "Rule not met; default stays 0.0. Improvement on Running (+0.55 [+0.09, +1.00]), Crowd (+0.77) and Parallax (+6.49); no effect on DAVIS, QuickRotation, Regular; harm on Zooming (HF -0.26 [-0.50, -0.04], shock +0.14 [+0.04, +0.25]). Option remains available.",
   "provenance_note": "Comparator guard_on reused from results/rescore_20261201 after 50/50 pixel-identical equivalence check against the new snapshot. 0.33 fixed in advance; held-out sets were already seen once for this mask. CORRECTION 2026-12-01: NUS (all 143 clips, all categories) was previously the test set of the August mesh experiment (results/mesh_nus_fresh_20260824_101032), so it is exposed test data, not untouched; it was not used to tune the guard.",
   "artifacts": [
-   "configs/confirm_bottom_mask.yaml",
+   "configs/experiments/confirm_bottom_mask.yaml",
    "results/bottom_mask_20261201/reference/freeze.json",
    "results/bottom_mask_20261201/run.sh",
    "results/bottom_mask_20261201/analyze.py",
@@ -330,7 +330,7 @@
   "artifacts": [
    "results/heldout_nus_20261201/manifest.json",
    "results/heldout_nus_20261201/heldout.args",
-   "configs/guard_rejection_mode.yaml"
+   "configs/experiments/guard_rejection_mode.yaml"
   ]
  },
  {
@@ -340,7 +340,7 @@
   "decision": "Adopted foreground.rejection_mode=predict as default. Stage 1: hold and predict both improve 4/5 categories, no harm; predict picked (mean dHF +2.25 vs +2.19). Stage 2 pooled NUS (119 gated): predict dHF +0.74 [+0.39, +1.12], dshock -1.53 [-2.09, -1.05], no category harm -> PASS. decisions_off: pooled no detectable effect, harm on NUS Crowd (-0.88 [-1.38, -0.38]) -> fail. guard_decisions stays true.",
   "provenance_note": "Equivalence 50/50 vs rescore guard_on; new default verified 10/10 pixel-identical to the predict arm. config.yaml notes a visual review that found hold_ambiguous wiggly; predict has not been visually reviewed. CORRECTION 2026-12-01: NUS (all 143 clips, all categories) was previously the test set of the August mesh experiment (results/mesh_nus_fresh_20260824_101032), so it is exposed test data, not untouched; it was not used to tune the guard.",
   "artifacts": [
-   "configs/guard_rejection_mode.yaml",
+   "configs/experiments/guard_rejection_mode.yaml",
    "results/guard_rejection_20261201/reference/freeze.json",
    "results/guard_rejection_20261201/run_dev.sh",
    "results/guard_rejection_20261201/run_heldout.sh",
@@ -356,8 +356,8 @@
   "decision": "Not adopted; foreground.consensus_model stays applied (switch kept). Development: Zooming +8.04 [+6.58, +9.56] (32/32), QuickRotation +1.17, Crowd +0.55, no harm. Synthetic: standard suite bit-identical (no zoom in any case); new looming_foreground case passes in both modes. NUS pooled: +0.03 [-0.22, +0.28], no detectable effect (QuickRotation +0.34 improvement, no category harm). NUS Running (report only) harm -0.80. Guard events fell on NUS too (Zooming 7.7% -> 1.6%, Running 23.6% -> 10.5%) without a quality gain.",
   "provenance_note": "Equivalence 50/50 (dev) and 865/865 (held-out default vs earlier predict run). Looming case added after the standard suite proved uninformative and before stage-2 results; limits unchanged. The looming object (20-50% of width) caused at most 2 guard events per run, so larger looming objects remain untested. CORRECTION 2026-12-01: NUS (all 143 clips, all categories) was previously the test set of the August mesh experiment (results/mesh_nus_fresh_20260824_101032), so it is exposed test data, not untouched; it was not used to tune the guard.",
   "artifacts": [
-   "configs/guard_consensus_model.yaml",
-   "configs/objective_looming.yaml",
+   "configs/experiments/guard_consensus_model.yaml",
+   "configs/experiments/objective_looming.yaml",
    "results/guard_consensus_20261201/reference/freeze.json",
    "results/guard_consensus_20261201/run_dev.sh",
    "results/guard_consensus_20261201/run_heldout.sh",
@@ -382,12 +382,12 @@
  },
  {
   "id": "Historical settings + guard fixes comparison, 2026-12-02",
-  "data_role": "MotionStab 220 (development), DeepStab 60 (exposed), NUS 143 (exposed, 4th use); descriptive, no decision (configs/combo_ranking.yaml)",
+  "data_role": "MotionStab 220 (development), DeepStab 60 (exposed), NUS 143 (exposed, 4th use); descriptive, no decision (configs/experiments/combo_ranking.yaml)",
   "hypothesis": "Compare current default (guard on, predict, applied), guard_off (historical risk controller on today's code) and fitted (guard on, predict, consensus_model=fitted) on the paper evaluator.",
   "decision": "No default change (declared descriptive). MotionStab HF: guard_off 38.75 (+2.30 [+1.71, +2.99] vs current), fitted 37.97 (+1.52 [+1.12, +1.98]), current 36.45; both gains concentrated in Zooming (+7.8). DeepStab: current 8.60, fitted 8.20 (-0.40 [-0.94, +0.03]), guard_off 7.59 (-1.01 [-1.83, -0.34]). NUS pooled: guard_off +0.31 [-0.62, +1.91], fitted +0.27 [-0.62, +1.84], no detectable difference; guard_off worse on NUS Crowd, Parallax, Running; fitted worse on Crowd, Running. Candidate for a genuinely unused dataset: fitted (keeps most of the Zooming gain, smaller losses than guard_off).",
   "provenance_note": "guard_off reproduces the stored historical controller per clip exactly (220/220 MotionStab, 60/60 DeepStab, max |delta| 0.000). Current MotionStab/DeepStab renders reused from results/ranking_20261201. Paired clip bootstrap 10,000, seed 20261130.",
   "artifacts": [
-   "configs/combo_ranking.yaml",
+   "configs/experiments/combo_ranking.yaml",
    "results/combo_20261202/run.sh",
    "results/combo_20261202/analyze.py",
    "results/combo_20261202/table.md"
@@ -395,12 +395,12 @@
  },
  {
   "id": "Gap decomposition vs libvidstab and NNDVS, 2026-12-02",
-  "data_role": "DeepStab 60 (exposed), MotionStab 220 (development); diagnostic, no decision (configs/diagnostic_gap_decomposition.yaml)",
+  "data_role": "DeepStab 60 (exposed), MotionStab 220 (development); diagnostic, no decision (configs/experiments/diagnostic_gap_decomposition.yaml)",
   "hypothesis": "Attribute the gaps to libvidstab (DeepStab) and NNDVS (MotionStab) to risk controller, crop budget, and lookahead, using the engine's own raw path smoothed offline (Gaussian sigma 15, 30 past + L future).",
   "decision": "No default change. Motion estimation is not the bottleneck: our raw path with a +-30 window and no crop scores 81.00 on DeepStab vs libvidstab 76.73, and 60.69 on MotionStab vs NNDVS 46.19. libvidstab and NNDVS leave 4.3% and 3.0% of output black (coverage 0.957, 0.970), which scale-only FOV ignores. Under the shipped 1.08 crop: DeepStab current 8.60, window L=0 25.86, L=5 32.95, L=15 43.25; MotionStab current 36.45, L=0 33.13, L=5 39.96, L=15 50.13 (above NNDVS with full coverage). Risk off: DeepStab +1.86, MotionStab -0.12. Candidate for a fresh-data test: a short lookahead window (L=5, ~167 ms at 30 fps) under the 1.08 crop.",
   "provenance_note": "Harness replay of the engine warp reproduced engine renders pixel-identically (2 DeepStab clips, max abs diff 0). Offline arms have no risk controller. Stored libvidstab/NNDVS outputs re-scored with today's evaluator; HF identical to stored values. Window shape and sigma not tuned. HF/LF only; intent following and catch-up behaviour not measured.",
   "artifacts": [
-   "configs/diagnostic_gap_decomposition.yaml",
+   "configs/experiments/diagnostic_gap_decomposition.yaml",
    "results/gap_20261202/run.sh",
    "results/gap_20261202/offline_render.py",
    "results/gap_20261202/analyze.py",
@@ -409,12 +409,12 @@
  },
  {
   "id": "Low-latency smoother selection, 2026-12-02",
-  "data_role": "MotionStab 220 (development), DeepStab 60 (now development); selection, no default change (configs/dev_low_latency_smoother.yaml)",
+  "data_role": "MotionStab 220 (development), DeepStab 60 (now development); selection, no default change (configs/experiments/dev_low_latency_smoother.yaml)",
   "hypothesis": "Find a causal (tier 0) or <=3-frame lookahead (tier 1) smoother that beats the shipped one-euro under the 1.08 crop with no MotionStab category or DeepStab harm.",
   "decision": "No eligible arm in either tier under the declared rule. One-euro retunes: DeepStab +0.1 to +0.7, MotionStab -0.3 to -13.7. Gaussian window sigma 10 under the 1.08 clamp: L=0 MotionStab +0.54 [-0.14, +1.25], DeepStab +17.35; L=1 +2.12 / +18.72; L=2 +4.19 / +20.94; L=3 +6.21 / +22.86; every window arm harms MotionStab QuickRotation (sigma 10: -1.46 to -1.83). Post-hoc observation (not a decision): window arms run without the engine's turn gate and risk controller, a plausible cause of the QuickRotation loss.",
   "provenance_note": "Window arms via results/gap_20261202/offline_render.py (harness replay check passed). One-euro arms via render_manifest with --set. Shipped smoothing is min_cutoff 0.6, responsiveness 1.8 (arm values aligned before launch). CORRECTION 2026-12-03: analyze.py first tested eligibility with the CI lower bound (requiring significant gains) instead of the declared harm rule (CI entirely below 0). Re-run with the declared rule: still no eligible arm in either tier (every window arm harms QuickRotation; one-euro retunes harm Crowd/Parallax); decision unchanged.",
   "artifacts": [
-   "configs/dev_low_latency_smoother.yaml",
+   "configs/experiments/dev_low_latency_smoother.yaml",
    "results/smoother_20261202/run.sh",
    "results/smoother_20261202/analyze.py",
    "results/smoother_20261202/table.md"
@@ -422,12 +422,12 @@
  },
  {
   "id": "Engine window smoother selection, 2026-12-03",
-  "data_role": "MotionStab 220 and DeepStab 60 (development); selection, no default change (configs/dev_engine_window_smoother.yaml; post-hoc motivated)",
+  "data_role": "MotionStab 220 and DeepStab 60 (development); selection, no default change (configs/experiments/dev_engine_window_smoother.yaml; post-hoc motivated)",
   "hypothesis": "Inside the engine (max-correction clamp, risk controller, crop), a Gaussian window (sigma 10, 30 past, L future) avoids the QuickRotation harm of the offline window arms.",
   "decision": "Tier winners (declared rule): tier 0 window L=0: MotionStab +0.47 [-0.05, +0.99], DeepStab +1.23 [+0.03, +2.47]; tier 1 window L=3 (99 ms): MotionStab +5.70 [+5.12, +6.26], DeepStab +2.90 [+1.37, +4.62]; no category harmed. QuickRotation harm gone (L=0 +0.30). Intent-adaptive variants harmed DeepStab (-3.7 to -6.1) and are out. Both winners go to a declared fresh-footage test. Post-hoc observation: in-engine DeepStab gains are far below the offline window under the same crop (9.84 vs 25.96 at L=0), so a shipped-stack stage (likely the risk controller) absorbs most of the DeepStab benefit.",
   "provenance_note": "Default renders pixel-identical to results/ranking_20261201 on 10 dev clips. The first analysis printout said 'no eligible arm' because analyze.py tested the CI lower bound (requiring a significant gain) instead of the declared harm rule (CI entirely below 0). Spotted from the printed CIs, fixed to the declared rule, and re-run; the same fix applied to the 2026-12-02 selection did not change its outcome.",
   "artifacts": [
-   "configs/dev_engine_window_smoother.yaml",
+   "configs/experiments/dev_engine_window_smoother.yaml",
    "results/engine_window_20261203/run.sh",
    "results/engine_window_20261203/analyze.py",
    "results/engine_window_20261203/table.md"
@@ -435,12 +435,12 @@
  },
  {
   "id": "Engine window with risk controller off, 2026-12-03",
-  "data_role": "MotionStab 220 and DeepStab 60 (development); diagnostic, no default change (configs/diagnostic_engine_window_risk.yaml; post-hoc motivated)",
+  "data_role": "MotionStab 220 and DeepStab 60 (development); diagnostic, no default change (configs/experiments/diagnostic_engine_window_risk.yaml; post-hoc motivated)",
   "hypothesis": "The risk controller absorbs most of the window smoother's DeepStab gain inside the engine.",
   "decision": "Confirmed. Risk off: DeepStab L=0 25.96 (vs 9.84 risk on; offline harness 25.96), L=3 31.48 (vs 11.51); MotionStab unchanged overall. But risk off brings back the QuickRotation harm (L=0 -1.71 [-2.24, -1.22], L=3 -1.44 [-2.03, -0.84]), so risk-off arms are not eligible and the tier winners stay window L=0 and L=3 with risk on. The risk controller protects fast rotation and costs 16-20 HF points on DeepStab shake.",
   "provenance_note": "Risk-off in-engine numbers reproduce the offline harness (DeepStab L=0 25.96 vs 25.96, L=3 31.48 vs 31.46), cross-validating harness and engine. Same declared eligibility rule (CI upper bound below 0 = harm).",
   "artifacts": [
-   "configs/diagnostic_engine_window_risk.yaml",
+   "configs/experiments/diagnostic_engine_window_risk.yaml",
    "results/engine_window_risk_20261203/run.sh",
    "results/engine_window_risk_20261203/analyze.py",
    "results/engine_window_risk_20261203/table.md"
@@ -448,12 +448,12 @@
  },
  {
   "id": "Turn-only risk gate, 2026-12-04",
-  "data_role": "MotionStab 220 and DeepStab 60 (development); selection, no default change (configs/dev_turn_only_risk.yaml; post-hoc motivated by the risk-off diagnostic)",
+  "data_role": "MotionStab 220 and DeepStab 60 (development); selection, no default change (configs/experiments/dev_turn_only_risk.yaml; post-hoc motivated by the risk-off diagnostic)",
   "hypothesis": "Gating the risk controller's turn intent by direction consistency keeps the QuickRotation protection and releases large back-and-forth shake.",
   "decision": "Supported for EMA coherence gating; rejected for the 5-frame window intent. Hard coherence gate (intent_coherence_enabled, min multiplier 0.05) wins both tiers: L=0 MotionStab +0.47 [-0.06, +0.98], DeepStab +7.63 [+5.89, +9.37] (16.23 HF vs incumbent 9.84); L=3 MotionStab +5.73 [+5.14, +6.29], DeepStab +10.74 [+8.90, +12.65] (19.34 vs 11.51). No category harmed; QuickRotation +0.10 / -0.01 (risk off: -1.71 / -1.44). Soft coherence (multiplier 0.5) is eligible but smaller. 5-frame window intent harms Parallax (-8.29 / -4.91) and DeepStab. About half of the risk-off DeepStab gain is recovered (16.23 of 25.96; 19.34 of 31.48).",
   "provenance_note": "Uses existing knobs only; in smoothing.mode=window they change only the risk controller's gate. min multiplier 0.05 was chosen before running as a near-hard gate, not tuned. Tier winners go to a separately declared fresh-footage test; MotionStab and DeepStab are development data.",
   "artifacts": [
-   "configs/dev_turn_only_risk.yaml",
+   "configs/experiments/dev_turn_only_risk.yaml",
    "results/turn_risk_20261204/run.sh",
    "results/turn_risk_20261204/analyze.py",
    "results/turn_risk_20261204/table.md"
@@ -461,12 +461,12 @@
  },
  {
   "id": "Fresh-footage test of turn-gated window candidates, 2026-12-04",
-  "data_role": "CONFIRMATORY on fresh data: UAV123 84 real sequences + VisDrone2019-MOT-train 50 sequences (first 300 frames each), never used before in this repo (configs/test_fresh_footage.yaml with pre-render amendment). Now exposed.",
+  "data_role": "CONFIRMATORY on fresh data: UAV123 84 real sequences + VisDrone2019-MOT-train 50 sequences (first 300 frames each), never used before in this repo (configs/experiments/test_fresh_footage.yaml with pre-render amendment). Now exposed.",
   "hypothesis": "The development tier winners (window L=0 / L=3, risk gated by hard coherence) improve HF over the shipped default on unseen UAV footage.",
   "decision": "NOT CONFIRMED for either candidate under the declared rule. Pooled 134 clips: cand_L0 +8.20 [-0.54, +21.90], cand_L3 +9.74 [-1.58, +24.09]; no category with >= 5 clips harmed. Report only: VisDrone cand_L0 +4.99 [+2.05, +7.86], cand_L3 +10.59 [+6.97, +14.76]; UAV123 CIs very wide. POST-HOC diagnosis (does not change the decision): clip-level percentages explode on near-static gimbal clips (input HF rms <= 0.001, e.g. boat6 cand_L3 -421, bird1 -181/-68) and on uav4, where current adds HF (0.020 -> 0.173) and both candidates fix it (+787/+756). Medians: cand_L0 +1.96, cand_L3 +6.52; clips improved 85/134 and 97/134.",
   "provenance_note": "Mean of per-clip HF % is unstable when input shake is near zero. A future confirmatory test should pre-declare a robust primary statistic (e.g. median or ratio of summed HF rms) and a minimum input-shake filter, on data other than UAV123/VisDrone train, which are now exposed. No default change.",
   "artifacts": [
-   "configs/test_fresh_footage.yaml",
+   "configs/experiments/test_fresh_footage.yaml",
    "results/fresh_20261204/build_clips.py",
    "results/fresh_20261204/run.sh",
    "results/fresh_20261204/analyze.py",
@@ -475,12 +475,12 @@
  },
  {
   "id": "LaSOT pooled confirmation test, 2026-12-05",
-  "data_role": "CONFIRMATORY on fresh data: LaSOT test split 280 sequences (first 300 frames), never used in this repo; 207 included by the declared input_hf_rms >= 0.002 filter (configs/test_lasot_pooled.yaml). Now exposed.",
+  "data_role": "CONFIRMATORY on fresh data: LaSOT test split 280 sequences (first 300 frames), never used in this repo; 207 included by the declared input_hf_rms >= 0.002 filter (configs/experiments/test_lasot_pooled.yaml). Now exposed.",
   "hypothesis": "The turn-gated window candidates reduce pooled HF versus the shipped default on unseen real video.",
   "decision": "Declared rule: cand_L0 CONFIRMED (pooled delta +7.97 [+1.18, +86.20], median per-clip +2.33, 128/207 improved); cand_L3 NOT CONFIRMED (pooled delta -2.75 [-9.96, +79.79], median per-clip +6.05, 170/207 improved). POST-HOC diagnosis (does not change the verdicts): one clip, kite-4, has input_hf_rms 11.92 (~1700x the median 0.0071) and carries 85% of the pooled input, so the pooled statistic is effectively that clip; cand_L3's failure comes from its kite-4 output (1.72 vs current 0.30). Without kite-4: pooled HF current -42.57, cand_L0 +10.15, cand_L3 +4.88. Current makes several clips much worse (airplane-15 0.10 -> 0.43, gecko-16 0.017 -> 0.31, gecko-1 0.047 -> 0.22); both candidates fix them.",
   "provenance_note": "A sum-pooled statistic needs a cap or a per-clip-normalized robust statistic (e.g. median of log output/input ratio) against single extreme clips; that is a lesson for future declarations, not a re-analysis of this test. kite-4 was not inspected visually; the extreme input value may be an evaluator artifact.",
   "artifacts": [
-   "configs/test_lasot_pooled.yaml",
+   "configs/experiments/test_lasot_pooled.yaml",
    "results/lasot_20261205/build_clips.py",
    "results/lasot_20261205/run.sh",
    "results/lasot_20261205/analyze.py",
@@ -489,12 +489,12 @@
  },
  {
   "id": "LaSOT training-split ratio test, 2026-12-06",
-  "data_role": "CONFIRMATORY on fresh data: LaSOT training split 1120 sequences (first 300 frames), disjoint from the test split, never used in this repo; 858 included by input_hf_rms >= 0.002 (configs/test_lasot_train_ratio.yaml). Now exposed.",
+  "data_role": "CONFIRMATORY on fresh data: LaSOT training split 1120 sequences (first 300 frames), disjoint from the test split, never used in this repo; 858 included by input_hf_rms >= 0.002 (configs/experiments/test_lasot_train_ratio.yaml). Now exposed.",
   "hypothesis": "Per clip, the candidates leave less HF shake than the shipped default (median ln output ratio < 0) without harming any LaSOT class.",
   "decision": "cand_L3 (window L=3, hard coherence risk gate) CONFIRMED: median ln ratio -0.073 [-0.081, -0.065] (7.0% less shake left), 676/858 clips improved, 0 of 70 classes harmed. Added as opt-in profile jetson_stabilizer/profiles/lookahead_100ms.yaml per the declared adoption rule; not the default (99 ms delay). cand_L0 (zero delay) NOT CONFIRMED: median ln ratio -0.024 [-0.030, -0.017] (2.4% less shake), 535/858 improved, but 2 classes harmed (tank, volleyball), so the default is unchanged. POST-HOC note (does not change the verdict): with 70 class tests at 95%, about 1.75 false harm flags are expected by chance; the flagged effects are small (volleyball +0.041 median ln ratio).",
   "provenance_note": "Third confirmatory test of these candidates (after UAV123+VisDrone and LaSOT test split). The class harm rule was declared before data and is applied as written.",
   "artifacts": [
-   "configs/test_lasot_train_ratio.yaml",
+   "configs/experiments/test_lasot_train_ratio.yaml",
    "results/lasot_train_20261206/build_clips.py",
    "results/lasot_train_20261206/run.sh",
    "results/lasot_train_20261206/analyze.py",
@@ -504,24 +504,24 @@
  },
  {
   "id": "Zero-delay free-border selection, 2026-12-06",
-  "data_role": "DEVELOPMENT: MotionStab 220 + DeepStab (already exposed). configs/dev_free_border_zero_delay.yaml.",
+  "data_role": "DEVELOPMENT: MotionStab 220 + DeepStab (already exposed). configs/experiments/dev_free_border_zero_delay.yaml.",
   "hypothesis": "At zero delay, dropping the 1.08 crop (no zoom, no clamp, black border) with the cohhard window smoother gives more HF reduction while keeping valid coverage >= 0.95 on each dataset and harming no category.",
   "decision": "Selected per declared rule: cohhard L0 with 1.08 crop (mean delta +4.05; MotionStab 36.92, DeepStab 16.23). Free-border arms NOT eligible: free_cand MotionStab 50.60 (cov 0.961) / DeepStab 43.76 (cov 0.948 < 0.95) and Zooming harmed (-6.87 [-14.88, -0.54]); free_cand_norisk 50.75 / 47.19 (cov 0.940) with the same Zooming harm. Reference causal_free (one-euro, no crop) 43.66 / 16.35. POST-HOC (no verdict change): free_cand MotionStab 50.60 exceeds NNDVS 46.19 at slightly lower coverage (0.961 vs 0.970); libvidstab on DeepStab 76.73 remains far ahead.",
   "provenance_note": "Thresholds (coverage 0.95 per dataset, category harm rule) declared before rendering and applied as written.",
   "artifacts": [
-   "configs/dev_free_border_zero_delay.yaml",
+   "configs/experiments/dev_free_border_zero_delay.yaml",
    "results/free_border_20261206/run.sh",
    "results/free_border_20261206/analyze.py"
   ]
  },
  {
   "id": "Learned-motion upper bound (RAFT), 2026-12-06",
-  "data_role": "DIAGNOSTIC on development data: MotionStab 220. configs/diagnostic_learned_motion_bound.yaml.",
+  "data_role": "DIAGNOSTIC on development data: MotionStab 220. configs/experiments/diagnostic_learned_motion_bound.yaml.",
   "hypothesis": "Replacing only the camera path (classical engine vs RAFT-large dense flow + RANSAC similarity, scale removed) under the same causal sigma-10 L0 window raises HF reduction by >= +2 somewhere.",
   "decision": "Headroom found (declared reading: >= +2 in some category -> separately declared Jetson-only learned/fallback estimator development test). budget: classical 36.99 vs RAFT 42.07, +5.08 [+3.56, +6.80]; almost all from Zooming +30.91 [+26.97, +35.06], QuickRotation +1.69, others within noise. free: 50.58 vs 60.46, +9.88 [+6.09, +14.63]; Zooming +56.33, QuickRotation +8.89, Crowd +1.02, Parallax -0.87 and Regular -0.60 (small, CIs exclude 0). POST-HOC caveat: classical path includes engine resets, RAFT path has none, so part of the Zooming gap may be reset policy rather than motion accuracy; to be separated in the follow-up test.",
   "provenance_note": "Offline RAFT on desktop RTX 4090; measures quality headroom only, not deployable speed.",
   "artifacts": [
-   "configs/diagnostic_learned_motion_bound.yaml",
+   "configs/experiments/diagnostic_learned_motion_bound.yaml",
    "results/learned_motion_20261206/raft_steps.py",
    "results/learned_motion_20261206/bound_render.py",
    "results/learned_motion_20261206/analyze.py",
@@ -531,12 +531,12 @@
  },
  {
   "id": "NUS candidate benchmark table, 2026-12-08",
-  "data_role": "DESCRIPTIVE on exposed data: NUS 143 (configs/test_nus_candidates.yaml); no default change possible.",
+  "data_role": "DESCRIPTIVE on exposed data: NUS 143 (configs/experiments/test_nus_candidates.yaml); no default change possible.",
   "hypothesis": "Report how the zero-delay candidate, the 100 ms profile and the no-crop zero-delay candidate compare with the shipped default and libvidstab on NUS.",
   "decision": "Descriptive. Mean HF: shipped 5.75; cand_L0 (1.08 crop) 11.08, +5.34 [+3.99, +7.15], 120/143 better; cand_L3 13.31, +7.56 [+6.03, +9.53], 138/143; cand_L0_free (black border) 33.73 at coverage 0.943, +27.99 [+25.17, +30.89], 143/143; libvidstab (offline, report only) 65.07 at coverage 0.944. Every candidate improves every NUS category (cand_L0 Zooming +0.84 [+0.08, +1.64] is the smallest).",
   "provenance_note": "current reused from results/combo_20261202/nus/current (same config and code path). libvidstab added by a declared amendment before any result.",
   "artifacts": [
-   "configs/test_nus_candidates.yaml",
+   "configs/experiments/test_nus_candidates.yaml",
    "results/nus_cand_20261208/run.sh",
    "results/nus_cand_20261208/analyze.py",
    "results/nus_cand_20261208/table.md",
@@ -546,12 +546,12 @@
  },
  {
   "id": "Pi Zero 2 W low-compute profile selection, 2026-12-08",
-  "data_role": "DEVELOPMENT: MotionStab 220 + DeepStab 60 (configs/dev_pi_zero_profile.yaml).",
+  "data_role": "DEVELOPMENT: MotionStab 220 + DeepStab 60 (configs/experiments/dev_pi_zero_profile.yaml).",
   "hypothesis": "A reduced motion estimator (zero delay, black border, guard off) fits a 3.3 ms single-desktop-core budget at 854x480 while losing no more than 3 HF (CI lower bound) vs the same settings at full motion resolution.",
   "decision": "Selected pi_e160 (160x90, 80 features, RANSAC 200; 2.86 ms idle proxy): MotionStab 52.34 (-0.41 [-0.84, -0.01] vs pi_full 52.75), DeepStab 43.46 (-0.77 [-2.09, +0.02] vs 44.23), coverage 0.961 / 0.948. All three reduced arms eligible; fastest wins. Added as opt-in profile jetson_stabilizer/profiles/pi_zero.yaml. POST-HOC observations (no verdict): vs shipped default the profile settings give MotionStab +15.9 and DeepStab +34.9 HF; with the guard off the no-crop candidate shows no Zooming harm (pi_full Zooming +2.11 [-6.34, +8.99] vs shipped), unlike the guard-on free_cand (-6.87). Real Pi speed unmeasured; the 10x A53 slowdown is an assumption.",
   "provenance_note": "Timing measured on an idle machine before quality renders (pi_timing.jsonl, baseline_timing.jsonl restored from console output after an accidental delete). Profile re-timed under load at 4.06 ms; idle retime of the profile file: 2.91 ms median at 854x480, 4.23 ms at 1280x720 (warp 2.5 ms dominates at 720p).",
   "artifacts": [
-   "configs/dev_pi_zero_profile.yaml",
+   "configs/experiments/dev_pi_zero_profile.yaml",
    "results/lowcompute_20261208/time_profile.py",
    "results/lowcompute_20261208/run.sh",
    "results/lowcompute_20261208/analyze.py",
@@ -563,12 +563,12 @@
  },
  {
   "id": "Zoom path decomposition, 2026-12-08",
-  "data_role": "DIAGNOSTIC on development data: MotionStab 220 (configs/diagnostic_zoom_path.yaml).",
+  "data_role": "DIAGNOSTIC on development data: MotionStab 220 (configs/experiments/diagnostic_zoom_path.yaml).",
   "hypothesis": "Path resets, the foreground guard, or dropping scale explain >= 50% of the RAFT Zooming headroom (free render) without harming another category.",
   "decision": "No arm explains it (declared reading) -> the Zooming gap is mainly motion accuracy; the learned/fallback estimator development test stays next. Free render, Zooming delta vs engine (RAFT gap +56.33): noreset +0.11 (0%); noguard +8.93 [+7.27, +10.64] (16%), overall +2.87 [+1.97, +3.82], no category harmed; noguard_noreset identical to noguard (no resets occur without the guard); scale +7.22 (13%) at coverage 0.913; raft_scale +57.67 (102%). Budget render: noguard +2.13 overall, Zooming +8.89; scale -6.24 overall. Step logs: guard holds 7.3% of Zooming and 8.8% of QuickRotation frames (mostly foreground-ambiguous). POST-HOC: the guard is a real, harm-free cost in the no-crop mode (+2.9 overall) but below this diagnostic's bar; a guard change needs its own declared test.",
   "provenance_note": "engine arm reproduced the RAFT bound's classical render byte-identically (Zooming/0 md5).",
   "artifacts": [
-   "configs/diagnostic_zoom_path.yaml",
+   "configs/experiments/diagnostic_zoom_path.yaml",
    "results/zoom_path_20261208/zoom_render.py",
    "results/zoom_path_20261208/run.sh",
    "results/zoom_path_20261208/analyze.py",
@@ -577,12 +577,12 @@
  },
  {
   "id": "Guard off in zero-delay no-crop mode, fresh data, 2026-12-08",
-  "data_role": "CONFIRMATORY: LaSOT test 280 + UAV123 84 + VisDrone 50 never rendered with the guard off in this mode; 279 included by input_hf_rms >= 0.002 (configs/test_guard_off_free.yaml). Now exposed for this contrast.",
+  "data_role": "CONFIRMATORY: LaSOT test 280 + UAV123 84 + VisDrone 50 never rendered with the guard off in this mode; 279 included by input_hf_rms >= 0.002 (configs/experiments/test_guard_off_free.yaml). Now exposed for this contrast.",
   "hypothesis": "In the zero-delay black-border mode, guard off leaves less HF shake per clip than guard on (median ln ratio < 0) with no source harmed.",
   "decision": "CONFIRMED: pooled median ln(noguard/guard) -0.007 [-0.012, -0.003] (0.7% less shake left), 162/279 clips better; LaSOT -0.005 [-0.011, +0.000], UAV123 -0.036 [-0.071, -0.010], VisDrone -0.007 [-0.024, +0.012]; no source harmed. Coverage unchanged (0.964 -> 0.963). Added opt-in profile jetson_stabilizer/profiles/zero_delay_wide.yaml per the declared adoption rule; the jetson default is unchanged. Note: the effect is small on fresh data; LaSOT mean HF fell 27.27 -> 25.92 (means are dominated by a few extreme clips; the declared statistic is the median ratio). Development evidence: MotionStab +2.15 [+1.55, +2.85], DeepStab +0.47 [-0.16, +1.17].",
-  "provenance_note": "Motivated by configs/diagnostic_zoom_path.yaml; rule declared before rendering.",
+  "provenance_note": "Motivated by configs/experiments/diagnostic_zoom_path.yaml; rule declared before rendering.",
   "artifacts": [
-   "configs/test_guard_off_free.yaml",
+   "configs/experiments/test_guard_off_free.yaml",
    "results/guard_free_20261208/run.sh",
    "results/guard_free_20261208/analyze.py",
    "results/guard_free_20261208/table.md",
@@ -591,12 +591,12 @@
  },
  {
   "id": "Deployable dense / learned motion selection, 2026-12-08",
-  "data_role": "DEVELOPMENT: MotionStab 220 (configs/dev_learned_motion_jetson.yaml).",
+  "data_role": "DEVELOPMENT: MotionStab 220 (configs/experiments/dev_learned_motion_jetson.yaml).",
   "hypothesis": "A within-budget dense or learned flow estimator, fitted to a similarity by RANSAC on an 8 px grid, beats the classical guard-off path by >= +2 HF (free render) with no category harmed.",
   "decision": "Selected dis_uf_320 (OpenCV DIS ultrafast at 320x180, CPU, 0.45 ms flow+fit on one desktop core): free 60.90 HF, +7.45 [+4.06, +11.85] vs classical guard off (53.45); every category improved or neutral (Zooming +45.59, QuickRotation +2.48, Crowd/Parallax/Regular +0.3 to +0.6). dis_fast_320 had the top delta (+7.82) but is within 0.5, so the faster arm wins by the declared tie rule. All DIS arms eligible; RAFT-small/large at 320x184 not eligible (Crowd, Parallax, Regular harmed) and no better than DIS. Budget render: dis_uf_320 +3.42. Key finding: dense flow on the whole frame, not the neural network, accounts for the RAFT upper-bound gain; it also runs within the Pi CPU budget scale. Next per declaration: implement as an opt-in motion backend, then a declared fresh-data test and on-device timing before any profile uses it.",
   "provenance_note": "Path-only harness (no guard, no resets, no acceptance gating); the engine implementation must reproduce it. Zooming CIs are wide (few extreme clips). Idle timing in idle_timing.jsonl; GPU timing gpu_timing.jsonl.",
   "artifacts": [
-   "configs/dev_learned_motion_jetson.yaml",
+   "configs/experiments/dev_learned_motion_jetson.yaml",
    "results/learned_dev_20261208/flow_steps.py",
    "results/learned_dev_20261208/dev_render.py",
    "results/learned_dev_20261208/run.sh",
@@ -610,12 +610,12 @@
  },
  {
   "id": "Engine DIS motion backend development check, 2026-12-09",
-  "data_role": "DEVELOPMENT: MotionStab 220 + DeepStab 60 (configs/dev_dis_backend.yaml).",
+  "data_role": "DEVELOPMENT: MotionStab 220 + DeepStab 60 (configs/experiments/dev_dis_backend.yaml).",
   "hypothesis": "motion.backend=dis in the engine (with its gates, phase fallback and resets) reproduces at least half (+3.7) of the path-only DIS gain on MotionStab with no category or DeepStab harm.",
   "decision": "Did NOT reproduce. wide_dis +1.02 [+0.56, +1.51] MotionStab, +0.18 [-0.77, +1.57] DeepStab; wide_dis_t11 (selected by the declared mean-delta rule) +0.72 [+0.26, +1.23] / +0.98 [-0.18, +2.45]. Zooming only +3.01 / +2.21 vs +45.59 path-only. crop_dis vs cand_L0 not eligible: MotionStab -0.92 [-1.73, -0.18] (Crowd, QuickRotation, Zooming harmed), DeepStab +1.33. No fresh-data test, no profile change. The backend stays in the code as an opt-in (default features). Timing (idle, one core, 854x480): wide 4.30-4.36 ms, wide_dis 4.78-4.84 ms (+0.5 ms).",
   "provenance_note": "The gap between path-only (+7.45) and engine (+1.02) is unexplained; candidates (engine gates/fallback, resets, fitting at 320 px vs full res, hard-estimate retry) are post-hoc and untested.",
   "artifacts": [
-   "configs/dev_dis_backend.yaml",
+   "configs/experiments/dev_dis_backend.yaml",
    "results/dis_dev_20261209/run.sh",
    "results/dis_dev_20261209/analyze.py",
    "results/dis_dev_20261209/table.md",
@@ -626,12 +626,12 @@
  },
  {
   "id": "Engine DIS gap decomposition on Zooming, 2026-12-09",
-  "data_role": "DEVELOPMENT, POST-HOC diagnostic: MotionStab Zooming 32 clips (declaration text said 31; miscount) (configs/diagnostic_dis_engine_gap.yaml).",
+  "data_role": "DEVELOPMENT, POST-HOC diagnostic: MotionStab Zooming 32 clips (declaration text said 31; miscount) (configs/experiments/diagnostic_dis_engine_gap.yaml).",
   "hypothesis": "Descriptive: locate where the engine loses the path-only DIS gain on Zooming.",
   "decision": "No decision (post-hoc). With the harness smoother held fixed: engine path steps (rec) 31.45 HF; path-only DIS 74.27; engine with plausibility/quality gates and phase fallback disabled (nogate) 76.07 = 104% of the gap; swapping harness steps into accepted frames 62.70 (73%), into rejected/phase frames 43.07 (27%). Engine accepted 88.3% of frames, phase fallback 8.2%, rejected 3.6%; accepted-frame step disagreement median 0.13 px, clip p90 median 1.33 px (max 4.68). Reading: the gates and phase fallback, not the DIS flow or fit, cost the gain; the per-arm shares are not additive and the mean is dominated by Zooming/6 (+309) and Zooming/22 (+276). Next: one-gate-at-a-time ablation, then a declared development check of relaxed gates with DIS on all categories (the gates may protect Crowd/Parallax).",
   "provenance_note": "Engine native wide_dis (42.52) > rec (31.45): the engine smoother/coherence adds about +11 on top of the steps, so nogate inside the engine may differ from the harness-smoothed nogate arm.",
   "artifacts": [
-   "configs/diagnostic_dis_engine_gap.yaml",
+   "configs/experiments/diagnostic_dis_engine_gap.yaml",
    "results/dis_gap_20261209/dis_gap.py",
    "results/dis_gap_20261209/run.sh",
    "results/dis_gap_20261209/analyze.py",
@@ -648,12 +648,12 @@
  },
  {
   "id": "Engine DIS single-gate ablation on Zooming, 2026-12-09",
-  "data_role": "DEVELOPMENT, POST-HOC diagnostic: MotionStab Zooming 32 clips (configs/diagnostic_dis_gate_ablation.yaml).",
+  "data_role": "DEVELOPMENT, POST-HOC diagnostic: MotionStab Zooming 32 clips (configs/experiments/diagnostic_dis_gate_ablation.yaml).",
   "hypothesis": "Descriptive: which single engine motion gate costs the DIS gain on Zooming (native engine, wide_dis settings).",
-  "decision": "Two gates matter: max_scale_change 0.06 -> 1.0 (g_scale) 67.75 HF, +25.23 [+20.68, +29.95] vs wide_dis 42.52; phase_fallback off (g_phase) 55.91, +13.40 [+5.26, +23.48]. min_inliers, min_inlier_ratio, min_coverage, max_reprojection_error, max_translation_fraction, max_rotation_degrees: no effect (|delta| <= 0.03). All gates off (g_all) 75.70, +33.18 [+25.36, +42.93]. Declared carry-forward: relaxed = g_scale + g_phase, plus g_all, into configs/dev_dis_relaxed_gates.yaml.",
+  "decision": "Two gates matter: max_scale_change 0.06 -> 1.0 (g_scale) 67.75 HF, +25.23 [+20.68, +29.95] vs wide_dis 42.52; phase_fallback off (g_phase) 55.91, +13.40 [+5.26, +23.48]. min_inliers, min_inlier_ratio, min_coverage, max_reprojection_error, max_translation_fraction, max_rotation_degrees: no effect (|delta| <= 0.03). All gates off (g_all) 75.70, +33.18 [+25.36, +42.93]. Declared carry-forward: relaxed = g_scale + g_phase, plus g_all, into configs/experiments/dev_dis_relaxed_gates.yaml.",
   "provenance_note": "Zooming selected the relaxed set, so Zooming deltas in the follow-up development check are optimistic. Classical wide on Zooming 39.51.",
   "artifacts": [
-   "configs/diagnostic_dis_gate_ablation.yaml",
+   "configs/experiments/diagnostic_dis_gate_ablation.yaml",
    "results/dis_gates_20261209/run.sh",
    "results/dis_gates_20261209/analyze.py",
    "results/dis_gates_20261209/table.md",
@@ -662,12 +662,12 @@
  },
  {
   "id": "Relaxed motion gates (with and without DIS) development check, 2026-12-09",
-  "data_role": "DEVELOPMENT: MotionStab 220 + DeepStab 60 (configs/dev_dis_relaxed_gates.yaml); Zooming used to choose the relaxed set (optimistic there).",
+  "data_role": "DEVELOPMENT: MotionStab 220 + DeepStab 60 (configs/experiments/dev_dis_relaxed_gates.yaml); Zooming used to choose the relaxed set (optimistic there).",
   "hypothesis": "DIS with relaxed gates beats zero_delay_wide by >= +3.7 MotionStab with no category or DeepStab harm.",
-  "decision": "Passes. vs wide (52.75 / 44.23): dis_relaxed (scale gate + phase fallback) +5.77 [+3.76, +8.12] / +0.21; dis_all (all gates off) +6.04 [+3.99, +8.45] / -0.04 [-1.08, +1.39] -> declared winner; no category harmed (Zooming +36.19, QuickRotation +1.55, Crowd/Parallax/Regular +0.5 to +0.9). Report-only feat_all (classical features, all gates off) +5.55 [+3.45, +8.00] / -0.02: the gain is mostly the gates, not DIS (DIS adds about +0.5 outside Zooming/QuickRotation). crop_dis_all vs cand_L0 not eligible: -0.99 [-1.82, -0.23] (Crowd, QuickRotation, Zooming harmed). Next: configs/test_relaxed_gates_fresh.yaml tests dis_all and feat_all on LaSOT train + UAV123 + VisDrone.",
-  "provenance_note": "Gate set selected on Zooming in configs/diagnostic_dis_gate_ablation.yaml.",
+  "decision": "Passes. vs wide (52.75 / 44.23): dis_relaxed (scale gate + phase fallback) +5.77 [+3.76, +8.12] / +0.21; dis_all (all gates off) +6.04 [+3.99, +8.45] / -0.04 [-1.08, +1.39] -> declared winner; no category harmed (Zooming +36.19, QuickRotation +1.55, Crowd/Parallax/Regular +0.5 to +0.9). Report-only feat_all (classical features, all gates off) +5.55 [+3.45, +8.00] / -0.02: the gain is mostly the gates, not DIS (DIS adds about +0.5 outside Zooming/QuickRotation). crop_dis_all vs cand_L0 not eligible: -0.99 [-1.82, -0.23] (Crowd, QuickRotation, Zooming harmed). Next: configs/experiments/test_relaxed_gates_fresh.yaml tests dis_all and feat_all on LaSOT train + UAV123 + VisDrone.",
+  "provenance_note": "Gate set selected on Zooming in configs/experiments/diagnostic_dis_gate_ablation.yaml.",
   "artifacts": [
-   "configs/dev_dis_relaxed_gates.yaml",
+   "configs/experiments/dev_dis_relaxed_gates.yaml",
    "results/dis_relaxed_20261209/run.sh",
    "results/dis_relaxed_20261209/analyze.py",
    "results/dis_relaxed_20261209/table.md"
@@ -675,12 +675,12 @@
  },
  {
   "id": "Relaxed motion gates fresh-data test, 2026-12-09",
-  "data_role": "CONFIRMATORY: LaSOT train 1120 + UAV123 84 + VisDrone 50; 930 included by input_hf_rms >= 0.002 (configs/test_relaxed_gates_fresh.yaml). Now exposed for these settings.",
+  "data_role": "CONFIRMATORY: LaSOT train 1120 + UAV123 84 + VisDrone 50; 930 included by input_hf_rms >= 0.002 (configs/experiments/test_relaxed_gates_fresh.yaml). Now exposed for these settings.",
   "hypothesis": "dis_all and/or feat_all (all motion gates relaxed, zero_delay_wide settings) leave less shake than zero_delay_wide.",
   "decision": "NOT CONFIRMED for both; no change to zero_delay_wide. dis_all vs wide pooled median ln ratio +0.0025 [-0.0004, +0.0070] (441/930 less shake; gecko, tiger flagged). feat_all vs wide +0.0000 [+0.0000, +0.0000]: the gates fire on few fresh clips (98/930 changed). dis_all vs feat_all +0.0029 [-0.0002, +0.0070]: DIS adds no value. The DIS backend stays opt-in (default features).",
   "provenance_note": "Post-hoc (not part of the decision): mean HF wide 18.94, feat_all 15.79, dis_all 18.32, driven by single-clip blowups with gates off (feat_all drone-3 -4166, rabbit-9 -960; dis_all gecko-4 -4113) and large single-clip gains (kite-8 +1407, dog-12 +1439). Without gates, rare catastrophic paths appear; the MotionStab Zooming gain did not transfer to these sources, which contain little optical zoom.",
   "artifacts": [
-   "configs/test_relaxed_gates_fresh.yaml",
+   "configs/experiments/test_relaxed_gates_fresh.yaml",
    "results/relaxed_fresh_20261209/run.sh",
    "results/relaxed_fresh_20261209/analyze.py",
    "results/relaxed_fresh_20261209/table.md"

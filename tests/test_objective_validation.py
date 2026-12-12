@@ -25,7 +25,7 @@ def scene():
 
 @pytest.fixture
 def limits():
-    protocol = yaml.safe_load(Path("configs/objective_validation.yaml").read_text())
+    protocol = yaml.safe_load(Path("configs/experiments/objective_validation.yaml").read_text())
     return dict(protocol["limits"], resolution=protocol["resolution"])
 
 
@@ -125,7 +125,7 @@ def test_recovery_requires_three_consecutive_good_frames(scene, limits):
 
 
 def test_protocol_requires_both_guards_and_complete_turns():
-    protocol = yaml.safe_load(Path("configs/objective_validation.yaml").read_text())
+    protocol = yaml.safe_load(Path("configs/experiments/objective_validation.yaml").read_text())
     validate_protocol(protocol)
     protocol["guard_modes"] = [False]
     with pytest.raises(ValueError, match="both foreground"):
@@ -240,7 +240,7 @@ def test_pan_burst_profile_matches_declared_speed_and_returns_home():
 
 def test_pan_burst_protocol_rejects_profiles_that_do_not_fit():
     from jetson_stabilizer.benchmarking.benchmark_objective import validate_protocol
-    protocol = yaml.safe_load(Path("configs/objective_fast_pan.yaml").read_text())
+    protocol = yaml.safe_load(Path("configs/experiments/objective_fast_pan.yaml").read_text())
     validate_protocol(protocol)
     protocol["cases"][1]["accel_px_s2"] = 500.
     with pytest.raises(ValueError, match="Pan burst"):
@@ -249,7 +249,7 @@ def test_pan_burst_protocol_rejects_profiles_that_do_not_fit():
 
 def test_pan_blur_follows_intended_speed_and_blurs_target_equally():
     from jetson_stabilizer.benchmarking.benchmark_objective import stimulus, validate_protocol
-    protocol = yaml.safe_load(Path("configs/objective_fast_pan_blur.yaml").read_text())
+    protocol = yaml.safe_load(Path("configs/experiments/objective_fast_pan_blur.yaml").read_text())
     validate_protocol(protocol)
     size, fps, frames = (640, 360), 30., 240
     rng = np.random.default_rng(0)
@@ -271,7 +271,7 @@ def test_pan_blur_follows_intended_speed_and_blurs_target_equally():
 
 def test_parallax_moves_near_band_faster_and_masks_it():
     from jetson_stabilizer.benchmarking.benchmark_objective import stimulus, validate_protocol
-    protocol = yaml.safe_load(Path("configs/objective_fast_pan_parallax.yaml").read_text())
+    protocol = yaml.safe_load(Path("configs/experiments/objective_fast_pan_parallax.yaml").read_text())
     validate_protocol(protocol)
     size, fps, frames = (640, 360), 30., 240
     rng = np.random.default_rng(0)
@@ -298,7 +298,7 @@ def test_parallax_moves_near_band_faster_and_masks_it():
 
 def test_looming_patch_grows_centred_and_is_masked():
     from jetson_stabilizer.benchmarking.benchmark_objective import canvas_padding, stimulus, validate_protocol
-    protocol = yaml.safe_load(Path("configs/objective_looming.yaml").read_text())
+    protocol = yaml.safe_load(Path("configs/experiments/objective_looming.yaml").read_text())
     validate_protocol(protocol)
     case = next(c for c in protocol["cases"] if c["effect"] == "looming")
     size, fps, frames = (640, 360), 30., 240

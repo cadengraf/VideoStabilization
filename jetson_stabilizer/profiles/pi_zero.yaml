@@ -1,5 +1,5 @@
 # Opt-in low-compute profile for Raspberry Pi Zero 2 W (4x Cortex-A53).
-# Selected on development data by configs/dev_pi_zero_profile.yaml (2026-12-08):
+# Selected on development data by configs/experiments/dev_pi_zero_profile.yaml (2026-12-08):
 # fastest arm within the speed budget whose HF loss vs the same settings at full
 # motion resolution stayed above -3 on MotionStab and DeepStab.
 # Zero delay, black border (no crop), foreground guard off.

@@ -1,7 +1,7 @@
 # Benchmark protocol
 
 For the current matched deployment comparison, use `python benchmark.py
-prepare|run|analyze --config configs/benchmark.yaml`. The historical candidate
+prepare|run|analyze --config configs/hardware/benchmark.yaml`. The historical candidate
 study below is separate and remains gated.
 
 The sequence is enforced in code:
@@ -22,7 +22,7 @@ data. It is excluded from the active pipeline.
 
 The previous coherence controller was rejected. Legacy remains the deployment
 choice; default and packaged Jetson profiles disable coherence. The explicit
-development candidate in `configs/development_bounded_coherence.yaml` uses a bounded
+development candidate in `configs/experiments/development_bounded_coherence.yaml` uses a bounded
 multiplier: `0.5 + 0.5 * coherence`. It retains the legacy filtered derivative
 for motion-rate estimation and scales adaptive cutoff and intent targets by
 0.5–1.0. The lower bound is configurable through
@@ -64,7 +64,7 @@ metrics. A changed candidate configuration invalidates the held-out gate.
 ## Development gate
 
 `make study-develop` is a controlled intent-controller ablation. Both `legacy` and
-`coherent` load `configs/development_bounded_coherence.yaml`, including the same motion,
+`coherent` load `configs/experiments/development_bounded_coherence.yaml`, including the same motion,
 crop, risk, and rendering settings. The runner changes only
 `smoothing.intent_coherence_enabled`, records both typed overrides in the
 render metadata, and records the invariant in `decision.json`. Synthetic tests

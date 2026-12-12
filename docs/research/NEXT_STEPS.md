@@ -8,7 +8,7 @@ to make engineering decisions without playback preference. The earlier
 playback tasks below remain supplementary; they are not an approval gate for
 objective tests. The synthetic suite evaluates rendered pixels and both
 foreground-guard modes. Human-preference claims still need perceptual evidence.
-The declared protocol is [objective_validation.yaml](../../configs/objective_validation.yaml).
+The declared protocol is [objective_validation.yaml](../../configs/experiments/objective_validation.yaml).
 The [new source snapshot](../../results/objective_validation_20261111/reference_v4/freeze.json)
 retains the observer and renderer used for this cycle. Earlier incomplete
 observer-calibration runs are explicitly invalidated or superseded.
@@ -27,7 +27,7 @@ The files below preserve that distinction.
 | Freeze current implementation | [Reference snapshot](../../results/research_cycle_20261104/reference/freeze.json): complete source copies, effective inherited configuration, dirty-tree patch, environment and evaluator hashes. Guard enabled, minimum zoom 1.08, Kalman disabled. |
 | Index existing experiments | [Tracked registry](experiment_registry.json), generated [index](EXPERIMENT_INDEX.md), and [metadata inventory](../../results/research_cycle_20261104/inventory.json). Existing experiment directories remain at their recorded paths. |
 | Resolve metric/visual disagreement | [Synchronized review page](../../results/research_cycle_20261104/zoom_review/index.html), [clip 27](../../results/research_cycle_20261104/zoom_review/27.mp4), [clip 28](../../results/research_cycle_20261104/zoom_review/28.mp4), [observations sheet](../../results/research_cycle_20261104/zoom_review/OBSERVATIONS.md). Human playback observations are pending; no preference is inferred from metrics. |
-| One focused algorithm experiment | **Rejected.** [Declared protocol](../../configs/research_pilot.yaml), [pilot report](../../results/research_cycle_20261104/kalman_pilot/report.md), [decision](../../results/research_cycle_20261104/kalman_pilot/decision.json). Only the existing Kalman enable flag changes; crop/guard stay fixed. |
+| One focused algorithm experiment | **Rejected.** [Declared protocol](../../configs/experiments/research_pilot.yaml), [pilot report](../../results/research_cycle_20261104/kalman_pilot/report.md), [decision](../../results/research_cycle_20261104/kalman_pilot/decision.json). Only the existing Kalman enable flag changes; crop/guard stay fixed. |
 | Continuous live validation | Harness implemented; [desktop smoke](../../results/research_cycle_20261104/live_smoke/summary.json) completed. This host is x86_64 with no camera or tegrastats; live Jetson measurement requires that hardware. |
 | Literature | LSstab added to the manuscript and bibliography; [comparison of five papers](LITERATURE_REVIEW.md) identifies actual versus unmeasured baselines. |
 
@@ -46,7 +46,7 @@ Snapshots include uncommitted source and never depend on a clean Git commit.
   --config config.yaml --output results/new-cycle/reference
 .venv/bin/python -m jetson_stabilizer.benchmarking.research_cycle pilot \
   --snapshot results/new-cycle/reference \
-  --protocol configs/research_pilot.yaml --output results/new-cycle/kalman_pilot
+  --protocol configs/experiments/research_pilot.yaml --output results/new-cycle/kalman_pilot
 ```
 
 The pilot reexecutes Python in the verified snapshot, records exact input

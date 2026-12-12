@@ -1,0 +1,17 @@
+# Declared 2026-12-03 before running. Diagnostic, POST-HOC MOTIVATED by
+# configs/experiments/dev_engine_window_smoother.yaml: the Gaussian window inside the
+# engine kept its MotionStab gains but lost most of its DeepStab gain versus
+# the offline window under the same 1.08 crop (9.84 vs 25.96 at L=0). The
+# offline arms had no risk controller; suspected cause: risk controller.
+#
+# Arms (config results/ranking_20261201/current_config.yaml, guard on,
+# smoothing.mode=window, sigma 10, past 30), each with risk.enabled=false:
+#   win_L0_norisk (lookahead 0), win_L3_norisk (lookahead 3)
+# Comparators: current (results/ranking_20261201) and win_L0 / win_L3
+# (results/engine_window_20261203).
+# Data: DeepStab 60 and MotionStab 220 (development).
+# Statistics and eligibility rule as configs/experiments/dev_engine_window_smoother.yaml
+# (harm = HF CI entirely below 0 in any MotionStab category or DeepStab).
+# Use: if a risk-off arm is eligible and has a larger mean delta than the
+# risk-on winner of its tier, it replaces that winner as the candidate for
+# the fresh-footage test. No default change from this file.

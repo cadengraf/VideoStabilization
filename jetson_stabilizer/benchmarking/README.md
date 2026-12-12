@@ -1,7 +1,7 @@
 # Research and benchmarking tools
 
 The installed library excludes this folder. Start with `python benchmark.py
-prepare|run|analyze --config configs/benchmark.yaml` for a matched Jetson
+prepare|run|analyze --config configs/hardware/benchmark.yaml` for a matched Jetson
 comparison. The code behind that command is
 [`jetson/workflow.py`](jetson/workflow.py).
 

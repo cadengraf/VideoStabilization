@@ -1,5 +1,5 @@
-# Edit this file, then run: python main.py
-# Profiles: jetson default; zero_delay_wide, pi_zero, lookahead_100ms are opt-in (see README); crop_slew, rotation_priority, turn_gate are experiments.
+# Edit this file, then run: make run   (or: python main.py)
+# Profiles: jetson (default), zero_delay_wide, pi_zero, lookahead_100ms, quality. See README.
 profile: jetson
 
 # Confidence-adaptive Gaussian motion filter.
@@ -15,7 +15,7 @@ foreground:
   hold_ambiguous_motion: false
 
 capture:
-  source: /home/megrad/VIDSTAB/jetson_legacy_bundle_v2/measurements/QuickRotation/workloads/720p.mp4                 # camera index, /dev/video*, video file, or stream URL
+  source: results/videos/input.mp4   # camera index, /dev/video*, video file, or stream URL
   width: 1280                # requested camera size; files keep their own size
   height: 720
   fps: 30                    # requested camera rate; files keep their own rate

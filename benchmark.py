@@ -1,4 +1,4 @@
-"""Prepare, run, or analyze a matched benchmark using configs/benchmark.yaml."""
+"""Prepare, run, or analyze a matched benchmark using configs/hardware/benchmark.yaml."""
 
 from __future__ import annotations
 

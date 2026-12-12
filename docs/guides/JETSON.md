@@ -16,7 +16,7 @@ make jetson
 ```
 
 The command refuses to run without a matching held-out pass. It uses
-the frozen `configs/jetson_risk_aware.yaml` controller on prerecorded MotionStab
+the frozen `configs/hardware/jetson_risk_aware.yaml` controller on prerecorded MotionStab
 video, never a webcam, and records repeated 480p, 720p, and 1080p
 algorithm/encoded paths plus a thermal soak.
 

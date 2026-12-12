@@ -26,7 +26,7 @@ For a reproducible source snapshot, first freeze a new reference:
   --config config.yaml --output results/new-objective/reference
 .venv/bin/python -m jetson_stabilizer.benchmarking.benchmark_objective \
   --snapshot results/new-objective/reference \
-  --protocol configs/objective_landmarks.yaml \
+  --protocol configs/experiments/objective_landmarks.yaml \
   --output results/new-objective/evaluation --check
 ```
 
@@ -58,14 +58,14 @@ identical frames. No public dataset or paired stable video is opened.
 | Already steady | Stationary scene | None; detects introduced motion and reports fixed crop cost |
 | Scene cut | Stationary scene | Jitter and a change to a different scene halfway through |
 
-`configs/objective_fast_pan.yaml` adds `pan_burst` cases with the same limits.
+`configs/experiments/objective_fast_pan.yaml` adds `pan_burst` cases with the same limits.
 Each case rests, pans with a trapezoidal velocity profile, rests and pans back.
 `regular_pan` and `fast_pan` use speeds and accelerations measured from the
 MotionStab Regular and QuickRotation inputs; the protocol header records them.
-`configs/objective_fast_pan_blur.yaml` adds a `pan-blur` effect: a horizontal
+`configs/experiments/objective_fast_pan_blur.yaml` adds a `pan-blur` effect: a horizontal
 blur of `shutter_fraction` × the intended pixels moved in that frame, applied
 equally to the reference image.
-`configs/objective_fast_pan_parallax.yaml` adds a `parallax` effect: the bottom
+`configs/experiments/objective_fast_pan_parallax.yaml` adds a `parallax` effect: the bottom
 `near_fraction` of the frame is a near layer that pans `parallax_factor` times
 as far as the background. The background defines the intended path and the
 near band is excluded from scoring.
@@ -134,13 +134,13 @@ difficult output frames cannot disappear silently from averages.
 
 ## Decisions and limits
 
-Thresholds in `configs/objective_landmarks.yaml` are declared engineering
+Thresholds in `configs/experiments/objective_landmarks.yaml` are declared engineering
 criteria, not published standards. They cover output registration, shake,
 intended motion, image fidelity, content and recovery. They remain unchanged
 after seeing results. Every seed and guard mode receives its own checks; an
 overall average cannot override a failed case.
 
-Use `--protocol configs/objective_validation.yaml` to replay the original
+Use `--protocol configs/experiments/objective_validation.yaml` to replay the original
 ORB-based decision rule. Both protocols use the same stimuli and share the
 other engineering limits.
 

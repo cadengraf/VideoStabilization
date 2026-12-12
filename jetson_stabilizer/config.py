@@ -72,7 +72,7 @@ class MotionConfig:
     # grid every dense_grid_step estimate pixels; everything after the
     # correspondences (RANSAC fit, quality gates, phase fallback, guard) is
     # shared. Selected on development data by
-    # configs/dev_learned_motion_jetson.yaml.
+    # configs/experiments/dev_learned_motion_jetson.yaml.
     backend: str = "features"
     dense_preset: str = "ultrafast"
     dense_grid_step: int = 8
@@ -130,7 +130,7 @@ class SmoothingConfig:
     # state still runs so rotation_intent feeds the risk controller.
     # window_intent_adaptive narrows sigma during turns the way one-euro raises
     # its cutoff (towards rotation_intent_cutoff_hz).
-    # configs/dev_engine_window_smoother.yaml
+    # configs/experiments/dev_engine_window_smoother.yaml
     mode: str = "one-euro"
     window_sigma_frames: float = 10.0
     window_past_frames: int = 30
@@ -207,7 +207,7 @@ class ForegroundConfig:
     enabled: bool = True
     # False keeps the guard estimator's round-robin feature selection but skips
     # its rejections. It lowered HF on NUS Running and NUS Crowd
-    # (configs/guard_rejection_mode.yaml), so the default stays on.
+    # (configs/experiments/guard_rejection_mode.yaml), so the default stays on.
     guard_decisions: bool = True
     hold_ambiguous_motion: bool = False
     # What a guard rejection does to the camera path. "reset" (before
@@ -215,13 +215,13 @@ class ForegroundConfig:
     # step; "predict" treats the rejection like a tracking failure (decayed
     # constant-velocity step, reset only after smoothing.reset_after_failures
     # in a row). predict passed the NUS held-out test
-    # (configs/guard_rejection_mode.yaml).
+    # (configs/experiments/guard_rejection_mode.yaml).
     rejection_mode: str = "predict"
     # Model the tile votes are checked against. "applied" is the step used for
     # correction (scale dropped unless motion.estimate_scale); "fitted" is the
     # similarity as estimated, so a real zoom is not mistaken for foreground.
     # fitted gained +8 HF on MotionStab Zooming but had no detectable effect on
-    # NUS held-out (configs/guard_consensus_model.yaml), so applied stays default.
+    # NUS held-out (configs/experiments/guard_consensus_model.yaml), so applied stays default.
     consensus_model: str = "applied"
     minimum_cells: int = 5
     minimum_rows: int = 2

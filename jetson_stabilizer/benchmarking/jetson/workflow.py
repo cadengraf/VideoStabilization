@@ -12,7 +12,7 @@ import yaml
 
 from jetson_stabilizer.benchmarking.jetson.frozen_jetson import prepare, verify
 
-DEFAULT_CONFIG = Path(__file__).resolve().parents[3] / "configs/benchmark.yaml"
+DEFAULT_CONFIG = Path(__file__).resolve().parents[3] / "configs/hardware/benchmark.yaml"
 FIELDS = {"bundle", "regular", "quick_rotation", "clocks", "repeats"}
 
 

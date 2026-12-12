@@ -1,0 +1,42 @@
+# Declared 2026-12-01 before running. Bottom feature mask on top of the
+# current default (foreground.guard_decisions=true), frame-local metric.
+#
+# Why: configs/experiments/rescore_local_metric.yaml found H2 (bottom mask 0.33 on top of
+# guard decisions OFF) an improvement on NUS Running, but the default was
+# reverted to guard decisions ON, the development check of the mask used the
+# old composed metric, and mask + guard decisions was never run. This tests the
+# combination that would actually ship.
+#
+# Caveat: NUS Running and DAVIS were already used once for the bottom mask
+# (H2 above), so they are no longer untouched. 0.33 is kept fixed (the bottom
+# grid row); no other fraction is tried.
+#
+# Snapshot: results/bottom_mask_20261201/reference, frozen from the current
+# tree (guard_decisions default true) via
+# results/roadmap_20261130/reference/effective_config.yaml.
+# Comparator: guard_on from results/rescore_20261201 (heldout and dev).
+# Equivalence before use: default arm of the new snapshot on 10 development
+# clips (first two of each category) must be pixel-identical to rescore
+# guard_on; otherwise rerun guard_on in full in the new snapshot.
+arms:
+  guard_on: {source: results/rescore_20261201 guard_on}
+  bottom: {overrides: [motion.bottom_ignore_fraction=0.33]}
+data:
+  heldout: [NUS Running 22, DAVIS 2017 val 30]
+  development: [MotionStab QuickRotation, Crowd, Parallax, Regular, Zooming]
+# Metric: local_hf_reduction_percent (primary), local_shock_p95_px, at 1.08.
+# Paired clip mean of bottom - guard_on, 10,000-sample clip bootstrap 95% CI,
+# seed 20261130.
+#   harm:        HF CI below 0, or shock CI above 0
+#   improvement: HF CI above 0 and shock CI not above 0
+# Adopt motion.bottom_ignore_fraction=0.33 as the default only if NUS Running
+# shows improvement AND no development category or held-out set shows harm.
+# Otherwise keep 0.0 and leave the option available.
+
+# CORRECTION 2026-12-01 (added after the run): NUS was not unused. All 143 NUS
+# clips (all six categories, including these) were the fresh-test set of the
+# event-triggered mesh experiment, results/mesh_nus_fresh_20260824_101032, read
+# from datasets/NUS/; the index already lists NUS as spent test data. The
+# overlap check here only searched the ~/Downloads path. That experiment tested a
+# mesh warp, not the foreground guard, so it did not tune these decisions, but
+# this set is previously exposed test data, not a pristine held-out set.

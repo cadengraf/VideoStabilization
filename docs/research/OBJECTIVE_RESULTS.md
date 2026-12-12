@@ -32,7 +32,7 @@ A large correspondence residual can indicate deformation or an incorrect descrip
 
 ## Evidence and reproducibility
 
-- [Declared protocol](../../configs/objective_validation.yaml): engineering limits, not publication standards.
+- [Declared protocol](../../configs/experiments/objective_validation.yaml): engineering limits, not publication standards.
 - [Frozen source](../../results/objective_validation_20261111/reference_v4/freeze.json).
 - [Full report](../../results/objective_validation_20261111/evaluation_v4/report.md), [decision](../../results/objective_validation_20261111/evaluation_v4/decision.json), [per-case results](../../results/objective_validation_20261111/evaluation_v4/results.json), and [request / hashes](../../results/objective_validation_20261111/evaluation_v4/request.json).
 - [How to run and interpret the suite](../guides/OBJECTIVE_VALIDATION.md).

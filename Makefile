@@ -6,12 +6,12 @@ VENV_PYTHON := $(VENV)/bin/python
 READY := $(VENV)/.ready
 XFEAT_FLOW ?= ../xfeat-flow
 CONFIG ?= config.yaml
-BENCHMARK_CONFIG ?= configs/benchmark.yaml
+BENCHMARK_CONFIG ?= configs/hardware/benchmark.yaml
 OBJECTIVE_OUTPUT ?= results/objective-validation
 # Device for `make transfer` / `make device-run`; set once here or pass DEVICE=user@ip.
 DEVICE ?= jetson@jetson.local
 
-.PHONY: run benchmark-prepare benchmark-analyze study-develop paper-refresh help setup hybrid-setup dataset dataset-deepstab views benchmark develop hybrid-pareto evaluate final-quality qualitative jetson jetson-risk-ablation paper-assets paper paper-check check objective-check objective-evaluate clean transfer device-run
+.PHONY: run benchmark-prepare benchmark-analyze study-develop paper-refresh help setup hybrid-setup dataset dataset-deepstab views benchmark develop hybrid-pareto evaluate final-quality qualitative jetson jetson-risk-ablation paper-assets paper paper-check check objective-check objective-evaluate clean transfer device-run test
 
 setup: $(READY)
 
@@ -80,6 +80,9 @@ paper: paper-check
 	@command -v latexmk >/dev/null || { echo "latexmk is required to compile the manuscript." >&2; exit 2; }
 	cd docs/paper && latexmk -pdf -interaction=nonstopmode -halt-on-error main.tex
 
+test: setup
+	$(VENV_PYTHON) -m pytest -q tests
+
 check: setup
 	$(VENV_PYTHON) -m compileall -q main.py benchmark.py jetson_stabilizer
 	$(VENV_PYTHON) -m jetson_stabilizer.benchmarking.benchmark_synthetic --frames 120 --moving-foreground --check
@@ -100,19 +103,25 @@ device-run:
 
 clean:
 	rm -rf build dist __pycache__ jetson_stabilizer/__pycache__ jetson_stabilizer/benchmarking/__pycache__ jetson_stabilizer/causal_global_stabilization/__pycache__ jetson_stabilizer/benchmarking/jetson/__pycache__ jetson_stabilizer/benchmarking/paper/__pycache__ jetson_stabilizer/benchmarking/figures/__pycache__ *.egg-info
-	rm -rf docs/paper/generated/.matplotlib
+	rm -rf docs/paper/generated/.matplotlib .pytest_cache tests/__pycache__
 	rm -f docs/paper/main.aux docs/paper/main.bbl docs/paper/main.blg docs/paper/main.fdb_latexmk docs/paper/main.fls docs/paper/main.log docs/paper/main.out
 
 help:
-	@echo "make transfer DEVICE=jetson@<ip>        Copy the stabilizer + test clips to a Jetson/Pi"
-	@echo "make device-run DEVICE=jetson@<ip>      Time the profiles there and fetch results"
-	@echo "make run CONFIG=config.yaml              Run the application"
-	@echo "make benchmark-prepare                  Freeze benchmark source"
-	@echo "make benchmark                          Run matched Jetson comparison"
-	@echo "make benchmark-analyze                  Analyze completed results"
-	@echo "Set BENCHMARK_CONFIG=path.yaml to choose benchmark settings"
-	@echo "make check                             Verify runtime and research code"
-	@echo "make objective-evaluate                 Record pixel-based synthetic results"
-	@echo "make objective-check                    Fail if any declared objective limit fails"
-	@echo "Set OBJECTIVE_OUTPUT=results/new-run for each new objective run"
-	@echo "make paper                             Build the existing paper"
+	@echo "Everyday"
+	@echo "  make setup                              Create .venv and install the package"
+	@echo "  make run [CONFIG=config.yaml]           Stabilize the source set in config.yaml"
+	@echo "  make test                               Run the unit tests"
+	@echo "  make check                              Compile + synthetic check + shellcheck"
+	@echo ""
+	@echo "Devices (Jetson / Raspberry Pi)"
+	@echo "  make transfer DEVICE=user@<ip>          Copy the stabilizer + test clips to the device"
+	@echo "  make device-run DEVICE=user@<ip>        Time the profiles there and fetch results"
+	@echo ""
+	@echo "Benchmarks (settings: configs/hardware/benchmark.yaml, BENCHMARK_CONFIG=...)"
+	@echo "  make benchmark-prepare | benchmark | benchmark-analyze"
+	@echo "  make objective-evaluate | objective-check   (OBJECTIVE_OUTPUT=results/<new-run>)"
+	@echo ""
+	@echo "Paper"
+	@echo "  make paper-check | paper"
+	@echo ""
+	@echo "  make clean                              Remove caches and build files"
