@@ -28,7 +28,7 @@ The broader quality results use separate datasets and protocols. NNDVS official 
 Full-speed synchronized videos place unstabilized, JetsonStab, and `deshake` side by side: [Regular](../../results/outputs/comparison/regular_side_by_side.mp4) and [QuickRotation](../../results/outputs/comparison/quickrotation_side_by_side.mp4). These local outputs are ignored by Git; regenerate all visuals from the saved bundle with:
 
 ```bash
-.venv/bin/python -m jetson_stabilizer.benchmarking.figures.visualize_comparisons --bundle /home/megrad/VIDSTAB/jetson_causal_bundle_v2 --paired-videos
+.venv/bin/python -m jetson_stabilizer.benchmarking.figures.visualize_comparisons --bundle ~/VIDSTAB/jetson_causal_bundle_v2 --paired-videos
 ```
 
 To rebuild just the corrected graphs and frame examples, run `.venv/bin/python -m jetson_stabilizer.benchmarking.figures.visualize_results`. Their source hashes, category values, and figure hashes are in [`figures/corrected_figures_provenance.json`](figures/corrected_figures_provenance.json). The script checks the saved matched-run manifest, causal quality CSVs, and encoded videos against recorded hashes. It does not rerun measurements. Watch the full videos at normal speed before using qualitative claims in a submission.

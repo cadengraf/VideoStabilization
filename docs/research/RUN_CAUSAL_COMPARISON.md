@@ -6,7 +6,7 @@ the completed legacy bundle; no old measurements are overwritten.
 On the workstation:
 
 ```bash
-scp results/jetson-causal-bundle.tar.gz astro@astro4:~/Documents/Github/VideoStabilization/
+scp results/jetson-causal-bundle.tar.gz user@gpu-host:~/Documents/Github/VideoStabilization/
 ```
 
 On the Jetson:
@@ -40,16 +40,16 @@ python3 -c 'import json; print(json.load(open("../causal-measurements/run.json")
 When it says complete, copy the whole bundle to the workstation:
 
 ```bash
-scp -r astro@astro4:~/Documents/Github/VideoStabilization/jetson_causal_bundle /home/megrad/VIDSTAB/
+scp -r user@gpu-host:~/Documents/Github/VideoStabilization/jetson_causal_bundle ~/VIDSTAB/
 ```
 
 On the workstation, from the repository root:
 
 ```bash
 .venv/bin/python -m jetson_stabilizer.benchmarking.jetson.causal_compare analyze \
-  --bundle /home/megrad/VIDSTAB/jetson_causal_bundle \
-  --regular /home/megrad/VIDSTAB/jetson_legacy_bundle_v2/measurements/Regular/workloads/720p.mp4 \
-  --quick-rotation /home/megrad/VIDSTAB/jetson_legacy_bundle_v2/measurements/QuickRotation/workloads/720p.mp4
+  --bundle ~/VIDSTAB/jetson_causal_bundle \
+  --regular ~/VIDSTAB/jetson_legacy_bundle_v2/measurements/Regular/workloads/720p.mp4 \
+  --quick-rotation ~/VIDSTAB/jetson_legacy_bundle_v2/measurements/QuickRotation/workloads/720p.mp4
 ```
 
 Analysis verifies artifact and input hashes, produces `causal-analysis/systems.md`,

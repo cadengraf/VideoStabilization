@@ -10,7 +10,7 @@
 # Results land in results/device_timing/<host>_<time>/ (summary.md is the table).
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
-CLIPS=/home/megrad/VIDSTAB/jetson_legacy_bundle_v2/measurements/QuickRotation/workloads
+CLIPS="${CLIPS:-$HOME/VIDSTAB/jetson_legacy_bundle_v2/measurements/QuickRotation/workloads}"   # folder with 480p.mp4 and 720p.mp4; override with CLIPS=...
 BUILD="$ROOT/results/device_timing/build"
 TAR="$ROOT/results/device_timing/device_timing.tar.gz"
 

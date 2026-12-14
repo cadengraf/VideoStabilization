@@ -8,7 +8,7 @@ the same board or strict live-camera 30 FPS deadline compliance.
 
 ```bash
 .venv/bin/python -m jetson_stabilizer.benchmarking.jetson.audit_lightweight \
-  /home/megrad/VIDSTAB /home/megrad/video_stab \
+  ~/VIDSTAB ~/video_stab \
   --output results/lightweight_audit
 ```
 

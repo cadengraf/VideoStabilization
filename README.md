@@ -54,6 +54,12 @@ python -m pip install -e .              # Jetson (uses JetPack's system OpenCV)
 python -m pip install -e ".[desktop]"   # desktop without OpenCV
 ```
 
+Without cloning:
+
+```bash
+python -m pip install "jetsonstab[desktop] @ git+https://github.com/cadengraf/VideoStabilization.git"
+```
+
 ```python
 from jetson_stabilizer import Stabilizer, open_webcam, stabilize_video
 

@@ -8,7 +8,7 @@
 # file fixes the statistic before new data, and does not revisit that verdict.
 #
 # Data: LaSOT official test split (testing_set.txt, 280 sequences, 70 classes
-# x 4), /media/megrad/Data/LaSOT, never used in this repo. Each clip = first
+# x 4), a local LaSOT copy, never used in this repo. Each clip = first
 # 300 frames (10 s), encoded once at 30 fps, libx264 crf 12 yuv420p, native
 # resolution (frames wider than 1280 resized to width 1280). All arms read the
 # same files. Ground-level handheld / moving-camera video, not drone footage.

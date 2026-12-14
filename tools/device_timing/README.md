@@ -13,7 +13,9 @@ make device-run DEVICE=jetson@<jetson-ip>   # run there, copy results back
 ```
 
 For a Pi, use `DEVICE=pi@<pi-ip>`. `transfer` packs the stabilizer and two test
-clips (17 MB) and unpacks them on the device. `device-run` runs `run.sh` there
+clips (17 MB) and unpacks them on the device. The clips are read from the folder in
+`CLIPS` (default `~/VIDSTAB/jetson_legacy_bundle_v2/measurements/QuickRotation/workloads`).
+That folder must contain `480p.mp4` and `720p.mp4`; set `CLIPS=/your/folder` to use other clips. `device-run` runs `run.sh` there
 and copies the results back to
 `results/device_timing/<host>_<time>/`. `summary.md` holds the table.
 `host.txt` records the power mode and clocks.

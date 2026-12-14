@@ -19,7 +19,7 @@ pdfinfo docs/paper/main.pdf | grep Pages
 The matched causal benchmark is already complete. To verify its frozen source and measurement hashes and restage its table from the saved 60 trials, without rerunning measurements:
 
 ```bash
-.venv/bin/python docs/paper/update_causal_run.py /home/megrad/VIDSTAB/jetson_causal_bundle_v2
+.venv/bin/python docs/paper/update_causal_run.py ~/VIDSTAB/jetson_causal_bundle_v2
 ```
 
 This checks 55 source and 326 measurement hashes, then writes `generated/causal_system_table.tex` and `generated/causal_run_provenance.json`. Other generated assets carry separate historical provenance. The two-clip comparison is descriptive, not a new held-out quality experiment. `make paper-refresh` asks the historical development gate to regenerate assets. That gate currently rejects the later failed coherence candidate, so use the saved, hash-checked assets for this manuscript unless a new study is deliberately frozen.

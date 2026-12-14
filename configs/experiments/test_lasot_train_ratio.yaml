@@ -10,7 +10,7 @@
 # dominate. Fixed now, before data.
 #
 # Data: LaSOT training split (training_set.txt, 1120 sequences, 70 classes x
-# 16), /media/megrad/Data/LaSOT, disjoint from the 280 test-split videos used
+# 16), a local LaSOT copy, disjoint from the 280 test-split videos used
 # in configs/experiments/test_lasot_pooled.yaml, never used in this repo. Clip = first 300
 # frames, 30 fps, libx264 crf 12 yuv420p, native resolution (wider than 1280
 # resized to width 1280). Inclusion: input_hf_rms >= 0.002 (input only, same
