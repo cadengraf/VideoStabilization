@@ -470,6 +470,40 @@ def fov_and_distortion(homography: np.ndarray) -> tuple[float, float]:
     return fov, distortion
 
 
+def _rectangle_overlap_area(polygon: np.ndarray, width: float, height: float) -> float:
+    """Area of a convex polygon clipped to the rectangle [0, width] x [0, height].
+
+    Sutherland-Hodgman clipping. Replaces cv2.intersectConvexConvex, which
+    returns wrong areas (down to ~25%) when edges nearly coincide, e.g. for the
+    near-identity homographies of a frame registered against itself.
+    """
+    points = [tuple(map(float, point)) for point in polygon]
+    for axis, limit, keep_below in ((0, 0.0, False), (0, width, True), (1, 0.0, False), (1, height, True)):
+        if not points:
+            return 0.0
+        inside = (lambda q: q[axis] <= limit) if keep_below else (lambda q: q[axis] >= limit)
+        clipped = []
+        for index, current in enumerate(points):
+            previous = points[index - 1]
+            if inside(current):
+                if not inside(previous):
+                    clipped.append(_axis_crossing(previous, current, axis, limit))
+                clipped.append(current)
+            elif inside(previous):
+                clipped.append(_axis_crossing(previous, current, axis, limit))
+        points = clipped
+    if len(points) < 3:
+        return 0.0
+    xs = np.array([q[0] for q in points])
+    ys = np.array([q[1] for q in points])
+    return float(abs(np.dot(xs, np.roll(ys, -1)) - np.dot(ys, np.roll(xs, -1))) / 2.0)
+
+
+def _axis_crossing(a: tuple, b: tuple, axis: int, limit: float) -> tuple:
+    t = (limit - a[axis]) / (b[axis] - a[axis])
+    return (a[0] + t * (b[0] - a[0]), a[1] + t * (b[1] - a[1]))
+
+
 def geometric_coverage(
     homography: np.ndarray,
     source_size: tuple[int, int],
@@ -496,12 +530,12 @@ def geometric_coverage(
     mapped_source = cv2.perspectiveTransform(
         source_polygon.reshape(1, -1, 2), homography.astype(np.float64)
     ).reshape(-1, 2)
-    valid_area, _ = cv2.intersectConvexConvex(mapped_source, destination_polygon)
+    valid_area = _rectangle_overlap_area(mapped_source, destination_width, destination_height)
     inverse = np.linalg.inv(homography)
     mapped_destination = cv2.perspectiveTransform(
         destination_polygon.reshape(1, -1, 2), inverse.astype(np.float64)
     ).reshape(-1, 2)
-    retained_area, _ = cv2.intersectConvexConvex(mapped_destination, source_polygon)
+    retained_area = _rectangle_overlap_area(mapped_destination, source_width, source_height)
     valid_ratio = float(
         np.clip(valid_area / max(destination_width * destination_height, 1), 0.0, 1.0)
     )

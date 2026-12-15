@@ -36,13 +36,18 @@ DELAY = {"input": "-", "jetson": "0", "zero_delay_wide": "0", "pi_zero": "0",
          "lookahead_100ms": "3 frames (100 ms)", "quality": "0", "libvidstab": "whole video (offline)"}
 # Benchmark folders keep the profile name used when the run was declared.
 DISPLAY = {"zero_delay_wide": "instantstab"}
-TILE_WIDTH = 480
-GIF_SECONDS, GIF_FPS, EXAMPLE_SECONDS = 6, 10, 10
+TILE_WIDTH = 360
+GIF_SECONDS, GIF_FPS, EXAMPLE_SECONDS = 5, 8, 10
 
 
 def rows(arm: str) -> dict[str, dict]:
     with open(RUN / arm / "metrics" / "per_video.csv", newline="") as handle:
-        return {row["id"]: row for row in csv.DictReader(handle) if row["status"] == "ok"}
+        data = {row["id"]: row for row in csv.DictReader(handle) if row["status"] == "ok"}
+    # Coverage recomputed with the fixed geometry (see RUN/coverage.py); required.
+    with open(RUN / arm / "metrics" / "coverage_fixed.csv", newline="") as handle:
+        for row in csv.DictReader(handle):
+            data[row["id"]].update(row)
+    return data
 
 
 def num(row: dict, key: str) -> float:
@@ -157,7 +162,7 @@ def gif(category: str, clip: str, destination: Path) -> None:
         subprocess.run(
             ["ffmpeg", "-hide_banner", "-loglevel", "error", "-y", "-framerate", str(GIF_FPS),
              "-i", f"{tmp}/%04d.png", "-vf",
-             "split[a][b];[a]palettegen=max_colors=128:stats_mode=diff[p];[b][p]paletteuse=dither=bayer:bayer_scale=4",
+             "split[a][b];[a]palettegen=max_colors=64:stats_mode=diff[p];[b][p]paletteuse=dither=none:diff_mode=rectangle",
              "-loop", "0", str(destination)],
             check=True,
         )

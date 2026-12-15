@@ -11,12 +11,19 @@ As of December 2026, decisions come from protocols declared in `configs/experime
 - **Shipped default**: the `jetson` profile (zero delay, 1.08 crop, foreground guard on).
 - **Confirmed opt-in profiles**:
   - `lookahead_100ms`: 7% less remaining shake on 858 fresh LaSOT clips.
-  - `instantstab`: full frame with black borders, guard off. Confirmed on 279 fresh clips.
+  - `instantstab` (InstantStab, formerly `zero_delay_wide`): full frame with black borders, guard off. Confirmed on
+    279 fresh clips. Best zero-delay result on NUS: 29.1% median shake removed vs 2.4% for `jetson`
+    (README benchmark, `configs/experiments/benchmark_readme_nus.yaml`).
   - `pi_zero`: low-compute version of `instantstab`, 2.9 ms per frame on one desktop core.
 - **Tried and rejected**: dense optical flow (`motion.backend: dis`) and loosened motion-quality checks. Neither
   changed shake on 930 fresh clips (`configs/experiments/test_relaxed_gates_fresh.yaml`). Earlier rejections include
   the Kalman smoother pilot.
-- **Open**: timing on the actual Jetson and Raspberry Pi Zero 2 W hardware (`make transfer` / `make device-run`).
+- **Evaluator fix (2026-12-14)**: `paper_metrics.geometric_coverage` (image kept / black border) used
+  `cv2.intersectConvexConvex`, which gives wrong areas when frames nearly align; an untouched video read 78% instead
+  of 100%. Fixed and tested. Coverage numbers from before this date, including the 0.95 coverage rule that kept the
+  no-crop mode from becoming eligible (DeepStab 0.947), used the faulty function. Shake numbers were not affected.
+- **Open**: InstantStab removes no shake on fast rotation (NUS QuickRotation median -1.5%); whether `instantstab`
+  should replace `jetson` as the default; timing on the actual Jetson and Raspberry Pi Zero 2 W hardware (`make transfer` / `make device-run`).
 
 [research/NEXT_STEPS.md](research/NEXT_STEPS.md) describes the November research cycle and is kept as a record.
 

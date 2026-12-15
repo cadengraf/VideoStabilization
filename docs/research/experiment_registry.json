@@ -586,7 +586,7 @@
    "results/guard_free_20261208/run.sh",
    "results/guard_free_20261208/analyze.py",
    "results/guard_free_20261208/table.md",
-   "jetson_stabilizer/profiles/zero_delay_wide.yaml"
+   "jetson_stabilizer/profiles/instantstab.yaml"
   ]
  },
  {
@@ -684,6 +684,23 @@
    "results/relaxed_fresh_20261209/run.sh",
    "results/relaxed_fresh_20261209/analyze.py",
    "results/relaxed_fresh_20261209/table.md"
+  ]
+ },
+ {
+  "id": "README benchmark on NUS, 2026-12-14",
+  "data_role": "REPORTING (in-distribution): all 143 NUS clips, six categories (configs/experiments/benchmark_readme_nus.yaml). No profile or default chosen from it.",
+  "hypothesis": "None (reporting). Table of every installed profile, the input and offline libvidstab for the README; median-clip GIFs.",
+  "decision": "Reported. Median shake removed: instantstab 29.1% (mean 28.1%), pi_zero 28.5%, lookahead_100ms 8.1%, jetson 2.4%, quality 2.2%, offline libvidstab 61.3%. instantstab image kept 96%, black border 4.5%; jetson 89% / 0%. QuickRotation median: instantstab -1.5%, libvidstab 35.0%. One-thread desktop ms/frame 360p/720p: instantstab 4.5/7.0, pi_zero 2.7/5.2, jetson 6.1/8.4.",
+  "provenance_note": "Found during this run: paper_metrics.geometric_coverage used cv2.intersectConvexConvex, which returns wrong areas for near-coincident polygons (identity arm read 0.78 instead of 1.0). Fixed with exact rectangle clipping (tests/test_coverage_metric.py); coverage recomputed for every arm by coverage.py (coverage_fixed.csv). Shake metrics unaffected. Earlier coverage-based results, including the 0.95 eligibility rule of dev_free_border_zero_delay (DeepStab 0.947), used the faulty function and are not re-evaluated here. Process notes: first scoring pass failed on relative manifest paths (render.py, fixed); zero_delay_wide renamed instantstab mid-run (alias kept); GIF rule amended to instantstab-only before any score was seen.",
+  "artifacts": [
+   "configs/experiments/benchmark_readme_nus.yaml",
+   "results/readme_nus_20261214/run.sh",
+   "results/readme_nus_20261214/render.py",
+   "results/readme_nus_20261214/rescore.sh",
+   "results/readme_nus_20261214/coverage.py",
+   "results/readme_nus_20261214/table.md",
+   "results/readme_nus_20261214/selection.json",
+   "tools/readme_media/build.py"
   ]
  }
 ]
