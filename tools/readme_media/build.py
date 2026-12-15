@@ -6,7 +6,7 @@ configs/experiments/benchmark_readme_nus.yaml (results/readme_nus_20261214/).
     .venv/bin/python tools/readme_media/build.py [RUN_DIR]
 
 Writes:
-    docs/assets/<category>.gif   input | jetson | zero_delay_wide, first 6 s
+    docs/assets/<category>.gif   original | InstantStab, first 6 s
     examples/<category>.mp4      shipped example clips (Regular, Running), first 10 s
     RUN_DIR/table.md             the tables pasted into README.md
     RUN_DIR/selection.json       which clip was chosen per category and why
@@ -34,7 +34,9 @@ GIF_CATEGORIES = ["Regular", "Running", "QuickRotation", "Zooming"]
 EXAMPLE_CATEGORIES = ["Regular", "Running"]
 DELAY = {"input": "-", "jetson": "0", "zero_delay_wide": "0", "pi_zero": "0",
          "lookahead_100ms": "3 frames (100 ms)", "quality": "0", "libvidstab": "whole video (offline)"}
-TILE_WIDTH = 360
+# Benchmark folders keep the profile name used when the run was declared.
+DISPLAY = {"zero_delay_wide": "instantstab"}
+TILE_WIDTH = 480
 GIF_SECONDS, GIF_FPS, EXAMPLE_SECONDS = 6, 10, 10
 
 
@@ -67,7 +69,7 @@ def timing() -> dict[str, dict[str, float]]:
             if "profile" in row:
                 per.setdefault(row["profile"], []).append(row["median_ms"])
         for profile, values in per.items():
-            result.setdefault(profile, {})[size] = median(values)
+            result.setdefault({v: k for k, v in DISPLAY.items()}.get(profile, profile), {})[size] = median(values)
     return result
 
 
@@ -85,7 +87,7 @@ def tables(data: dict[str, dict[str, dict]]) -> str:
         dist = finite(num(r, "distortion_score_p05") for r in clips)
         t = speed.get(arm, {})
         ms = lambda size: f"{t[size]:.1f}" if size in t else "-"  # noqa: E731
-        name = f"`{arm}`" if arm not in ("input", "libvidstab") else arm
+        name = f"`{DISPLAY.get(arm, arm)}`" if arm not in ("input", "libvidstab") else arm
         lines.append(
             f"| {name} | {DELAY[arm]} | {median(hf):.1f}% | {mean(hf):.1f}% | {100 * mean(kept):.0f}% "
             f"| {100 * mean(border):.1f}% | {mean(dist):.3f} | {ms('640x360')} | {ms('1280x720')} |"
@@ -97,7 +99,7 @@ def tables(data: dict[str, dict[str, dict]]) -> str:
             hf = finite(num(r, "independent_hf_reduction_percent")
                         for r in data[arm].values() if r["category"] == category)
             cells.append(f"{median(hf):.1f}%")
-        name = f"`{arm}`" if arm != "libvidstab" else arm
+        name = f"`{DISPLAY.get(arm, arm)}`" if arm != "libvidstab" else arm
         lines.append(f"| {name} | " + " | ".join(cells) + " |")
     counts = {c: sum(r["category"] == c for r in data["input"].values()) for c in CATEGORIES}
     lines += ["", "Clips per category: " + ", ".join(f"{c} {n}" for c, n in counts.items())]
@@ -105,16 +107,16 @@ def tables(data: dict[str, dict[str, dict]]) -> str:
 
 
 def select(data: dict[str, dict[str, dict]]) -> dict[str, dict]:
-    """Category median clip by jetson shake removed (lower middle for even counts)."""
+    """Category median clip by instantstab shake removed (lower middle for even counts)."""
     chosen = {}
     for category in GIF_CATEGORIES:
         ranked = sorted(
             (num(r, "independent_hf_reduction_percent"), clip)
-            for clip, r in data["jetson"].items()
+            for clip, r in data["zero_delay_wide"].items()
             if r["category"] == category and math.isfinite(num(r, "independent_hf_reduction_percent"))
         )
         value, clip = ranked[(len(ranked) - 1) // 2]
-        chosen[category] = {"id": clip, "jetson_hf_reduction_percent": round(value, 2),
+        chosen[category] = {"id": clip, "instantstab_hf_reduction_percent": round(value, 2),
                             "rank": f"{(len(ranked) - 1) // 2 + 1} of {len(ranked)}",
                             "input": data["input"][clip]["input"]}
     return chosen
@@ -129,9 +131,8 @@ def label(frame: np.ndarray, text: str) -> np.ndarray:
 
 
 def gif(category: str, clip: str, destination: Path) -> None:
-    sources = [("input", data_input_path(clip)),
-               ("jetson (default)", RUN / "jetson" / "videos" / f"{clip}.avi"),
-               ("zero_delay_wide", RUN / "zero_delay_wide" / "videos" / f"{clip}.avi")]
+    sources = [("original", data_input_path(clip)),
+               ("InstantStab", RUN / "zero_delay_wide" / "videos" / f"{clip}.avi")]
     captures = [cv2.VideoCapture(str(path)) for _, path in sources]
     fps = captures[0].get(cv2.CAP_PROP_FPS) or 30.0
     step = fps / GIF_FPS

@@ -1,5 +1,5 @@
 # Edit this file, then run: make run   (or: python main.py)
-# Profiles: jetson (default), zero_delay_wide, pi_zero, lookahead_100ms, quality. See README.
+# Profiles: jetson (default), instantstab, pi_zero, lookahead_100ms, quality. See README.
 profile: jetson
 
 # Confidence-adaptive Gaussian motion filter.

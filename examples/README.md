@@ -3,7 +3,7 @@
 Two short shaky clips so the quick start works right after cloning:
 
 ```bash
-jetsonstab examples/running.mp4
+jetsonstab examples/running.mp4 --profile instantstab
 jetsonstab examples/regular.mp4 --profile all
 ```
 
@@ -12,7 +12,7 @@ jetsonstab examples/regular.mp4 --profile all
 | `regular.mp4` | NUS dataset, Regular category, first 10 s |
 | `running.mp4` | NUS dataset, Running category, first 10 s |
 
-The clips were not chosen for looking good. Each is the clip with the median `jetson` shake reduction in its
+The clips were not chosen for looking good. Each is the clip with the median InstantStab shake reduction in its
 category of the README benchmark (rule declared in
 [configs/experiments/benchmark_readme_nus.yaml](../configs/experiments/benchmark_readme_nus.yaml); clip ids in
 `results/readme_nus_20261214/selection.json`, rebuilt by `make readme-media`).

@@ -6,7 +6,7 @@ figure is the stabilizer's own compute per frame through the public
 one JSON line per profile and repeat. Example (Jetson or Pi):
 
     python -m jetson_stabilizer.benchmarking.jetson.profile_timing input.mp4 \
-        --profile jetson --profile zero_delay_wide --profile pi_zero \
+        --profile jetson --profile instantstab --profile pi_zero \
         --width 854 --height 480 --repeats 3 > timing.jsonl
 
 Pin to one core with ``taskset -c 0`` for a single-core figure. A ``fps``

@@ -18,7 +18,7 @@ from .api import Stabilizer
 from .config import PROFILE_DIRECTORY
 
 #: Profiles in display order (the shipped default first).
-PROFILES = ("jetson", "zero_delay_wide", "pi_zero", "lookahead_100ms", "quality")
+PROFILES = ("jetson", "instantstab", "pi_zero", "lookahead_100ms", "quality")
 
 
 def available_profiles() -> list[str]:

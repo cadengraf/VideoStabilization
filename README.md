@@ -1,6 +1,5 @@
 # JetsonStab
 
-[![Verify](https://github.com/cadengraf/VideoStabilization/actions/workflows/verify.yml/badge.svg)](https://github.com/cadengraf/VideoStabilization/actions/workflows/verify.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
 Zero-delay video stabilization for embedded cameras (NVIDIA Jetson, Raspberry Pi). Each frame is stabilized as it
@@ -30,7 +29,7 @@ Set `profile:` in your YAML, or use `Stabilizer(profile="...")`. Each profile fi
 | Profile | Delay | Field of view | Use |
 |---|---|---|---|
 | `jetson` (default) | 0 frames | 1.08 crop, no borders | Shipped default; foreground guard on |
-| `zero_delay_wide` | 0 frames | full frame, black borders | Most field of view; guard off |
+| `instantstab` | 0 frames | full frame, black borders | Most field of view; guard off |
 | `pi_zero` | 0 frames | full frame, black borders | Low compute (160x90 motion), Raspberry Pi Zero 2 W |
 | `lookahead_100ms` | 3 frames (~99 ms) | 1.08 crop | Smoother output when delay is acceptable |
 | `quality` | 0 frames | crop | Paper evaluation profile |
@@ -63,7 +62,7 @@ python -m pip install "jetsonstab[desktop] @ git+https://github.com/cadengraf/Vi
 ```python
 from jetson_stabilizer import Stabilizer, open_webcam, stabilize_video
 
-stabilizer = Stabilizer(profile="zero_delay_wide")       # one object per stream
+stabilizer = Stabilizer(profile="instantstab")       # one object per stream
 stable_frame = stabilizer(frame, timestamp=camera_timestamp_seconds)
 result = stabilizer.process_result(frame)                # frame + motion/crop/timing telemetry
 

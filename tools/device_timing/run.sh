@@ -32,7 +32,7 @@ IS_JETSON=0; [ -f /etc/nv_tegra_release ] && IS_JETSON=1
 } > "$OUT/host.txt" 2>&1
 cat "$OUT/host.txt"
 
-PROFILES="--profile jetson --profile zero_delay_wide --profile pi_zero"
+PROFILES="--profile jetson --profile instantstab --profile pi_zero"
 TOOL="$PY -m jetson_stabilizer.benchmarking.jetson.profile_timing"
 if [ "$MEM_KB" -lt 1500000 ]; then
   # Pi Zero 2 W (512 MB): fewer decoded frames held in memory, no 720p.

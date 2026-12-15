@@ -303,7 +303,8 @@ _SECTIONS = {
 
 
 PROFILE_DIRECTORY = Path(__file__).resolve().parent / "profiles"
-PROFILE_ALIASES = {"default": "jetson", "risk": "jetson"}
+# Old names keep working: zero_delay_wide was renamed instantstab on 2026-12-14.
+PROFILE_ALIASES = {"default": "jetson", "risk": "jetson", "zero_delay_wide": "instantstab"}
 
 
 def profile_path(profile: str = "jetson") -> Path:

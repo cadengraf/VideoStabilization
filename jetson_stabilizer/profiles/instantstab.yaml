@@ -1,4 +1,5 @@
-# Opt-in Jetson profile: zero delay, full field of view (no crop, black border),
+# InstantStab (profile instantstab; named zero_delay_wide before 2026-12-14).
+# Opt-in profile: zero delay, full field of view (no crop, black border),
 # foreground guard off.
 # Guard-off confirmed on fresh data by configs/experiments/test_guard_off_free.yaml
 # (2026-12-08): 279 LaSOT-test / UAV123 / VisDrone clips, median 0.7% less

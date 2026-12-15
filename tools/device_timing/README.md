@@ -1,6 +1,6 @@
 # Device timing
 
-Measures per-frame compute of the `jetson`, `zero_delay_wide` and `pi_zero`
+Measures per-frame compute of the `jetson`, `instantstab` and `pi_zero`
 profiles on a Jetson or Raspberry Pi. Decode is excluded. Each configuration
 runs on all cores and on one core, three repeats.
 

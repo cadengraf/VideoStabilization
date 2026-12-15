@@ -105,7 +105,7 @@ def parse_args() -> argparse.Namespace:
         epilog=(
             "examples:\n"
             "  jetsonstab examples/running.mp4                      stabilize with the default profile\n"
-            "  jetsonstab my_video.mp4 --profile zero_delay_wide    keep the full frame (black borders)\n"
+            "  jetsonstab my_video.mp4 --profile instantstab    keep the full frame (black borders)\n"
             "  jetsonstab my_video.mp4 --profile all                every profile + one comparison grid\n"
             "  jetsonstab 0                                         live webcam preview\n"
             "  jetsonstab --list-profiles"

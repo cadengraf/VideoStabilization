@@ -42,3 +42,12 @@
 #   shake removed is the category median (lower middle for even counts).
 #   GIFs show input | jetson | zero_delay_wide, first 6 s.
 #   examples/ ships the Regular and Running median clips (H.264, first 10 s).
+#
+# 2026-12-14 (after declaration, before scoring finished): the zero_delay_wide
+# profile was renamed instantstab (same file, alias kept). Folders and timing
+# rows keep the old name; README tables show instantstab.
+# 2026-12-14, amended before any NUS score was seen (the first scoring pass
+# failed on every clip; rescoring was still running): the README shows only
+# the best profile against the input. Example clips and GIFs are now the
+# category-median clip by instantstab shake removed, and the GIFs show
+# input | instantstab. The table still lists every arm.

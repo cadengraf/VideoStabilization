@@ -35,7 +35,12 @@ class QuickCliTests(unittest.TestCase):
     def test_profiles_listed_with_default_first(self):
         names = available_profiles()
         self.assertEqual(names[0], "jetson")
-        self.assertIn("zero_delay_wide", names)
+        self.assertIn("instantstab", names)
+
+    def test_old_profile_name_still_works(self):
+        from jetson_stabilizer.config import profile_path
+
+        self.assertEqual(profile_path("zero_delay_wide"), profile_path("instantstab"))
 
     def test_every_output_has_every_frame_including_lookahead(self):
         with tempfile.TemporaryDirectory() as tmp:
