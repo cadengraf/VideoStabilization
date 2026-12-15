@@ -101,9 +101,33 @@ METRIC_FIELDS = [
 
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(
-        description="JetsonStab confidence-aware real-time video stabilization"
+        description="Zero-delay video stabilization.",
+        epilog=(
+            "examples:\n"
+            "  jetsonstab examples/running.mp4                      stabilize with the default profile\n"
+            "  jetsonstab my_video.mp4 --profile zero_delay_wide    keep the full frame (black borders)\n"
+            "  jetsonstab my_video.mp4 --profile all                every profile + one comparison grid\n"
+            "  jetsonstab 0                                         live webcam preview\n"
+            "  jetsonstab --list-profiles"
+        ),
+        formatter_class=argparse.RawDescriptionHelpFormatter,
     )
-    parser.add_argument("--config", default=str(DEFAULT_CONFIG))
+    parser.add_argument(
+        "video", nargs="?",
+        help="video file, or a camera index / device / stream URL for live preview",
+    )
+    parser.add_argument(
+        "--profile", default=None,
+        help="profile name, comma-separated names, or 'all' (default: jetson)",
+    )
+    parser.add_argument("--outdir", default="outputs", help="where videos are written (default: outputs/)")
+    parser.add_argument(
+        "--compare", action=argparse.BooleanOptionalAction, default=True,
+        help="also write labelled side-by-side videos (default: on)",
+    )
+    parser.add_argument("--show", action="store_true", help="show a live window while processing a file")
+    parser.add_argument("--list-profiles", action="store_true", help="print the profiles and exit")
+    parser.add_argument("--config", default=None, help="advanced: full YAML config (see config.yaml)")
     parser.add_argument("--source", help="camera index, device, stream, or video file")
     parser.add_argument("--backend")
     parser.add_argument("--width", type=int)
@@ -603,11 +627,32 @@ def run(config) -> None:
             cv2.destroyAllWindows()
 
 
+def _is_file_source(source: str) -> bool:
+    return not source.isdigit() and "://" not in source and not source.startswith("/dev/")
+
+
 def main() -> None:
     args = parse_args()
     if args.diagnose:
         print_diagnostics()
         return
+    if args.list_profiles:
+        from .quick import available_profiles
+
+        for name in available_profiles():
+            print(name)
+        return
+    if args.video is not None and _is_file_source(args.video) and args.config is None:
+        from .quick import run_cli
+
+        raise SystemExit(run_cli(args.video, args.profile or "jetson", args.outdir,
+                                 args.compare, args.show, args.max_frames or 0))
+    if args.video is not None:
+        args.source = args.source or args.video
+    if args.config is None:
+        args.config = str(profile_path(args.profile or "jetson"))
+    elif args.profile is not None:
+        raise SystemExit("Use --profile or --config, not both.")
     config = load_config(args.config)
     apply_overrides(config, args)
     if args.dump_effective_config:

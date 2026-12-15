@@ -6,12 +6,14 @@ VENV_PYTHON := $(VENV)/bin/python
 READY := $(VENV)/.ready
 XFEAT_FLOW ?= ../xfeat-flow
 CONFIG ?= config.yaml
+VIDEO ?= examples/running.mp4
+PROFILE ?= jetson
 BENCHMARK_CONFIG ?= configs/hardware/benchmark.yaml
 OBJECTIVE_OUTPUT ?= results/objective-validation
 # Device for `make transfer` / `make device-run`; set once here or pass DEVICE=user@ip.
 DEVICE ?= jetson@jetson.local
 
-.PHONY: run benchmark-prepare benchmark-analyze study-develop paper-refresh help setup hybrid-setup dataset dataset-deepstab views benchmark develop hybrid-pareto evaluate final-quality qualitative jetson jetson-risk-ablation paper-assets paper paper-check check objective-check objective-evaluate clean transfer device-run test
+.PHONY: run benchmark-prepare benchmark-analyze study-develop paper-refresh help setup hybrid-setup dataset dataset-deepstab views benchmark develop hybrid-pareto evaluate final-quality qualitative jetson jetson-risk-ablation paper-assets paper paper-check check objective-check objective-evaluate clean transfer device-run test demo readme-media
 
 setup: $(READY)
 
@@ -23,11 +25,20 @@ hybrid-setup: setup
 $(READY): Makefile pyproject.toml
 	$(PYTHON) -m venv --system-site-packages $(VENV)
 	$(VENV_PYTHON) -m pip install -e ".[datasets]"
+	@# Jetson: JetPack's system OpenCV is used. Elsewhere install the pip wheel.
+	@$(VENV_PYTHON) -c "import cv2" 2>/dev/null || $(VENV_PYTHON) -m pip install "opencv-python>=4.8"
 	@$(VENV_PYTHON) -c "import cv2, numpy, yaml; print('Ready: OpenCV', cv2.__version__)"
 	@touch $(READY)
 
+demo: setup
+	$(VENV)/bin/jetsonstab "$(VIDEO)" --profile "$(PROFILE)"
+
 run: setup
 	$(VENV_PYTHON) main.py --config "$(CONFIG)"
+
+# Rebuild README tables, GIFs and examples/ from the NUS benchmark run.
+readme-media: setup
+	$(VENV_PYTHON) tools/readme_media/build.py
 
 dataset: setup
 	$(VENV_PYTHON) -m jetson_stabilizer.datasets
@@ -109,7 +120,8 @@ clean:
 help:
 	@echo "Everyday"
 	@echo "  make setup                              Create .venv and install the package"
-	@echo "  make run [CONFIG=config.yaml]           Stabilize the source set in config.yaml"
+	@echo "  make demo [VIDEO=...] [PROFILE=...]     Stabilize a video; writes outputs/ (PROFILE=all compares all)"
+	@echo "  make run [CONFIG=config.yaml]           Live preview of the source set in config.yaml"
 	@echo "  make test                               Run the unit tests"
 	@echo "  make check                              Compile + synthetic check + shellcheck"
 	@echo ""
@@ -123,5 +135,6 @@ help:
 	@echo ""
 	@echo "Paper"
 	@echo "  make paper-check | paper"
+	@echo "  make readme-media                       Rebuild README table + GIFs from the NUS benchmark"
 	@echo ""
 	@echo "  make clean                              Remove caches and build files"

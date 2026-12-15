@@ -32,6 +32,8 @@ jobs:
             --output-json synthetic-results.json
       - name: Independent observer and runtime tests
         run: python -m pytest -q tests
+      - name: README quick start on the shipped example
+        run: jetsonstab examples/running.mp4 --profile all --max-frames 60
       - name: Synthetic live foreground guard
         run: |
           python -m jetson_stabilizer.benchmarking.benchmark_synthetic \

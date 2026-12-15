@@ -1,0 +1,44 @@
+# Declared 2026-12-14 before any clip below is rendered with these arms.
+# REPORTING benchmark for the README (no profile or default is chosen from it).
+#
+# Data: NUS video stabilization dataset (Liu et al., SIGGRAPH 2013; ModelScope
+# mirror, Apache-2.0), all 143 clips in datasets/NUS/manifest.csv, six
+# categories (Regular 23, Crowd 23, Parallax 17, QuickRotation 29, Running 22,
+# Zooming 29). NUS was used for earlier development checks
+# (results/heldout_nus_20261201), so this is an in-distribution showcase, not a
+# fresh test. The README says so.
+#
+# Arms (each rendered through the public Stabilizer API exactly as installed,
+# profile defaults, no overrides; FFV1 lossless output, same size and frame count):
+#   input            the unmodified clip (identity)
+#   jetson           shipped default
+#   zero_delay_wide  full frame, black borders
+#   pi_zero          low-compute zero-delay
+#   lookahead_100ms  3-frame display delay
+#   quality          paper evaluation profile
+#   libvidstab       FFmpeg two-pass vidstab, smoothing=30 (+/-30 frames, i.e.
+#                    offline, not causal), optzoom=0, crop=black; settings of
+#                    jetson_stabilizer/benchmarking/paper/run_vidstab_baseline.py
+#
+# Metrics (jetson_stabilizer/benchmarking/paper/paper_metrics.evaluate_triplet,
+# the independent ORB evaluator; it does not read stabilizer telemetry):
+#   shake removed  = independent_hf_reduction_percent, reported as median and
+#                    mean over clips, overall and per category
+#   image kept     = retained_source_area_mean (share of the input image
+#                    still visible in the output), mean over clips
+#   black border   = 1 - valid_output_coverage_mean, mean over clips
+#   (Amended 2026-12-14 before any clip was scored: the first draft listed only
+#   valid_output_coverage_mean as "frame kept", which reads 100% for cropping
+#   profiles and hides the crop. Both are reported instead.)
+#   distortion     = distortion_score_p05, mean over clips (1 = none)
+# Speed: jetson_stabilizer/benchmarking/jetson/profile_timing.py, one CPU
+#   thread, 640x360 and 1280x720, 300 frames of NUS Running/0, 3 repeats,
+#   median wall-clock ms of one Stabilizer.process_result call (decode
+#   excluded), run after all rendering and scoring has finished.
+#   libvidstab speed is not reported (different, offline two-pass program).
+#
+# Example clips for the README (selection rule fixed here, before rendering):
+#   for each of Regular, Running, QuickRotation, Zooming, the clip whose jetson
+#   shake removed is the category median (lower middle for even counts).
+#   GIFs show input | jetson | zero_delay_wide, first 6 s.
+#   examples/ ships the Regular and Running median clips (H.264, first 10 s).

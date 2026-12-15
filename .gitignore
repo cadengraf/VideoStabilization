@@ -4,6 +4,8 @@ datasets/*
 __pycache__/
 *.pyc
 *.mp4
+!examples/*.mp4
+outputs/
 *_metrics.csv
 metrics_*.csv
 results/*

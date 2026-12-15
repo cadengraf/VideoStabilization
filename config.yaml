@@ -15,7 +15,7 @@ foreground:
   hold_ambiguous_motion: false
 
 capture:
-  source: results/videos/input.mp4   # camera index, /dev/video*, video file, or stream URL
+  source: examples/running.mp4   # camera index, /dev/video*, video file, or stream URL
   width: 1280                # requested camera size; files keep their own size
   height: 720
   fps: 30                    # requested camera rate; files keep their own rate
@@ -23,5 +23,5 @@ capture:
 runtime:
   preview: true
   side_by_side: true          # show raw and stabilized frames together
-  output: results/outputs/stabilized.mp4   # use "" to skip recording
-  metrics_csv: results/outputs/metrics.csv # use "" to skip per-frame metrics
+  output: outputs/stabilized.mp4   # use "" to skip recording
+  metrics_csv: outputs/metrics.csv # use "" to skip per-frame metrics
