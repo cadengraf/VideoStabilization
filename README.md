@@ -7,40 +7,47 @@ lookahead, no buffering, no GPU.
 
 On the 220-clip MotionStab benchmark, InstantStab removes more camera shake than
 [NNDVS](https://openaccess.thecvf.com/content/ICCV2023/html/Zhang_Minimum_Latency_Deep_Online_Video_Stabilization_ICCV_2023_paper.html)
-(ICCV 2023, a deep-learning online stabilizer that needs a GPU) on **166 of 220 clips**, running on one CPU core:
+(ICCV 2023, a deep-learning online stabilizer) on **166 of 220 clips**, running on one CPU core:
 
 | MotionStab, 220 clips | Delay | Runs on | Shake removed (median) | Clips where InstantStab removes more |
 |---|---|---|---|---|
 | **InstantStab (ours)** | **0** | **1 CPU core, ~220 fps at 360p** | **68.2%** | - |
-| NNDVS (ICCV 2023) | 0 | GPU | 55.3% | 166 of 220 |
+| NNDVS (ICCV 2023) | 0 | neural network | 55.3% | 166 of 220 |
 | vidgear Kalman | 0 | CPU | 63.8% | 178 of 220 |
 | FFmpeg deshake | 0 | CPU | 14.5% | 203 of 220 |
 
-Full results on two datasets, including offline methods and a hardware gimbal, are in [Benchmark](#benchmark).
+MotionStab's shake is synthetic (see below); on the real handheld footage of NUS, InstantStab ties the best other
+zero-delay method. Full results on both datasets, including offline methods, are in [Benchmark](#benchmark).
 
 ## Side by side
 
-Left: the original video. Right: InstantStab. The faint grid lines stay fixed, so shake shows up as the picture
-moving against them. Black edges are expected: InstantStab keeps the whole frame instead of zooming in.
+Left: the original video. Right: InstantStab, stabilizing each frame the moment it arrives. The faint grid lines
+stay fixed, so shake shows up as the picture moving against them.
 
-These are **typical** results, not the best ones: each clip is the middle (median) result of its category in
-the NUS benchmark.
+**Walking, 70% of shake removed**
 
-**Regular** (walking; median 53.5% of shake removed)
+<img src="docs/assets/showcase_1.webp" alt="Original vs InstantStab, walking clip (NUS Regular/8)" width="100%">
 
-<img src="docs/assets/regular.webp" alt="Original vs InstantStab, Regular" width="100%">
+**Walking, 62%**
 
-**Running** (median 40.1%)
+<img src="docs/assets/showcase_2.webp" alt="Original vs InstantStab, walking clip (NUS Regular/12)" width="100%">
 
-<img src="docs/assets/running.webp" alt="Original vs InstantStab, Running" width="100%">
+**Walking, 54%**
 
-**Zooming** (median 33.0%)
+<img src="docs/assets/showcase_3.webp" alt="Original vs InstantStab, walking clip (NUS Regular/13)" width="100%">
 
-<img src="docs/assets/zooming.webp" alt="Original vs InstantStab, Zooming" width="100%">
+**Walking, 44%**
 
-**Where it does not help yet: fast turns** (QuickRotation, median -1.5%, i.e. no improvement)
+<img src="docs/assets/showcase_4.webp" alt="Original vs InstantStab, walking clip (NUS Regular/19)" width="100%">
 
-<img src="docs/assets/quickrotation.webp" alt="Original vs InstantStab, QuickRotation" width="100%">
+**Zooming, 38%**
+
+<img src="docs/assets/showcase_5.webp" alt="Original vs InstantStab, zooming clip (NUS Zooming/1)" width="100%">
+
+<sub>These are strong examples, not typical ones. Both panels are trimmed by the same 5% on each edge; the clips
+shown are every NUS clip whose stabilized output stays free of black edges under that trim, so the walking footage
+dominates. Typical results across all clips, including running and fast turns where InstantStab does much less,
+are in the [Benchmark](#benchmark).</sub>
 
 ## Quick start
 
@@ -75,15 +82,19 @@ methods run with their library defaults, untuned.
 
 **MotionStab** (220 clips; [Zhang et al., ICCV 2023](https://openaccess.thecvf.com/content/ICCV2023/html/Zhang_Minimum_Latency_Deep_Online_Video_Stabilization_ICCV_2023_paper.html))
 
+MotionStab's steady videos were filmed on a hand-held stabilizer rig; its shaky videos were made from them by adding
+camera shake taken from other real videos. So the shake is real camera motion, but added synthetically, and the
+*steady original* row is the ground truth each shaky clip was made from.
+
 | Method | Delay | Shake removed (median) | Shake removed (mean) | Clips made worse | Image kept | Black border |
 |---|---|---|---|---|---|---|
 | **InstantStab (ours)** | 0 | **68.2%** | **52.8%** | 28 | 96% | 3.9% |
-| NNDVS (ICCV 2023, GPU; official outputs) | 0 | 55.3% | 46.2% | 1 | 97% | 3.0% |
+| NNDVS (ICCV 2023, neural network; official outputs) | 0 | 55.3% | 46.2% | 1 | 97% | 3.0% |
 | vidgear Kalman | 0 | 63.8% | 16.0% | 49 | 93% | 7.3% |
 | FFmpeg deshake | 0 | 14.5% | 10.4% | 65 | 98% | 2.4% |
 | vidgear (default mode) | 25 frames | 67.9% | 25.3% | 34 | 96% | 3.8% |
 | *libvidstab (offline, not real-time)* | whole video | 85.5% | 77.8% | 0 | 97% | 3.2% |
-| *Hardware gimbal (recorded in the dataset)* | - | 83.1% | 69.4% | 0 | 98% | 2.0% |
+| *Steady original (dataset ground truth)* | - | 83.1% | 69.4% | 0 | 98% | 2.0% |
 
 **NUS** (143 clips; [Liu et al., SIGGRAPH 2013](http://liushuaicheng.org/SIGGRAPH2013/database.html))
 
@@ -104,7 +115,8 @@ methods run with their library defaults, untuned.
 | vidgear (default mode) | 3.1 | 10.3 |
 | FFmpeg deshake | 3.1 | 10.3 |
 
-NNDVS needs a GPU and was not timed here. On-device Jetson / Pi timing: `make transfer` and `make device-run`
+NNDVS was not timed here; its paper reports about 26 ms per 640x360 frame without naming the inference hardware.
+InstantStab was timed with OpenCV 4.6, the vidgear arms with OpenCV 5.1 (each method's own environment). On-device Jetson / Pi timing: `make transfer` and `make device-run`
 ([tools/device_timing/](tools/device_timing/README.md)).
 
 What it shows:
@@ -134,7 +146,7 @@ MotionStab:
 | FFmpeg deshake | 26.3% | 22.5% | 23.1% | -5.2% | -18.0% |
 | vidgear (default mode) | 80.0% | 71.1% | 71.1% | 42.4% | -170.5% |
 | libvidstab (offline) | 93.6% | 85.0% | 85.2% | 53.7% | 86.6% |
-| Hardware gimbal | 93.4% | 79.7% | 78.5% | 6.4% | 92.5% |
+| Steady original | 93.4% | 79.7% | 78.5% | 6.4% | 92.5% |
 
 NUS:
 
@@ -152,7 +164,7 @@ Both datasets were also used while developing InstantStab, so these are in-distr
 test. Settings: FFmpeg deshake with defaults and black edges; vidgear 0.4.0 defaults (its default mode drops the
 first frame of each video, which the benchmark puts back unchanged to keep frames aligned); libvidstab two-pass,
 smoothing 30. Protocol: [configs/experiments/benchmark_external.yaml](configs/experiments/benchmark_external.yaml).
-Rebuild the example animations with `make readme-media`.
+Rebuild the example animations with `make readme-media`; the clip rule is the 2026-12-16 amendment in that protocol.
 
 ## Profiles
 

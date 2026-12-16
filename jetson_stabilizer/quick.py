@@ -100,7 +100,7 @@ def stabilize_file(
     }
     grid_path = outdir / f"{stem}_all_profiles.mp4" if compare and len(profiles) > 1 else None
 
-    def emit(force: bool = False) -> None:
+    def emit() -> None:
         nonlocal written, grid_writer
         while inputs and all(held[name] for name in profiles):
             original = inputs.pop(0)

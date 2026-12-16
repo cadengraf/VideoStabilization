@@ -59,3 +59,30 @@
 # evicts it when the buffer fills), so its output is one frame short and
 # shifted by one. The renderer writes input frame 0 unmodified as output
 # frame 0, so output frame k is the stabilized input frame k for k >= 1.
+#
+# Amendment 2026-12-16 (README display only; POST-HOC, after all scores were
+# seen; no metric, table or decision changes): the README example animations
+# switch from typical (category-median) clips to labelled STRONG examples.
+# Rule, fixed before any clip was ranked under it: NUS only (Apache-2.0); for
+# each of Regular, Running, Crowd, Parallax, Zooming, among clips whose
+# instantstab output has black pixels inside the central 90% x 90% window on
+# at most 1% of frames, take the clip with the highest instantstab shake
+# removed. Both panels (original and InstantStab) are shown with the same
+# fixed central 90% crop. QuickRotation gets no animation; its weakness stays
+# stated in the README text and tables.
+# Amendment 2026-12-16, after the rule above found eligible clips only in
+# Regular (4 of 23) and Zooming (1 of 29); none in Crowd, Parallax, Running:
+# the README shows every eligible clip (all five), ordered by instantstab
+# shake removed, instead of one per category. The rule itself is unchanged.
+#
+# Correction 2026-12-16 (wording only; no number changes): the "gimbal" arm is
+# not a simultaneous gimbal capture. Per the NNDVS paper (arXiv 2212.02073 v3,
+# Secs. 1 and 3.3), MotionStab's stable videos were filmed with a phone on a
+# hand-held physical stabilizer, and the unstable videos were SYNTHESIZED by
+# warping the stable frames with camera motion taken from other (web) shaky
+# videos. The arm is therefore the ground-truth source of each synthetic shaky
+# clip, and MotionStab shake is synthetic. NNDVS uses no future frames (Sec.
+# 3.1: a window of past frames ending at the current frame); its paper reports
+# 26 ms per 640x360 frame without naming the inference hardware, so the README
+# no longer says it "needs a GPU". Speed caveat: instantstab timed under OpenCV
+# 4.6 (.venv), vidgear arms under OpenCV 5.1 (venv_vidgear).

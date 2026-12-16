@@ -11,13 +11,14 @@ As of December 2026, decisions come from protocols declared in `configs/experime
 - **Shipped default**: the `jetson` profile (zero delay, 1.08 crop, foreground guard on).
 - **Confirmed opt-in profiles**:
   - `lookahead_100ms`: 7% less remaining shake on 858 fresh LaSOT clips.
-  - `instantstab` (InstantStab, formerly `zero_delay_wide`): full frame with black borders, guard off. Confirmed on
-    279 fresh clips. Best zero-delay result on NUS: 29.1% median shake removed vs 2.4% for `jetson`
+  - `instantstab` (InstantStab, formerly `zero_delay_wide`): full frame with black borders, guard off (the guard-off
+    choice was confirmed on 279 fresh clips, a small effect: 0.7% less shake left). Best zero-delay result on NUS: 29.1% median shake removed vs 2.4% for `jetson`
     (README benchmark, `configs/experiments/benchmark_readme_nus.yaml`). Against outside methods
     (`configs/experiments/benchmark_external.yaml`): beats NNDVS on 166/220 MotionStab clips (median 68.2% vs
-    55.3%); ties vidgear Kalman on NUS (29.1% vs 33.8% median, mean difference -0.9 [-3.3, +1.7]) with more image
+    55.3%; MotionStab shake is synthetic); ties vidgear Kalman on NUS (29.1% vs 33.8% median, mean difference -0.9 [-3.3, +1.7]) with more image
     kept (96% vs 92%); trails methods with delay (vidgear default, 25 frames) and offline libvidstab.
-  - `pi_zero`: low-compute version of `instantstab`, 2.9 ms per frame on one desktop core.
+  - `pi_zero`: low-compute version of `instantstab`, 2.7 ms per 640x360 frame on one desktop core (README benchmark
+    timing run); real Pi speed not yet measured.
 - **Tried and rejected**: dense optical flow (`motion.backend: dis`) and loosened motion-quality checks. Neither
   changed shake on 930 fresh clips (`configs/experiments/test_relaxed_gates_fresh.yaml`). Earlier rejections include
   the Kalman smoother pilot.

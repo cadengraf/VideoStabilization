@@ -36,7 +36,7 @@ demo: setup
 run: setup
 	$(VENV_PYTHON) main.py --config "$(CONFIG)"
 
-# Rebuild README tables, GIFs and examples/ from the NUS benchmark run.
+# Rebuild the README example animations and examples/ clips from the NUS benchmark run.
 readme-media: setup
 	$(VENV_PYTHON) tools/readme_media/build.py
 
@@ -135,6 +135,6 @@ help:
 	@echo ""
 	@echo "Paper"
 	@echo "  make paper-check | paper"
-	@echo "  make readme-media                       Rebuild README table + GIFs from the NUS benchmark"
+	@echo "  make readme-media                       Rebuild README animations + examples/ clips"
 	@echo ""
 	@echo "  make clean                              Remove caches and build files"
