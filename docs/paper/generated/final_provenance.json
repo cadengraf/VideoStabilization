@@ -4,39 +4,39 @@
   "protocol_sha256": "0afe642bbfa81407d2ab6b5023256c5e9aa3535b9a5f528ba897da0a0fcf37d7",
   "motionstab_result": "results/submission/dd2302a0afe8",
   "deepstab_result": "results/study/heldout/runs/dd2302a0afe8",
-  "jetson_result": "/home/megrad/Documents/GitHub/VideoStabilization/results/system_20260831_135108",
-  "jetson_ablation_result": "/home/megrad/Documents/GitHub/VideoStabilization/results/system_risk_ablation_20260831_142949",
+  "jetson_result": "results/system_20260831_135108",
+  "jetson_ablation_result": "results/system_risk_ablation_20260831_142949",
   "generated_sources": {
     "motionstab_table.tex": {
-      "path": "/home/megrad/Documents/GitHub/VideoStabilization/results/submission/dd2302a0afe8/motionstab/comparison/table.tex",
+      "path": "results/submission/dd2302a0afe8/motionstab/comparison/table.tex",
       "sha256": "f1919c6b5e49611a1f19c80f2a83a6b74f832e429fe2f61f5014faad446b90f7"
     },
     "motionstab_category_table.tex": {
-      "path": "/home/megrad/Documents/GitHub/VideoStabilization/results/submission/dd2302a0afe8/motionstab/comparison/category_table.tex",
+      "path": "results/submission/dd2302a0afe8/motionstab/comparison/category_table.tex",
       "sha256": "1c220e58d9ef693d05d4580d3c22c81f042e88f4ce9cc058f0bdad5dd90b8dda"
     },
     "motionstab_pareto.pdf": {
-      "path": "/home/megrad/Documents/GitHub/VideoStabilization/results/submission/dd2302a0afe8/motionstab/comparison/stability_fov_pareto.pdf",
+      "path": "results/submission/dd2302a0afe8/motionstab/comparison/stability_fov_pareto.pdf",
       "sha256": "72c151943deada7931508d06d1ab45029fed5136b0eb1a21948b28b760d964d7"
     },
     "deepstab_table.tex": {
-      "path": "/home/megrad/Documents/GitHub/VideoStabilization/results/study/heldout/runs/dd2302a0afe8/comparison/table.tex",
+      "path": "results/study/heldout/runs/dd2302a0afe8/comparison/table.tex",
       "sha256": "b19aecc08ff21f6025fb8df735adb9b983adc0c6d73ebb16f2fda36a6808b694"
     },
     "system_table.tex": {
-      "path": "/home/megrad/Documents/GitHub/VideoStabilization/results/system_20260831_135108/paper-summary.tex",
+      "path": "results/system_20260831_135108/paper-summary.tex",
       "sha256": "330c31bb4c2c7ba533d37f446ac6447e9e9e3799eb249e7cdb517c52cecda6c9"
     },
     "risk_overhead_table.tex": {
-      "path": "/home/megrad/Documents/GitHub/VideoStabilization/results/system_risk_ablation_20260831_142949/risk-comparison.tex",
+      "path": "results/system_risk_ablation_20260831_142949/risk-comparison.tex",
       "sha256": "e7e548b1c4bde01bc19a288eb963a3679e8cb256281b64e820d70e3a948f1107"
     },
     "qualitative_table.tex": {
-      "path": "/home/megrad/Documents/GitHub/VideoStabilization/results/submission/dd2302a0afe8/qualitative/table.tex",
+      "path": "results/submission/dd2302a0afe8/qualitative/table.tex",
       "sha256": "519ad70b185bbae6c4852d29f33eee83f2cd65ca822fcb154b183a509f401330"
     },
     "qualitative_overview.jpg": {
-      "path": "/home/megrad/Documents/GitHub/VideoStabilization/results/submission/dd2302a0afe8/qualitative/overview.jpg",
+      "path": "results/submission/dd2302a0afe8/qualitative/overview.jpg",
       "sha256": "d18c61b9af3e69762834b6738c4581b99cdd7bdd0a4f7a6953cca8017e8ae6e6"
     }
   }

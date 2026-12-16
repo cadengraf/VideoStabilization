@@ -9,7 +9,7 @@ description = "Causal global similarity stabilization with crop and risk control
 readme = "README.md"
 requires-python = ">=3.10"
 license = {file = "LICENSE"}
-authors = [{name = "JetsonStab contributors"}]
+authors = [{name = "Caden Graf"}]
 dependencies = [
     "numpy>=1.24",
     "PyYAML>=6.0",

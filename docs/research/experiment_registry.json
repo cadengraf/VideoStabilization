@@ -702,5 +702,22 @@
    "results/readme_nus_20261214/selection.json",
    "tools/readme_media/build.py"
   ]
+ },
+ {
+  "id": "Outside-method benchmark on NUS and MotionStab, 2026-12-15",
+  "data_role": "reporting (in-distribution: both datasets informed development)",
+  "hypothesis": "Report InstantStab against outside methods only: FFmpeg deshake, vidgear 0.4.0 Kalman and default ASW, libvidstab (offline), NNDVS official outputs and the MotionStab gimbal reference. No profile or default is chosen from it.",
+  "decision": "Descriptive. MotionStab median HF: InstantStab 68.2, NNDVS 55.3, vidgear Kalman 63.8, deshake 14.5, vidgear ASW (25-frame delay) 67.9, libvidstab (offline) 85.5, gimbal 83.1; InstantStab beats NNDVS on 166/220, mean +6.6 [+4.7, +8.3]. NUS median HF: InstantStab 29.1, vidgear Kalman 33.8 (mean diff -0.9 [-3.3, +1.7], 51/143 InstantStab wins), deshake -0.7, vidgear ASW 45.2, libvidstab 61.3. Image kept NUS: InstantStab 96%, vidgear Kalman 92%. README benchmark now lists only outside methods.",
+  "provenance_note": "Declared in configs/experiments/benchmark_external.yaml before rendering; one amendment before scoring (vidgear ASW drops input frame 0; renderer writes it unmodified). NUS instantstab, input and libvidstab arms reused from readme_nus_20261214 with fixed coverage. NNDVS official outputs re-scored with the fixed evaluator. Clips-made-worse counts in the README are post-hoc descriptive. vidgear venv frozen in venv_vidgear_freeze.txt.",
+  "artifacts": [
+   "configs/experiments/benchmark_external.yaml",
+   "results/external_20261215/run.sh",
+   "results/external_20261215/render_external.py",
+   "results/external_20261215/timing_external.py",
+   "results/external_20261215/analyze.py",
+   "results/external_20261215/table.md",
+   "results/external_20261215/timing_external.jsonl",
+   "results/external_20261215/venv_vidgear_freeze.txt"
+  ]
  }
 ]

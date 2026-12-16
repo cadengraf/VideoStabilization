@@ -1,0 +1,61 @@
+# Declared 2026-12-15 before any clip below is rendered with these arms.
+# REPORTING benchmark for the README: InstantStab against OUTSIDE methods only
+# (no profile, default or parameter is chosen from it). Replaces the README's
+# profile-vs-profile table (configs/experiments/benchmark_readme_nus.yaml),
+# whose instantstab, input and libvidstab NUS arms are reused unchanged.
+#
+# Benchmark A: NUS (Liu et al. 2013; 143 clips, results/readme_nus_20261214
+# manifest). In-distribution showcase: NUS informed earlier development.
+#   input              reused (identity)
+#   instantstab        reused (folder zero_delay_wide, same profile file)
+#   libvidstab         reused; FFmpeg two-pass vidstab, smoothing=30: OFFLINE
+#   ffmpeg_deshake     FFmpeg deshake filter, FFmpeg defaults except
+#                      edge=blank (black borders, like instantstab):
+#                      deshake=rx=16:ry=16:edge=blank:blocksize=8:contrast=125:search=exhaustive
+#                      causal, 0-frame delay
+#   vidgear_kalman     vidgear 0.4.0 Stabilizer, KALMAN mode, library defaults
+#                      (process_noise 4e-3, measurement_noise 0.25,
+#                      border_type black, border_size 0, crop_n_zoom False);
+#                      0-frame delay
+#   vidgear_asw        vidgear 0.4.0 Stabilizer, ASW mode (library default),
+#                      library defaults (smoothing_radius 25, black border, no
+#                      crop); 25-frame delay; buffered frames flushed at the end
+#
+# Benchmark B: MotionStab (Zhang et al. ICCV 2023; 220 clips, 5 categories).
+# MotionStab informed InstantStab's development (free_border_20261206,
+# lowcompute_20261208, dis_*_20261209), so this is in-distribution too.
+#   input, instantstab (rendered fresh with the current profile),
+#   ffmpeg_deshake, vidgear_kalman, vidgear_asw, libvidstab: as above
+#   nndvs              official NNDVS outputs (datasets/baselines/nndvs), a
+#                      learned online method (GPU); reported as published, not
+#                      re-run here
+#   gimbal             the dataset's own stabilized capture (<id>-stab.mp4,
+#                      hardware gimbal); a physical reference, not software
+#
+# Rendering: OpenCV decode, one thread per process, FFV1 lossless output, same
+# size and frame count as the input. No arm is tuned.
+#
+# Metrics: identical to benchmark_readme_nus.yaml (independent ORB evaluator,
+# paper_metrics.evaluate_triplet with the fixed coverage geometry):
+#   shake removed (independent_hf_reduction_percent, median and mean),
+#   image kept (retained_source_area_mean), black border
+#   (1 - valid_output_coverage_mean), distortion (distortion_score_p05),
+#   per-category medians.
+#
+# Speed (after all scoring): one CPU thread, NUS Running/0 scaled to 640x360
+# and 1280x720, first 300 frames, 3 repeats, median.
+#   vidgear arms: wall-clock ms of stabilize() per frame, decode excluded.
+#   ffmpeg_deshake: (ffmpeg -threads 1 -filter_threads 1 with deshake) minus
+#   (the same command with null filter), per frame, from pre-decoded raw input.
+#   instantstab: reuse timing_*.jsonl of the readme_nus run.
+#   libvidstab, nndvs, gimbal: not timed (offline / GPU / hardware).
+#
+# README example GIFs: same clips as benchmark_readme_nus.yaml (category
+# median by instantstab shake removed). Only the rendering changes (frame
+# rate, size, colour), which no metric uses.
+#
+# Amendment 2026-12-15, smoke test before any benchmark render or score:
+# vidgear 0.4.0 ASW silently drops input frame 0 (its bounded frame deque
+# evicts it when the buffer fills), so its output is one frame short and
+# shifted by one. The renderer writes input frame 0 unmodified as output
+# frame 0, so output frame k is the stabilized input frame k for k >= 1.

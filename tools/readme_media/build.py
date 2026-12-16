@@ -6,7 +6,7 @@ configs/experiments/benchmark_readme_nus.yaml (results/readme_nus_20261214/).
     .venv/bin/python tools/readme_media/build.py [RUN_DIR]
 
 Writes:
-    docs/assets/<category>.gif   original | InstantStab, first 6 s
+    docs/assets/<category>.webp  original | InstantStab, first 6 s, full frame rate (animated WebP)
     examples/<category>.mp4      shipped example clips (Regular, Running), first 10 s
     RUN_DIR/table.md             the tables pasted into README.md
     RUN_DIR/selection.json       which clip was chosen per category and why
@@ -36,8 +36,9 @@ DELAY = {"input": "-", "jetson": "0", "zero_delay_wide": "0", "pi_zero": "0",
          "lookahead_100ms": "3 frames (100 ms)", "quality": "0", "libvidstab": "whole video (offline)"}
 # Benchmark folders keep the profile name used when the run was declared.
 DISPLAY = {"zero_delay_wide": "instantstab"}
-TILE_WIDTH = 360
-GIF_SECONDS, GIF_FPS, EXAMPLE_SECONDS = 5, 8, 10
+TILE_WIDTH = 480
+GIF_SECONDS, EXAMPLE_SECONDS = 6, 10
+WEBP_QUALITY = 50
 
 
 def rows(arm: str) -> dict[str, dict]:
@@ -129,9 +130,17 @@ def select(data: dict[str, dict[str, dict]]) -> dict[str, dict]:
 
 def label(frame: np.ndarray, text: str) -> np.ndarray:
     out = frame.copy()
-    (w, h), _ = cv2.getTextSize(text, cv2.FONT_HERSHEY_SIMPLEX, 0.5, 1)
-    cv2.rectangle(out, (0, 0), (w + 10, h + 12), (0, 0, 0), -1)
-    cv2.putText(out, text, (5, h + 6), cv2.FONT_HERSHEY_SIMPLEX, 0.5, (255, 255, 255), 1, cv2.LINE_AA)
+    # Fixed guide lines at 1/3 and 2/3 of the tile: shake shows as motion against them.
+    h_img, w_img = out.shape[:2]
+    guides = out.copy()
+    for y in (h_img // 3, 2 * h_img // 3):
+        cv2.line(guides, (0, y), (w_img, y), (255, 255, 255), 1, cv2.LINE_AA)
+    for x in (w_img // 3, 2 * w_img // 3):
+        cv2.line(guides, (x, 0), (x, h_img), (255, 255, 255), 1, cv2.LINE_AA)
+    out = cv2.addWeighted(guides, 0.45, out, 0.55, 0)
+    (w, h), _ = cv2.getTextSize(text, cv2.FONT_HERSHEY_SIMPLEX, 0.6, 2)
+    cv2.rectangle(out, (0, 0), (w + 12, h + 14), (0, 0, 0), -1)
+    cv2.putText(out, text, (6, h + 7), cv2.FONT_HERSHEY_SIMPLEX, 0.6, (255, 255, 255), 2, cv2.LINE_AA)
     return out
 
 
@@ -140,30 +149,26 @@ def gif(category: str, clip: str, destination: Path) -> None:
                ("InstantStab", RUN / "zero_delay_wide" / "videos" / f"{clip}.avi")]
     captures = [cv2.VideoCapture(str(path)) for _, path in sources]
     fps = captures[0].get(cv2.CAP_PROP_FPS) or 30.0
-    step = fps / GIF_FPS
     with tempfile.TemporaryDirectory() as tmp:
-        frame_index, written, next_take = 0, 0, 0.0
-        while written < GIF_SECONDS * GIF_FPS:
+        written = 0
+        while written < round(GIF_SECONDS * fps):
             frames = [capture.read() for capture in captures]
             if not all(ok for ok, _ in frames):
                 break
-            if frame_index >= next_take:
-                tiles = []
-                for (name, _), (_, frame) in zip(sources, frames):
-                    h = round(frame.shape[0] * TILE_WIDTH / frame.shape[1]) // 2 * 2
-                    tiles.append(label(cv2.resize(frame, (TILE_WIDTH, h), interpolation=cv2.INTER_AREA), name))
-                cv2.imwrite(f"{tmp}/{written:04d}.png", np.hstack(tiles))
-                written += 1
-                next_take += step
-            frame_index += 1
+            tiles = []
+            for (name, _), (_, frame) in zip(sources, frames):
+                h = round(frame.shape[0] * TILE_WIDTH / frame.shape[1]) // 2 * 2
+                tiles.append(label(cv2.resize(frame, (TILE_WIDTH, h), interpolation=cv2.INTER_AREA), name))
+            gap = np.full((tiles[0].shape[0], 4, 3), 255, np.uint8)
+            cv2.imwrite(f"{tmp}/{written:04d}.png", np.hstack([tiles[0], gap, tiles[1]]))
+            written += 1
         for capture in captures:
             capture.release()
         destination.parent.mkdir(parents=True, exist_ok=True)
         subprocess.run(
-            ["ffmpeg", "-hide_banner", "-loglevel", "error", "-y", "-framerate", str(GIF_FPS),
-             "-i", f"{tmp}/%04d.png", "-vf",
-             "split[a][b];[a]palettegen=max_colors=64:stats_mode=diff[p];[b][p]paletteuse=dither=none:diff_mode=rectangle",
-             "-loop", "0", str(destination)],
+            ["ffmpeg", "-hide_banner", "-loglevel", "error", "-y", "-framerate", f"{fps:.3f}",
+             "-i", f"{tmp}/%04d.png", "-c:v", "libwebp_anim", "-quality", str(WEBP_QUALITY),
+             "-compression_level", "6", "-loop", "0", str(destination)],
             check=True,
         )
 
@@ -191,7 +196,7 @@ if __name__ == "__main__":
     chosen = select(DATA)
     (RUN / "selection.json").write_text(json.dumps(chosen, indent=2) + "\n")
     for category, info in chosen.items():
-        gif(category, info["id"], ROOT / "docs" / "assets" / f"{category.lower()}.gif")
+        gif(category, info["id"], ROOT / "docs" / "assets" / f"{category.lower()}.webp")
         if category in EXAMPLE_CATEGORIES:
             example(info["id"], ROOT / "examples" / f"{category.lower()}.mp4")
     print((RUN / "table.md").read_text())
