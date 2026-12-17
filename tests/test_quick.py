@@ -34,8 +34,28 @@ def frame_count(path: Path) -> int:
 class QuickCliTests(unittest.TestCase):
     def test_profiles_listed_with_default_first(self):
         names = available_profiles()
-        self.assertEqual(names[0], "jetson")
-        self.assertIn("instantstab", names)
+        self.assertEqual(names[0], "instantstab")
+        self.assertIn("jetson", names)
+
+    def test_instantstab_is_the_default_everywhere(self):
+        from jetson_stabilizer.api import load_profile
+        from jetson_stabilizer.config import DEFAULT_PROFILE, config_dict, profile_path
+
+        self.assertEqual(DEFAULT_PROFILE, "instantstab")
+        self.assertEqual(profile_path(), profile_path("instantstab"))
+        self.assertEqual(config_dict(load_profile()), config_dict(load_profile("instantstab")))
+
+    def test_root_config_runs_pure_instantstab(self):
+        """config.yaml may only choose the source and outputs; it must not override InstantStab's settings."""
+        from jetson_stabilizer.api import load_profile
+        from jetson_stabilizer.config import config_dict
+        from jetson_stabilizer.workflows import load_application_config
+
+        _, app = load_application_config(Path(__file__).resolve().parents[1] / "config.yaml")
+        ours, reference = config_dict(app), config_dict(load_profile("instantstab"))
+        for section in ours:
+            if section not in ("capture", "runtime"):
+                self.assertEqual(ours[section], reference[section], section)
 
     def test_old_profile_name_still_works(self):
         from jetson_stabilizer.config import profile_path

@@ -1,6 +1,6 @@
 # Opt-in profile: 3 frames (~99 ms at 30 fps) of smoothing lookahead.
 # Confirmed on fresh data by configs/experiments/test_lasot_train_ratio.yaml (2026-12-06):
-# median 7% less remaining shake than the jetson default on 858 LaSOT
+# median 7% less remaining shake than the jetson profile (then the default) on 858 LaSOT
 # training-split clips, 676/858 improved, no class harmed. Adds display delay,
 # so it is not the default (deployment target is zero delay).
 # Selected on development data by configs/experiments/dev_turn_only_risk.yaml.

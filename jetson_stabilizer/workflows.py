@@ -38,5 +38,6 @@ def load_application_config(
     root = config_path.parent
     config.capture.source = _resolve_path(str(config.capture.source), root)
     config.runtime.output = _resolve_path(config.runtime.output, root)
+    config.runtime.side_by_side_output = _resolve_path(config.runtime.side_by_side_output, root)
     config.runtime.metrics_csv = _resolve_path(config.runtime.metrics_csv, root)
     return config_path, config

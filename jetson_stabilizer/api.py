@@ -19,12 +19,12 @@ import cv2
 import numpy as np
 
 from .capture import lock_camera_focus, make_reader, open_capture, open_writer
-from .config import ForegroundConfig, StabilizerConfig, apply_overrides, load_config, profile_path
+from .config import DEFAULT_PROFILE, ForegroundConfig, StabilizerConfig, apply_overrides, load_config, profile_path
 from .causal_global_stabilization.frame_engine import StabilizationResult
 from .causal_global_stabilization.pipeline import StabilizationPipeline
 
 
-def load_profile(profile: str = "jetson") -> StabilizerConfig:
+def load_profile(profile: str = DEFAULT_PROFILE) -> StabilizerConfig:
     """Load a fresh copy of an installed deployment profile."""
     return load_config(profile_path(profile))
 
@@ -32,7 +32,7 @@ def load_profile(profile: str = "jetson") -> StabilizerConfig:
 def create_config(
     config: StabilizerConfig | str | Path | None = None,
     *,
-    profile: str = "jetson",
+    profile: str = DEFAULT_PROFILE,
     overrides: Optional[Mapping[str, object]] = None,
 ) -> StabilizerConfig:
     """Build an independent, validated configuration for an application.
@@ -68,7 +68,7 @@ class Stabilizer:
         self,
         config: StabilizerConfig | str | Path | None = None,
         *,
-        profile: str = "jetson",
+        profile: str = DEFAULT_PROFILE,
         overrides: Optional[Mapping[str, object]] = None,
         foreground_guard: Optional[bool] = None,
         foreground_config: Optional[ForegroundConfig] = None,
@@ -176,7 +176,7 @@ class StabilizedCapture:
         source: int | str | Path | None = None,
         *,
         config: StabilizerConfig | str | Path | None = None,
-        profile: str = "jetson",
+        profile: str = DEFAULT_PROFILE,
         backend: Optional[str] = None,
         width: Optional[int] = None,
         height: Optional[int] = None,
@@ -394,7 +394,7 @@ def stabilize_video(
     output_path: str | Path,
     *,
     config: StabilizerConfig | str | Path | None = None,
-    profile: str = "jetson",
+    profile: str = DEFAULT_PROFILE,
     overwrite: bool = False,
     overrides: Optional[Mapping[str, object]] = None,
     progress: Optional[Callable[[int, StabilizationResult], None]] = None,

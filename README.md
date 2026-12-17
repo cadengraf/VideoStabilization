@@ -54,25 +54,22 @@ are in the [Benchmark](#benchmark).</sub>
 ```bash
 git clone https://github.com/cadengraf/VideoStabilization.git
 cd VideoStabilization
-make setup                                        # creates .venv and installs everything (once)
-.venv/bin/jetsonstab examples/running.mp4 --profile instantstab
+make setup      # once: creates .venv and installs everything
+make run        # stabilizes the source set in config.yaml
 ```
 
-That writes two videos to `outputs/`:
+`make run` opens a live window with the original and the stabilized video side by side (press `q` to quit), and
+records to `outputs/`: `stabilized.mp4` and `side_by_side.mp4`.
 
-- `running_instantstab.mp4`: the stabilized video
-- `running_instantstab_compare.mp4`: original and stabilized side by side
+To choose what to stabilize, change one line in [config.yaml](config.yaml):
 
-Run it on your own video the same way, or use your webcam:
-
-```bash
-.venv/bin/jetsonstab path/to/your_video.mp4 --profile instantstab
-.venv/bin/jetsonstab 0 --profile instantstab          # live webcam preview (q to quit)
-make demo VIDEO=path/to/your_video.mp4 PROFILE=instantstab
+```yaml
+capture:
+  source: examples/running.mp4   # the example video, or any video file path
+# source: 0                      # your webcam
 ```
 
-Without cloning: `pip install "jetsonstab[desktop] @ git+https://github.com/cadengraf/VideoStabilization.git"`,
-then `jetsonstab your_video.mp4 --profile instantstab`.
+InstantStab is the default everywhere, so there is nothing else to set.
 
 ## Benchmark
 
@@ -168,18 +165,19 @@ Rebuild the example animations with `make readme-media`; the clip rule is the 20
 
 ## Profiles
 
-InstantStab is the `instantstab` profile. The others trade field of view, delay or compute:
+InstantStab is the `instantstab` profile and the default. To use another, set `profile:` in `config.yaml`.
+The others trade field of view, delay or compute:
 
 | Profile | Delay | Frame | Use |
 |---|---|---|---|
-| **`instantstab`** | 0 | full frame, black borders | Best zero-delay stabilization |
+| **`instantstab`** (default) | 0 | full frame, black borders | Best zero-delay stabilization |
 | `pi_zero` | 0 | full frame, black borders | InstantStab with 160x90 motion estimation for a Raspberry Pi Zero 2 W |
-| `jetson` | 0 | 8% crop, no borders | Package default; never shows black borders |
+| `jetson` | 0 | 8% crop, no borders | Never shows black borders, removes much less shake |
 | `lookahead_100ms` | 3 frames | 8% crop | Smoother when 100 ms of delay is acceptable |
 | `quality` | 0 | crop | Profile used in the paper |
 
-`--profile all` runs every profile and writes one grid video to compare them. `jetsonstab --list-profiles`
-lists them. Each profile file in [jetson_stabilizer/profiles/](jetson_stabilizer/profiles/) records the
+To process a video file without editing the config: `.venv/bin/jetsonstab path/to/video.mp4` (add
+`--profile all` to compare every profile in one grid video). Each profile file in [jetson_stabilizer/profiles/](jetson_stabilizer/profiles/) records the
 experiment that selected it.
 
 ## Use it from Python
@@ -187,10 +185,10 @@ experiment that selected it.
 ```python
 from jetson_stabilizer import Stabilizer, stabilize_video
 
-stabilizer = Stabilizer(profile="instantstab")      # one object per camera stream
+stabilizer = Stabilizer()                           # InstantStab; one object per camera stream
 stable = stabilizer(frame, timestamp=t)             # frame in, stabilized frame out, same call
 
-stabilize_video("input.mp4", "stable.mp4", profile="instantstab")
+stabilize_video("input.mp4", "stable.mp4")
 ```
 
 `stabilizer.process_result(frame)` also returns the motion, crop and timing telemetry. On Jetson, create the

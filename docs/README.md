@@ -8,7 +8,8 @@ run an application, install the library, or build the paper.
 As of December 2026, decisions come from protocols declared in `configs/experiments/` and logged in the
 [experiment index](research/EXPERIMENT_INDEX.md).
 
-- **Shipped default**: the `jetson` profile (zero delay, 1.08 crop, foreground guard on).
+- **Default**: `instantstab` (InstantStab) everywhere: CLI, Python API and `config.yaml` (owner decision, 2026-12-17).
+  The former default `jetson` (zero delay, 1.08 crop, foreground guard on) remains as an opt-in profile.
 - **Confirmed opt-in profiles**:
   - `lookahead_100ms`: 7% less remaining shake on 858 fresh LaSOT clips.
   - `instantstab` (InstantStab, formerly `zero_delay_wide`): full frame with black borders, guard off (the guard-off
@@ -26,8 +27,7 @@ As of December 2026, decisions come from protocols declared in `configs/experime
   `cv2.intersectConvexConvex`, which gives wrong areas when frames nearly align; an untouched video read 78% instead
   of 100%. Fixed and tested. Coverage numbers from before this date, including the 0.95 coverage rule that kept the
   no-crop mode from becoming eligible (DeepStab 0.947), used the faulty function. Shake numbers were not affected.
-- **Open**: InstantStab removes no shake on fast rotation (NUS QuickRotation median -1.5%); whether `instantstab`
-  should replace `jetson` as the default; timing on the actual Jetson and Raspberry Pi Zero 2 W hardware (`make transfer` / `make device-run`).
+- **Open**: InstantStab removes no shake on fast rotation (NUS QuickRotation median -1.5%); timing on the actual Jetson and Raspberry Pi Zero 2 W hardware (`make transfer` / `make device-run`).
 
 [research/NEXT_STEPS.md](research/NEXT_STEPS.md) describes the November research cycle and is kept as a record.
 

@@ -266,6 +266,7 @@ class RuntimeConfig:
     side_by_side: bool = True
     preview_scale: float = 0.75
     output: str = ""
+    side_by_side_output: str = ""  # also record original | stabilized side by side
     metrics_csv: str = ""
     report_interval_seconds: float = 2.0
     interpolation: str = "linear"
@@ -304,10 +305,12 @@ _SECTIONS = {
 
 PROFILE_DIRECTORY = Path(__file__).resolve().parent / "profiles"
 # Old names keep working: zero_delay_wide was renamed instantstab on 2026-12-14.
-PROFILE_ALIASES = {"default": "jetson", "risk": "jetson", "zero_delay_wide": "instantstab"}
+# Default profile for every entry point (CLI, Python API, config.yaml without a profile line).
+DEFAULT_PROFILE = "instantstab"
+PROFILE_ALIASES = {"default": "instantstab", "risk": "jetson", "zero_delay_wide": "instantstab"}
 
 
-def profile_path(profile: str = "jetson") -> Path:
+def profile_path(profile: str = DEFAULT_PROFILE) -> Path:
     """Return the installed path for a named deployment profile."""
     name = PROFILE_ALIASES.get(profile, profile)
     if not name or Path(name).name != name:

@@ -1,11 +1,11 @@
-# InstantStab (profile instantstab; named zero_delay_wide before 2026-12-14).
-# Opt-in profile: zero delay, full field of view (no crop, black border),
+# InstantStab (profile instantstab; named zero_delay_wide before 2026-12-14). The package default since 2026-12-17.
+# Profile: zero delay, full field of view (no crop, black border),
 # foreground guard off.
 # Guard-off confirmed on fresh data by configs/experiments/test_guard_off_free.yaml
 # (2026-12-08): 279 LaSOT-test / UAV123 / VisDrone clips, median 0.7% less
 # shake left than the same mode with the guard on, CI [-1.2%, -0.3%], no source
 # harmed. Development (MotionStab / DeepStab): 52.75 / 44.23 HF at coverage
-# 0.961 / 0.947, vs the jetson default's 36.45 / 8.60 at full coverage.
+# 0.961 / 0.947, vs the jetson profile's 36.45 / 8.60 at full coverage.
 # The no-crop mode itself was not eligible under the 0.95 per-dataset coverage
 # rule of configs/experiments/dev_free_border_zero_delay.yaml (DeepStab 0.947); it is an
 # opt-in profile because black borders are acceptable for this deployment.

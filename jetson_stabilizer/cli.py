@@ -22,11 +22,11 @@ from .capture import (
     open_capture,
     open_writer,
 )
-from .config import config_dict, load_config, validate_config
+from .config import DEFAULT_PROFILE, config_dict, load_config, validate_config
 from .causal_global_stabilization.transform_geometry import centered_params, matrix_from_centered_params
 
 
-DEFAULT_CONFIG = profile_path("jetson")
+DEFAULT_CONFIG = profile_path(DEFAULT_PROFILE)
 
 METRIC_FIELDS = [
     "frame",
@@ -104,8 +104,8 @@ def parse_args() -> argparse.Namespace:
         description="Zero-delay video stabilization.",
         epilog=(
             "examples:\n"
-            "  jetsonstab examples/running.mp4                      stabilize with the default profile\n"
-            "  jetsonstab my_video.mp4 --profile instantstab    keep the full frame (black borders)\n"
+            "  jetsonstab examples/running.mp4                      stabilize with InstantStab (default)\n"
+            "  jetsonstab my_video.mp4 --profile jetson         8% crop instead of black borders\n"
             "  jetsonstab my_video.mp4 --profile all                every profile + one comparison grid\n"
             "  jetsonstab 0                                         live webcam preview\n"
             "  jetsonstab --list-profiles"
@@ -118,7 +118,7 @@ def parse_args() -> argparse.Namespace:
     )
     parser.add_argument(
         "--profile", default=None,
-        help="profile name, comma-separated names, or 'all' (default: jetson)",
+        help=f"profile name, comma-separated names, or 'all' (default: {DEFAULT_PROFILE})",
     )
     parser.add_argument("--outdir", default="outputs", help="where videos are written (default: outputs/)")
     parser.add_argument(
@@ -358,6 +358,7 @@ def run(config) -> None:
     metrics_file: Optional[object] = None
     metrics_writer = None
     writer = None
+    pair_writer = None
     try:
         ok, first, first_timestamp, first_sequence, first_read_ms = reader.read()
         if not ok or first is None:
@@ -368,6 +369,13 @@ def run(config) -> None:
             config.runtime.output,
             config.runtime,
             width,
+            height,
+            negotiated_fps,
+        )
+        pair_writer, _ = open_writer(
+            config.runtime.side_by_side_output,
+            config.runtime,
+            width * 2,
             height,
             negotiated_fps,
         )
@@ -407,6 +415,8 @@ def run(config) -> None:
         )
         if writer is not None:
             print(f"Output {config.runtime.output!r} via {writer_backend}")
+        if pair_writer is not None:
+            print(f"Side-by-side output {config.runtime.side_by_side_output!r}")
         if metrics_writer is not None:
             print(f"Per-frame metrics: {config.runtime.metrics_csv!r}")
         if config.runtime.preview:
@@ -468,6 +478,8 @@ def run(config) -> None:
             frame, timestamp, sequence, read_ms, dt, dropped, metric_timestamp = held.popleft()
             if writer is not None:
                 writer.write(result.frame)
+            if pair_writer is not None:
+                pair_writer.write(cv2.hconcat([label(frame, "original"), label(result.frame, "stabilized")]))
 
             elapsed = max(perf_counter() - fps_start, 1e-6)
             fps = (frame_index + 1) / elapsed
@@ -576,6 +588,9 @@ def run(config) -> None:
         for result in stabilizer.flush():
             if writer is not None:
                 writer.write(result.frame)
+            if pair_writer is not None:
+                raw = held.popleft()[0] if held else result.frame
+                pair_writer.write(cv2.hconcat([label(raw, "original"), label(result.frame, "stabilized")]))
             frame_index += 1
         if frame_index:
             elapsed = max(perf_counter() - fps_start, 1e-6)
@@ -621,6 +636,8 @@ def run(config) -> None:
         reader.release()
         if writer is not None:
             writer.release()
+        if pair_writer is not None:
+            pair_writer.release()
         if metrics_file is not None:
             metrics_file.close()
         if config.runtime.preview:
@@ -645,12 +662,12 @@ def main() -> None:
     if args.video is not None and _is_file_source(args.video) and args.config is None:
         from .quick import run_cli
 
-        raise SystemExit(run_cli(args.video, args.profile or "jetson", args.outdir,
+        raise SystemExit(run_cli(args.video, args.profile or DEFAULT_PROFILE, args.outdir,
                                  args.compare, args.show, args.max_frames or 0))
     if args.video is not None:
         args.source = args.source or args.video
     if args.config is None:
-        args.config = str(profile_path(args.profile or "jetson"))
+        args.config = str(profile_path(args.profile or DEFAULT_PROFILE))
     elif args.profile is not None:
         raise SystemExit("Use --profile or --config, not both.")
     config = load_config(args.config)

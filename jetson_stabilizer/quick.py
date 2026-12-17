@@ -17,8 +17,8 @@ import numpy as np
 from .api import Stabilizer
 from .config import PROFILE_DIRECTORY
 
-#: Profiles in display order (the shipped default first).
-PROFILES = ("jetson", "instantstab", "pi_zero", "lookahead_100ms", "quality")
+#: Profiles in display order (the default, InstantStab, first).
+PROFILES = ("instantstab", "pi_zero", "jetson", "lookahead_100ms", "quality")
 
 
 def available_profiles() -> list[str]:
@@ -65,7 +65,7 @@ def _writer(path: Path, fps: float, frame: np.ndarray) -> cv2.VideoWriter:
 
 def stabilize_file(
     source: str | Path,
-    profiles: Sequence[str] = ("jetson",),
+    profiles: Sequence[str] = ("instantstab",),
     outdir: str | Path = "outputs",
     compare: bool = True,
     show: bool = False,

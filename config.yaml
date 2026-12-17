@@ -1,27 +1,22 @@
-# Edit this file, then run: make run   (or: python main.py)
-# Profiles: jetson (default), instantstab, pi_zero, lookahead_100ms, quality. See README.
-profile: jetson
-
-# Confidence-adaptive Gaussian motion filter.
-smoothing:
-  adaptive_kalman_enabled: false
-
-# Keep 1.08: the lower-zoom QuickRotation outputs looked worse on visual review.
-crop:
-  min_zoom: 1.08
-
-# Experimental path hold; the two-clip visual review showed wiggling.
-foreground:
-  hold_ambiguous_motion: false
-
+# Edit this file, then run:  make run
+#
+# Pick what to stabilize (one line):
+#   source: examples/running.mp4     the example video (or any video file path)
+#   source: 0                        your webcam (or /dev/video0, or a stream URL)
 capture:
-  source: examples/running.mp4   # camera index, /dev/video*, video file, or stream URL
-  width: 1280                # requested camera size; files keep their own size
+  source: examples/running.mp4
+  width: 1280                # requested webcam size; video files keep their own size
   height: 720
-  fps: 30                    # requested camera rate; files keep their own rate
+  fps: 30                    # requested webcam rate; video files keep their own rate
+
+# InstantStab: zero delay, full frame (black borders instead of cropping). Other profiles: pi_zero, jetson
+# (8% crop), lookahead_100ms, quality. Settings added below override the profile, so leave them out to run
+# InstantStab as benchmarked.
+profile: instantstab
 
 runtime:
-  preview: true
-  side_by_side: true          # show raw and stabilized frames together
-  output: outputs/stabilized.mp4   # use "" to skip recording
-  metrics_csv: outputs/metrics.csv # use "" to skip per-frame metrics
+  preview: true                    # show a live window (q to quit)
+  side_by_side: true               # window shows original and stabilized side by side
+  output: outputs/stabilized.mp4   # recorded video; use "" to skip recording
+  side_by_side_output: outputs/side_by_side.mp4   # original | stabilized video; "" to skip
+  metrics_csv: outputs/metrics.csv # per-frame metrics; use "" to skip
